@@ -72,7 +72,6 @@ Auf Debian und Ubuntu nimmt dir [`install.sh`](docs/installation.md#mit-script) 
 | eine Domain, die auf den Server zeigt | gibt es HTTPS automatisch. Die Ports 80 und 443 müssen erreichbar sein. |
 | keine Domain | läuft die Seite unverschlüsselt. Das passt nur fürs Heimnetz. |
 | schon einen Webserver | siehe [Eigener Webserver](docs/installation.md#eigener-webserver) |
-| AMP auf demselben Server | siehe [Neben AMP](docs/installation.md#neben-amp) |
 | die alte Python-Version | siehe [Umstieg](docs/installation.md#umstieg-von-der-python-version) |
 
 Weitere Nutzer registrieren sich mit einem Einladungscode aus dem Admin-Bereich.
