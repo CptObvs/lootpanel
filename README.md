@@ -74,7 +74,7 @@ Auf Debian und Ubuntu nimmt dir [`install.sh`](docs/installation.md#mit-script) 
 | schon einen Webserver | siehe [Eigener Webserver](docs/installation.md#eigener-webserver) |
 | die alte Python-Version | siehe [Umstieg](docs/installation.md#umstieg-von-der-python-version) |
 
-Weitere Nutzer registrieren sich mit einem Einladungscode aus dem Admin-Bereich.
+Weitere Nutzer lädst du links unten über „Einladen“ ein, auf dem Handy unter „Einstellungen“.
 
 > [!IMPORTANT]
 > **Nur Leute einladen, denen du vertraust.** Der Browser eines Bots erreicht alles, was der Server erreicht, zum Beispiel Geräte im Heimnetz. [Mehr zur Sicherheit](docs/sicherheit.md)
