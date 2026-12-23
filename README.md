@@ -7,7 +7,7 @@
 </p>
 
 <p align="center">
-  <a href="#installation-auf-debian-oder-ubuntu">Installation</a> ·
+  <a href="#installation">Installation</a> ·
   <a href="docs/betrieb.md">Betrieb</a> ·
   <a href="docs/sicherheit.md">Sicherheit</a> ·
   <a href="docs/entwicklung.md">Entwicklung</a>
@@ -41,13 +41,31 @@
 - **Meldet sich:** Discord-Nachricht bei neuen Spielen, Abstürzen und nötigen Logins
 - **Pflegt sich fast selbst:** tägliche Backups, Prüfungen und Updates per Klick
 
-## Installation auf Debian oder Ubuntu
+## Installation
+
+Nötig sind ein Linux-Server mit [Docker](https://docs.docker.com/engine/install/), etwa 2 GB RAM und 12 GB freier Speicher.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/CptObvs/lootpanel/main/install.sh | sudo bash
+sudo git clone https://github.com/CptObvs/lootpanel.git /opt/lootpanel
+cd /opt/lootpanel
+
+# Einstellungen: SITE_ADDRESS ist deine Domain oder ein Port wie :80
+sudo tee .env > /dev/null <<EOF
+SITE_ADDRESS=:80
+DATA_DIR=/opt/lootpanel/data
+DB_PASSWORD=$(openssl rand -hex 24)
+EOF
+sudo chmod 600 .env
+
+# Einzeln bauen, damit 2 GB RAM reichen, dann starten
+sudo docker compose build api
+sudo docker compose up -d --build --wait
+
+# Passwort für den Nutzer admin
+sudo cat data/initial-password.txt
 ```
 
-Das Script richtet alles ein und zeigt am Ende das Passwort für `admin`. Nötig sind etwa 2 GB RAM und 12 GB freier Speicher.
+Auf Debian und Ubuntu nimmt dir [`install.sh`](docs/installation.md#mit-script) diese Schritte ab, wenn du möchtest.
 
 | Du hast … | Dann |
 |---|---|
@@ -70,7 +88,7 @@ Weitere Nutzer registrieren sich mit einem Einladungscode aus dem Admin-Bereich.
 
 | Aufgabe | In `/opt/lootpanel` |
 |---|---|
-| Aktualisieren | Admin → Updates oder `sudo ./install.sh` |
+| Aktualisieren | Admin → Updates oder [von Hand](docs/betrieb.md#updates) |
 | `.env` geändert ([alle Optionen](.env.example)) | `sudo docker compose up -d` |
 | Logs ansehen | `sudo docker compose logs -f api` |
 

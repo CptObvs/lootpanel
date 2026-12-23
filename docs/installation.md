@@ -2,14 +2,24 @@
 
 # Installation im Detail
 
-Der normale Weg ist ein Befehl und steht in der [README](../README.md#installation-auf-debian-oder-ubuntu). Er installiert bei Bedarf Docker, legt alles unter `/opt/lootpanel` ab, baut Backend und Weboberfläche und startet sie.
+Der normale Weg mit Docker Compose steht in der [README](../README.md#installation).
 
+- [Mit Script](#mit-script)
 - [Eigener Webserver](#eigener-webserver)
+- [Neben AMP](#neben-amp)
 - [Umstieg von der Python-Version](#umstieg-von-der-python-version)
+
+## Mit Script
+
+Für Debian und Ubuntu mit systemd. Das Script installiert bei Bedarf Docker, legt die `.env` an, startet dieselbe `compose.yaml` und schaltet den Update-Knopf im Admin-Bereich frei:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/CptObvs/lootpanel/main/install.sh | sudo bash
+```
 
 ## Eigener Webserver
 
-Bei der Installation einen anderen Port wählen: `curl … | sudo SITE_ADDRESS=:8080 bash`. Der vorhandene Webserver kümmert sich um HTTPS und leitet alles an diesen Port weiter. WebSockets müssen erlaubt und das Puffern abgeschaltet sein, sonst bleiben Miner-Oberflächen, Konsole und Live-Anzeige stehen.
+In der `.env` einen anderen Port eintragen: `SITE_ADDRESS=:8080`. Der vorhandene Webserver kümmert sich um HTTPS und leitet alles an diesen Port weiter. WebSockets müssen erlaubt und das Puffern abgeschaltet sein, sonst bleiben Miner-Oberflächen, Konsole und Live-Anzeige stehen.
 
 **Apache** (ab 2.4.47, vorher `sudo a2enmod proxy proxy_http headers`), im `<VirtualHost *:443>`:
 
@@ -33,6 +43,10 @@ location / {
     proxy_set_header Connection "upgrade";
 }
 ```
+
+## Neben AMP
+
+Docker legt für jeden Container eine Netzwerkschnittstelle an. AMP bindet seine Lizenz an den Server und kann deshalb `NoMatchingMachineId` melden, vor allem auf OpenVZ-Servern. LootPanel kann das nicht verhindern. Am einfachsten laufen beide auf getrennten Servern.
 
 ## Umstieg von der Python-Version
 

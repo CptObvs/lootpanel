@@ -8,6 +8,7 @@ import org.springframework.stereotype.Component
 class InstanceMapper(
     private val bots: Bots,
     private val activations: TwitchActivations,
+    private val storeLogins: StoreLogins,
     private val outdatedBots: OutdatedBots,
     private val crashingBots: CrashingBots,
     private val settings: SettingsService,
@@ -34,6 +35,7 @@ class InstanceMapper(
             claimSettings = instance.claimSettings,
             shortestIntervalHours = instance.claimSettings?.let { settings.get().gamesIntervalHours },
             stores = instance.stores,
+            storeLogins = if (isRunning) storeLogins[instance] else emptyList(),
             restartRequired = instance.restartRequired,
             updateAvailable = isRunning && instance.id in outdatedBots,
             createdAt = instance.createdAt,

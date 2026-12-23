@@ -37,7 +37,7 @@ Commits auf Englisch nach [Conventional Commits](https://www.conventionalcommits
 
 **Anderer Punkte-Miner:** `POINTS_DOCKER_IMAGE` ändern. `twitch-points.py` muss mit dem Original und seinen Forks laufen, also nur nutzen, was alle kennen.
 
-**Neuer Store für den Games Claimer:** Konstante in `GameStore` mit dem Namen, den der Bot in `STORES` erwartet. In der Oberfläche ein Eintrag in `stores.ts`.
+**Neuer Store für den Games Claimer:** Konstante in `GameStore` mit dem Namen, den der Bot in `STORES` erwartet, und dem aus seiner Ausgabe. `StoreLogins` liest daraus, welcher Store auf den Login wartet. In der Oberfläche ein Eintrag in `stores.ts`.
 
 **Neue Rolle (z. B. Support):** Zeile in `UserRole` mit ihren Rechten aus `Permission`. In der Oberfläche ihr Name unter `roles` in `i18n` und eine Auswahl in der Nutzerliste, die bisher nur zwischen Admin und Nutzer umschaltet. Der Code fragt immer nach Rechten (`user.can(…)`), nie nach Rollen.
 

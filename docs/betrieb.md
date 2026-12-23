@@ -13,7 +13,12 @@ Alle Befehle laufen in `/opt/lootpanel`.
 
 ## Games Claimer
 
-Ein Bot holt für alle ausgewählten Stores ab. Nach dem ersten Start „Einloggen“ anklicken und sich im Browser auf dem Server einloggen, ein Store nach dem anderen. Der Bot wartet je Store 30 Minuten und geht dann zum nächsten. War die Zeit zu knapp, den Bot neu starten. Zugangsdaten für die Stores speichert LootPanel nicht, nur die Browser-Sitzung im Datenordner des Bots.
+Ein Bot holt für alle ausgewählten Stores ab. Nach dem ersten Start „Einloggen“ anklicken: LootPanel zeigt den Browser des Bots und sagt, welcher Store gerade dran ist. Der Bot wartet je Store 30 Minuten und geht dann zum nächsten. War die Zeit zu knapp, den Bot neu starten.
+
+- **Nur einloggen, wenn der Store dran ist.** Jeder Store hat ein eigenes Browserprofil, ein Login im Fenster eines anderen Stores geht verloren.
+- **Steam und Ubisoft** fragen erst nach dem Login, wenn es dort etwas gratis gibt. Bis dahin steht dort „Gerade nichts gratis“.
+
+Zugangsdaten für die Stores speichert LootPanel nicht, nur die Browser-Sitzung im Datenordner des Bots.
 
 Jeder stellt seinen Bot selbst ein:
 
@@ -39,7 +44,16 @@ Jede Nacht um 5 Uhr (`UPDATE_CHECK_CRON`) prüft das Backend zwei Dinge:
 - **Bots:** Neuere Docker-Images werden heruntergeladen und nicht mehr benötigte Versionen gelöscht. Laufende Bots wechseln erst beim Neustart auf die neue Version, einzeln oder alle zusammen per Klick. Auf Wunsch geschieht das direkt nach der nächtlichen Prüfung (Regel „Bots selbst aktualisieren“).
 - **LootPanel selbst:** Unter „Updates“ stehen neue Commits auf GitHub. „Update installieren“ sichert die Datenbank und startet `install.sh` auf dem Server.
 
-Der Knopf braucht systemd. `install.sh` richtet dafür `lootpanel-update.path` ein: Es wartet auf eine Datei in `data/update`, die das Backend anlegt. Wer das nicht möchte, schaltet es mit `sudo systemctl disable --now lootpanel-update.path` ab. Das nächste `install.sh` schaltet es wieder ein.
+Von Hand geht es so:
+
+```bash
+cd /opt/lootpanel
+sudo git pull --ff-only
+sudo docker compose build api
+sudo docker compose up -d --build --wait
+```
+
+Den Knopf gibt es nur nach einer Installation [mit Script](installation.md#mit-script). `install.sh` richtet dafür `lootpanel-update.path` ein: Es wartet auf eine Datei in `data/update`, die das Backend anlegt. Wer das nicht möchte, schaltet es mit `sudo systemctl disable --now lootpanel-update.path` ab. Das nächste `install.sh` schaltet es wieder ein.
 
 Mit `DOCKER_PULL_ON_START=false` bleiben auch bei der Prüfung alle Bot-Images, wie sie sind.
 

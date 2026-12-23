@@ -380,6 +380,46 @@ class InstanceTest : IntegrationTest() {
         get("/instances/${bot.id}", user).andExpect { jsonPath("$.activation_code") { value(null) } }
     }
 
+    @Test
+    fun `tells which store waits for a login`() {
+        val bot = start(createBot("""{"miner_type": "GamesClaimer", "stores": ["epic", "prime", "gog", "steam"]}"""))
+        val run = listOf(
+            "INFO     Starting claiming run… Epic Games, Prime Gaming, GOG, Steam",
+            "INFO     [Epic] \uD83D\uDD13 Signed in as: m***",
+            "INFO     [Epic] No free games found to claim.",
+            "INFO     [Prime] Open http://localhost:7080/ to finish manually (waiting 1800s).",
+        )
+
+        fun shows(vararg expected: String, output: List<String>) {
+            docker.output[bot.containerName] = output
+            monitor.check()
+            get("/instances/${bot.id}", user).andExpect {
+                jsonPath("$.store_logins.length()") { value(expected.size) }
+                expected.forEachIndexed { index, login ->
+                    jsonPath("$.store_logins[$index].store") { value(login.substringBefore(' ')) }
+                    jsonPath("$.store_logins[$index].state") { value(login.substringAfter(' ')) }
+                }
+            }
+        }
+
+        val polling = "[12/23/26 16:44:11] DEBUG    [Prime] Luna signed-in check: no account first name on the page"
+        shows("epic signed_in", "prime waiting", output = run + polling)
+        val finished = run + listOf(
+            "ERROR    [Prime] Aborting Prime Gaming flow due to login failure.",
+            "INFO     [GOG] Open http://localhost:7080/ to finish manually (waiting 1800s).",
+            "INFO     [GOG] Signed in as: unknown",
+            "INFO     [Steam] No free games found in the Steam store.",
+            "INFO     Claiming run complete.",
+        )
+        shows("epic signed_in", "prime missed", "gog signed_in", "steam not_needed", output = finished)
+        shows("epic signed_in", "gog signed_in", output = finished + run.first())
+
+        post("/instances/${bot.id}/stop", user)
+        eventually { assertEquals(InstanceStatus.STOPPED, reload(bot).status) }
+        start(bot)
+        get("/instances/${bot.id}", user).andExpect { jsonPath("$.store_logins.length()") { value(0) } }
+    }
+
     private fun gamesDatabase(bot: Instance) =
         JdbcClient.create(DriverManagerDataSource("jdbc:sqlite:${dataFile(bot, "fgc.db")}"))
 

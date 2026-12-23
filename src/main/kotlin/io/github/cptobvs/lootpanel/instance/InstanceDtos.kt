@@ -60,6 +60,8 @@ data class InstanceResponse(
     /** How often a bot may look for games at most, null for other types of bots. */
     val shortestIntervalHours: Int?,
     val stores: List<GameStore>,
+    /** Only while the bot runs, and without the stores whose turn has not come yet. */
+    val storeLogins: List<StoreLogin>,
     val restartRequired: Boolean,
     /** The running bot uses an older image than the downloaded one. */
     val updateAvailable: Boolean,
