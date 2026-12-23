@@ -45,7 +45,14 @@ Jede Nacht um 5 Uhr (`UPDATE_CHECK_CRON`) prüft das Backend zwei Dinge:
 - **Bots:** Neuere Docker-Images werden heruntergeladen und nicht mehr benötigte Versionen gelöscht. Laufende Bots wechseln erst beim Neustart auf die neue Version, einzeln oder alle zusammen per Klick. Auf Wunsch geschieht das direkt nach der nächtlichen Prüfung (Regel „Bots selbst aktualisieren“).
 - **LootPanel selbst:** Unter „Updates“ stehen neue Commits auf GitHub. „Update installieren“ sichert die Datenbank und startet `install.sh` auf dem Server.
 
-Von Hand geht es so:
+Von Hand geht es im Ordner der Installation so. `update.sh` lädt auch die Bots neu und richtet den Knopf ein:
+
+```bash
+cd /opt/lootpanel
+sudo ./update.sh
+```
+
+Oder nur mit Docker Compose:
 
 ```bash
 cd /opt/lootpanel
