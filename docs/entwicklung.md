@@ -33,6 +33,7 @@ Der Code unter `src/main/kotlin` ist nach Funktionen aufgeteilt. Innerhalb eines
 | `instance` | Bots der Nutzer: Einstellungen, Start und Stopp, Überwachung |
 | `bot` | Was sich zwischen den Bot-Arten unterscheidet |
 | `console`, `results` | Konsole, Kanalpunkte und abgeholte Spiele |
+| `kick` | Login, Spiele und Drops des Kick-Miners |
 | `docker` | Steuerung der Container |
 | `proxy` | Weiterleitung zu den Oberflächen der Bots |
 | `event` | Live-Updates für die Weboberfläche (SSE) |

@@ -4,6 +4,7 @@ import io.github.cptobvs.lootpanel.bot.GameStore
 import io.swagger.v3.oas.annotations.media.Schema
 import io.swagger.v3.oas.annotations.media.Schema.RequiredMode
 import jakarta.validation.Valid
+import jakarta.validation.constraints.NotBlank
 import jakarta.validation.constraints.Pattern
 import jakarta.validation.constraints.Size
 import java.time.Instant
@@ -11,6 +12,8 @@ import java.time.Instant
 private const val TWITCH_NAME = "[A-Za-z0-9_]{1,25}"
 private const val TWITCH_NAME_MESSAGE = "is not a valid Twitch name"
 private const val MAX_NAME_LENGTH = 40
+private const val MAX_GAMES = 100
+private const val MAX_GAME_LENGTH = 100
 private const val NAME_MESSAGE = "must have at most {max} characters"
 private const val NO_STORES_MESSAGE = "needs at least one store"
 
@@ -36,6 +39,12 @@ data class UpdateInstanceRequest(
         String,
     >? = null,
     @field:Size(min = 1, message = NO_STORES_MESSAGE) val stores: List<GameStore>? = null,
+    @field:Size(max = MAX_GAMES, message = "must have at most {max} entries")
+    val games: List<
+        @NotBlank(message = "must not be blank")
+        @Size(max = MAX_GAME_LENGTH, message = NAME_MESSAGE)
+        String,
+    >? = null,
     @field:Valid val pointsSettings: PointsSettings? = null,
     @field:Valid val claimSettings: ClaimSettings? = null,
 )
@@ -55,7 +64,11 @@ data class InstanceResponse(
     val twitchUsername: String?,
     val activationCode: String?,
     val activationUrl: String?,
+    /** Null for other types of bots, and until a running one has told it. */
+    val kickLogin: KickLogin?,
     val streamers: List<String>,
+    /** What a Kick miner collects drops for. Empty means everything. */
+    val games: List<String>,
     /** Null for other types of bots, as are the settings for claiming. */
     val pointsSettings: PointsSettings?,
     val claimSettings: ClaimSettings?,

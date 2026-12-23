@@ -35,6 +35,8 @@ Commits auf Englisch nach [Conventional Commits](https://www.conventionalcommits
 
 **Neue Art Bot:** Konstante in `BotType` und eine Klasse in `bot/`, die `Bot` oder `BrowserBot` implementiert, dazu das Image in `AppProperties` und `application.yml`. In der Oberfläche kommt ein Eintrag in `miner-types.ts` und `i18n` dazu.
 
+**Kick-Miner aktualisieren:** Das Image ist auf eine Version festgelegt, weil `KickClient` dessen API und `KickDropsWatcher` dessen Ausgabe liest. Lurkloot 2.0 ändert beides. Vor einer neuen Version Login, Spieleliste und abgeholte Drops prüfen.
+
 **Anderer Punkte-Miner:** `POINTS_DOCKER_IMAGE` ändern. `twitch-points.py` muss mit dem Original und seinen Forks laufen, also nur nutzen, was alle kennen.
 
 **Neuer Store für den Games Claimer:** Konstante in `GameStore` mit dem Namen, den der Bot in `STORES` erwartet, dem aus seiner Ausgabe, der Login-Seite und dem Browserprofil. `StoreLogins` liest aus der Ausgabe, welcher Store auf den Login wartet. In der Oberfläche ein Eintrag in `stores.ts`.
@@ -75,6 +77,7 @@ Beim ersten Einsatz auf dem Server prüfen:
 
 - [ ] Twitch-Login des Punkte-Miners, danach Punkte und „Live“ auf der Detailseite
 - [ ] Login im Drops-Miner und ein abgeholter Drop in der Liste
+- [ ] Kick-Login mit der Handy-App, danach die Vorschläge bei den Spielen und ein abgeholter Drop
 - [ ] Logins bei den Stores des Games Claimers und ein abgeholtes Spiel
 - [ ] DLCs und Handyspiele im Games Claimer
 - [ ] Discord-Nachricht

@@ -80,11 +80,13 @@ class InstanceServiceImpl(
             ?: throw NotFoundException(NOT_FOUND)
         if (request.streamers != null || request.pointsSettings != null) instance.requireType(BotType.TWITCH_POINTS)
         if (request.stores != null || request.claimSettings != null) instance.requireType(BotType.GAMES)
+        if (request.games != null) instance.requireType(BotType.KICK_DROPS)
         request.claimSettings?.let(::checkInterval)
 
         request.name?.let { instance.name = it.toName() }
         val before = instance.botSettings()
         request.streamers?.let { instance.streamers = it.distinctNames() }
+        request.games?.let { instance.games = it.map(String::trim).distinctNames() }
         request.pointsSettings?.let { instance.pointsSettings = it }
         request.claimSettings?.let { instance.claimSettings = it }
         request.stores?.let { instance.stores = it.distinct() }
@@ -193,9 +195,9 @@ class InstanceServiceImpl(
         if (hours < shortest) throw BadRequestException("interval_hours: must be at least $shortest")
     }
 
-    private fun Instance.botSettings() = listOf(streamers, pointsSettings, claimSettings, stores)
+    private fun Instance.botSettings() = listOf(streamers, games, pointsSettings, claimSettings, stores)
 
-    /** Twitch does not tell upper and lower case apart. */
+    /** Twitch and Kick do not tell upper and lower case apart. */
     private fun List<String>.distinctNames() = distinctBy(String::lowercase)
 
     private fun String?.toName() = this?.trim()?.ifEmpty { null }

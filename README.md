@@ -15,18 +15,21 @@
 
 <table>
   <tr>
-    <td align="center" width="33%"><img src="docs/media/coin.webp" height="72" alt=""><br><b>Kanalpunkte</b></td>
-    <td align="center" width="33%"><img src="docs/media/parachute.webp" height="72" alt=""><br><b>Twitch Drops</b></td>
-    <td align="center" width="33%"><img src="docs/media/handheld.webp" height="72" alt=""><br><b>Games Claimer</b></td>
+    <td align="center" width="25%"><img src="docs/media/coin.webp" height="72" alt=""><br><b>Kanalpunkte</b></td>
+    <td align="center" width="25%"><img src="docs/media/parachute.webp" height="72" alt=""><br><b>Twitch Drops</b></td>
+    <td align="center" width="25%"><img src="docs/media/kick-parachute.webp" height="72" alt=""><br><b>Kick Drops</b></td>
+    <td align="center" width="25%"><img src="docs/media/handheld.webp" height="72" alt=""><br><b>Games Claimer</b></td>
   </tr>
   <tr>
-    <td valign="top">Schaut deinen Streamern zu und nimmt Drops nebenbei mit.</td>
+    <td valign="top">Schaut deinen Streamern auf Twitch zu und nimmt Drops nebenbei mit.</td>
     <td valign="top">Sammelt nur Drops und sucht die Streams dafür selbst.</td>
+    <td valign="top">Dasselbe für Kick, auf Wunsch nur für deine Spiele.</td>
     <td valign="top">Holt Spiele ab, die gerade nichts kosten: Epic, Prime Gaming, GOG, Steam und fünf weitere Stores.</td>
   </tr>
   <tr>
     <td align="center"><sub><a href="https://github.com/mpforce1/Twitch-Channel-Points-Miner">Twitch-Channel-Points-Miner</a></sub></td>
     <td align="center"><sub><a href="https://github.com/rangermix/TwitchDropsMiner">TwitchDropsMiner</a></sub></td>
+    <td align="center"><sub><a href="https://github.com/jamezrin/lurkloot">Lurkloot</a></sub></td>
     <td align="center"><sub><a href="https://github.com/P-Adamiec/Free-Games-Claimer-Remaster">Free-Games-Claimer-Remaster</a></sub></td>
   </tr>
 </table>

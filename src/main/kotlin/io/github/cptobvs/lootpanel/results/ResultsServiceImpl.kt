@@ -19,6 +19,7 @@ class ResultsServiceImpl(
     private val pointsReader: PointsReader,
     private val pointsHistory: PointsHistoryRepository,
     private val dropsReader: DropsReader,
+    private val claimedDrops: ClaimedDropRepository,
     private val redeemedCodes: RedeemedCodeRepository,
     private val properties: AppProperties,
     private val clock: Clock,
@@ -56,7 +57,9 @@ class ResultsServiceImpl(
     }
 
     override fun drops(instanceId: String, user: CurrentUser): List<ClaimedDrop> {
-        instances.require(instanceId, user).requireType(BotType.TWITCH_DROPS)
+        val instance = instances.require(instanceId, user)
+        if (instance.type == BotType.KICK_DROPS) return claimedDrops.findAll(instanceId)
+        instance.requireType(BotType.TWITCH_DROPS)
         return dropsReader.read(instanceId)
     }
 

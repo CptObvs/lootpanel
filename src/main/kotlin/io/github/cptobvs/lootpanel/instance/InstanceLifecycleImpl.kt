@@ -179,7 +179,7 @@ class InstanceLifecycleImpl(
     }
 
     private fun allocatePort(instance: Instance): Int? {
-        if (bots.find(instance.type)?.webUi == null) return null
+        if (bots.find(instance.type)?.port == null) return null
         return ports.findFreePort(reserved = instances.findByStatusNot(STOPPED).mapNotNull { it.port }.toSet())
     }
 

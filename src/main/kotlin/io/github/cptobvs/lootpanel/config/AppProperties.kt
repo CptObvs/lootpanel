@@ -38,6 +38,7 @@ data class AppProperties(
 
     data class Images(
         val twitchDrops: String,
+        val kickDrops: String,
         val twitchPoints: String,
         val games: String,
     )

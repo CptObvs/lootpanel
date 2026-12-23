@@ -89,3 +89,9 @@ LootPanel nutzt den Fork von mpforce1, weil das [Original](https://github.com/rd
 
 1. In `.env` die Zeile `POINTS_DOCKER_IMAGE` ändern, zum Beispiel auf `rdavidoff/twitch-channel-points-miner-v2:latest` (Original) oder `ghcr.io/armi1014/twitch-channel-points-miner-v2:latest`.
 2. `sudo docker compose up -d` ausführen und die Bots neu starten.
+
+## Kick Drops
+
+Der Login geht nur mit der Kick-App auf dem Handy: Bot starten, „Code anzeigen“ anklicken, den QR-Code scannen und den Code bestätigen. Er gilt fünf Minuten. Manche Drops gibt es nur mit einem verknüpften Spielkonto, das musst du einmalig selbst verknüpfen.
+
+Das Image ist in `.env` mit `KICK_DOCKER_IMAGE` auf eine Version festgelegt, die zu LootPanel passt. Neue Versionen kommen mit den Updates von LootPanel.

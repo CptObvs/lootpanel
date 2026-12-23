@@ -18,6 +18,9 @@ interface Bot {
     /** Address of the bot's web UI below its proxy path, or null if it has none. */
     val webUi: WebUi?
 
+    /** Port that the panel talks to: the web UI or, for bots without one, their API. */
+    val port: Int? get() = webUi?.containerPort
+
     /** Write the files that the bot needs and describe its container. */
     fun prepare(instance: Instance): ContainerSpec
 }

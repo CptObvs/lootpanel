@@ -22,6 +22,7 @@ app:
     monitor-interval: 10s
     images:
       twitch-drops: ${DROPS_DOCKER_IMAGE:rangermix/twitch-drops-miner:latest}
+      kick-drops: ${KICK_DOCKER_IMAGE:ghcr.io/jamezrin/lurkloot-cli:1.25}
       twitch-points: ${POINTS_DOCKER_IMAGE:ghcr.io/mpforce1/twitch-channel-points-miner:latest}
       games: ${GAMES_DOCKER_IMAGE:ghcr.io/p-adamiec/free-games-claimer-remaster:latest}
   ip-guard:

@@ -38,6 +38,9 @@ class Instance(
     @Embedded var claimSettings: ClaimSettings?,
     var createdAt: Instant,
 ) : BaseEntity() {
+    /** What a Kick miner collects drops for, the most important first. Empty means everything. */
+    var games: List<String> = emptyList()
+
     @Enumerated(EnumType.STRING)
     var status: InstanceStatus = InstanceStatus.STOPPED
 

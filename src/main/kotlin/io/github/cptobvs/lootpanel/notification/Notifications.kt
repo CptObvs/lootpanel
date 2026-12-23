@@ -17,6 +17,10 @@ data class TwitchLoginNeeded(val bot: String, val code: String, val url: String)
     override val text get() = "🔑 $bot needs a Twitch login: enter the code $code on $url"
 }
 
+data class KickLoginNeeded(val bot: String) : Notification {
+    override val text get() = "🔑 $bot needs a Kick login. LootPanel shows how."
+}
+
 data class UpdatesFound(val names: List<String>) : Notification {
     override val text get() = "⬆️ Updates for ${names.joinToString()}. The overview in the admin area has the details."
 }

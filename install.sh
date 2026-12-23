@@ -150,8 +150,8 @@ remove_old_images() {
 
 installed_images() {
     local image
-    for image in lootpanel-api lootpanel-web "$(setting DROPS_DOCKER_IMAGE)" "$(setting POINTS_DOCKER_IMAGE)" \
-        "$(setting GAMES_DOCKER_IMAGE)"; do
+    for image in lootpanel-api lootpanel-web "$(setting DROPS_DOCKER_IMAGE)" "$(setting KICK_DOCKER_IMAGE)" \
+        "$(setting POINTS_DOCKER_IMAGE)" "$(setting GAMES_DOCKER_IMAGE)"; do
         docker images --quiet --no-trunc "$image"
     done
 }
@@ -159,7 +159,7 @@ installed_images() {
 pull_bot_images() {
     info "Downloading the bots"
     local name image
-    for name in DROPS_DOCKER_IMAGE POINTS_DOCKER_IMAGE GAMES_DOCKER_IMAGE; do
+    for name in DROPS_DOCKER_IMAGE KICK_DOCKER_IMAGE POINTS_DOCKER_IMAGE GAMES_DOCKER_IMAGE; do
         image=$(setting "$name")
         docker pull -q "$image" || warn "Could not download $image. It will be downloaded at the first start."
     done
