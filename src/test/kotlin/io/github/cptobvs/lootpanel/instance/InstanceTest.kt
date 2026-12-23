@@ -417,7 +417,34 @@ class InstanceTest : IntegrationTest() {
         post("/instances/${bot.id}/stop", user)
         eventually { assertEquals(InstanceStatus.STOPPED, reload(bot).status) }
         start(bot)
-        get("/instances/${bot.id}", user).andExpect { jsonPath("$.store_logins.length()") { value(0) } }
+        get("/instances/${bot.id}", user).andExpect { jsonPath("$.store_logins.length()") { value(2) } }
+    }
+
+    @Test
+    fun `opens the login page of a store instead of the bot`() {
+        val bot = createGamesBot()
+        post("/instances/${bot.id}/login", user, """{"store": "epic"}""").andExpect { status { isBadRequest() } }
+        post("/instances/${bot.id}/login/confirm", user).andExpect { status { isConflict() } }
+
+        post("/instances/${bot.id}/login", user, """{"store": "steam"}""").andExpect {
+            status { isAccepted() }
+            jsonPath("$.login_store") { value("steam") }
+        }
+        eventually { assertEquals(InstanceStatus.RUNNING, reload(bot).status) }
+        val command = docker.specs.getValue(bot.containerName).command
+        assertEquals("https://store.steampowered.com/login/", command.last())
+        assertTrue("--user-data-dir=/fgc/data/browser/steam" in command)
+
+        post("/instances/${bot.id}/login/confirm", user).andExpect {
+            jsonPath("$.store_logins[0].store") { value("steam") }
+            jsonPath("$.store_logins[0].state") { value("signed_in") }
+        }
+        post("/instances/${bot.id}/restart", user)
+        eventually {
+            assertEquals(InstanceStatus.RUNNING, reload(bot).status)
+            assertNull(reload(bot).loginStore)
+        }
+        assertEquals(emptyList(), docker.specs.getValue(bot.containerName).command)
     }
 
     private fun gamesDatabase(bot: Instance) =

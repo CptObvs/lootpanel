@@ -13,10 +13,11 @@ Alle Befehle laufen in `/opt/lootpanel`.
 
 ## Games Claimer
 
-Ein Bot holt für alle ausgewählten Stores ab. Nach dem ersten Start „Einloggen“ anklicken: LootPanel zeigt den Browser des Bots und sagt, welcher Store gerade dran ist. Der Bot wartet je Store 30 Minuten und geht dann zum nächsten. War die Zeit zu knapp, den Bot neu starten.
+Ein Bot holt für alle ausgewählten Stores ab. „Einloggen“ anklicken: LootPanel öffnet für jeden Store dessen Login-Seite im Browser des Bots, auch wenn es dort gerade nichts gratis gibt. Nach dem letzten Store startet der Bot von selbst.
 
-- **Nur einloggen, wenn der Store dran ist.** Jeder Store hat ein eigenes Browserprofil, ein Login im Fenster eines anderen Stores geht verloren.
-- **Steam und Ubisoft** fragen erst nach dem Login, wenn es dort etwas gratis gibt. Bis dahin steht dort „Gerade nichts gratis“.
+- **Jeder Store hat ein eigenes Browserprofil.** Ein Login im Fenster eines anderen Stores geht verloren.
+- **Solange ein Login offen ist, holt der Bot nichts ab.** Bleibt er liegen, macht der Bot nach der Wartezeit aus den Einstellungen (30 Minuten) weiter.
+- **Läuft ein Login später ab,** meldet sich der Bot, und die Seite zeigt den Store wieder an.
 
 Zugangsdaten für die Stores speichert LootPanel nicht, nur die Browser-Sitzung im Datenordner des Bots.
 

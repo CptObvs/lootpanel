@@ -40,6 +40,8 @@ data class UpdateInstanceRequest(
     @field:Valid val claimSettings: ClaimSettings? = null,
 )
 
+data class OpenLoginRequest(val store: GameStore)
+
 data class InstanceResponse(
     val id: String,
     val userId: String,
@@ -60,7 +62,9 @@ data class InstanceResponse(
     /** How often a bot may look for games at most, null for other types of bots. */
     val shortestIntervalHours: Int?,
     val stores: List<GameStore>,
-    /** Only while the bot runs, and without the stores whose turn has not come yet. */
+    /** The store whose login page is open instead of the bot. */
+    val loginStore: GameStore?,
+    /** Without the stores of which nothing is known. */
     val storeLogins: List<StoreLogin>,
     val restartRequired: Boolean,
     /** The running bot uses an older image than the downloaded one. */

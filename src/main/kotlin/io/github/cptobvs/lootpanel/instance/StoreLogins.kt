@@ -23,20 +23,30 @@ enum class LoginState(
 
 data class StoreLogin(val store: GameStore, val state: LoginState)
 
-/** Logins of the running games bots, by instance. They are read from the output, so there is no need to store them. */
+/** Logins of the games bots. What the running ones tell about them is kept here, by instance. */
 @Component
 class StoreLogins {
     private data class Known(val startedAt: Instant?, val logins: List<StoreLogin>)
 
     private val known = ConcurrentHashMap<String, Known>()
 
-    /** Without the stores whose turn has not come yet, so nothing right after a restart. */
-    operator fun get(instance: Instance): List<StoreLogin> =
-        known[instance.id]?.takeIf { it.startedAt == instance.lastStartedAt }?.logins.orEmpty()
+    /** What the bot tells, and otherwise what is known from before. */
+    operator fun get(instance: Instance): List<StoreLogin> {
+        val told = fromOutput(instance).associateBy(StoreLogin::store)
+        return instance.stores.mapNotNull { store ->
+            val known = StoreLogin(store, LoginState.SIGNED_IN).takeIf { store in instance.signedInStores }
+            told[store]?.takeIf { it.state != LoginState.NOT_NEEDED } ?: known ?: told[store]
+        }
+    }
+
+    private fun fromOutput(instance: Instance): List<StoreLogin> =
+        known[instance.id]
+            ?.takeIf { instance.status == InstanceStatus.RUNNING && it.startedAt == instance.lastStartedAt }
+            ?.logins.orEmpty()
 
     /** Returns whether something changed. */
     fun update(instance: Instance, logins: List<StoreLogin>): Boolean {
-        val previous = get(instance)
+        val previous = fromOutput(instance)
         known[instance.id] = Known(instance.lastStartedAt, logins)
         return previous != logins
     }

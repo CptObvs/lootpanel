@@ -1,5 +1,6 @@
 package io.github.cptobvs.lootpanel.instance
 
+import io.github.cptobvs.lootpanel.bot.GameStore
 import io.github.cptobvs.lootpanel.user.CurrentUser
 
 interface InstanceService {
@@ -34,6 +35,12 @@ interface InstanceService {
     fun stop(id: String, user: CurrentUser): InstanceResponse
 
     fun restart(id: String, user: CurrentUser): InstanceResponse
+
+    /** Open the login page of a store in the bot's browser. */
+    fun openLogin(id: String, user: CurrentUser, store: GameStore): InstanceResponse
+
+    /** The user has logged in to the store that is open. */
+    fun confirmLogin(id: String, user: CurrentUser): InstanceResponse
 
     fun stats(id: String, user: CurrentUser): InstanceStats
 }

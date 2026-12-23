@@ -2,6 +2,7 @@ package io.github.cptobvs.lootpanel.instance
 
 import io.github.cptobvs.lootpanel.bot.BotType
 import io.github.cptobvs.lootpanel.bot.Bots
+import io.github.cptobvs.lootpanel.bot.GameStore
 import io.github.cptobvs.lootpanel.common.BadGatewayException
 import io.github.cptobvs.lootpanel.common.BadRequestException
 import io.github.cptobvs.lootpanel.common.ConflictException
@@ -124,6 +125,22 @@ class InstanceServiceImpl(
     override fun stop(id: String, user: CurrentUser) = change(id, user, lifecycle::stop)
 
     override fun restart(id: String, user: CurrentUser) = change(id, user, lifecycle::restart)
+
+    override fun openLogin(id: String, user: CurrentUser, store: GameStore): InstanceResponse {
+        val instance = require(id, user)
+        instance.requireType(BotType.GAMES)
+        if (store !in instance.stores) throw BadRequestException("store: is not selected for this bot")
+        return mapper.toResponse(lifecycle.openLogin(id, store))
+    }
+
+    @Transactional
+    override fun confirmLogin(id: String, user: CurrentUser): InstanceResponse {
+        val instance = instances.findLockedById(id)?.takeIf { user.canAccessBotsOf(it.userId) }
+            ?: throw NotFoundException(NOT_FOUND)
+        val store = instance.loginStore ?: throw ConflictException("No login is open")
+        instance.signedInStores = (instance.signedInStores + store).distinct()
+        return changed(instance)
+    }
 
     override fun stats(id: String, user: CurrentUser): InstanceStats {
         val instance = require(id, user)

@@ -4,27 +4,54 @@ import io.github.cptobvs.lootpanel.bot.BotType
 import io.github.cptobvs.lootpanel.console.ConsoleService
 import io.github.cptobvs.lootpanel.instance.Instance
 import io.github.cptobvs.lootpanel.instance.InstanceChanged
+import io.github.cptobvs.lootpanel.instance.InstanceLifecycle
+import io.github.cptobvs.lootpanel.instance.InstanceRepository
 import io.github.cptobvs.lootpanel.instance.InstanceWatcher
+import io.github.cptobvs.lootpanel.instance.LoginState
+import io.github.cptobvs.lootpanel.instance.StoreLogin
 import io.github.cptobvs.lootpanel.instance.StoreLogins
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Component
 import org.springframework.transaction.support.TransactionTemplate
+import java.time.Clock
+import java.time.Duration
 
 /** Finds out which store waits for a login, so that the web app can guide the user. */
 @Component
 class StoreLoginWatcher(
     private val console: ConsoleService,
     private val logins: StoreLogins,
+    private val instances: InstanceRepository,
+    private val lifecycle: InstanceLifecycle,
+    private val clock: Clock,
     private val events: ApplicationEventPublisher,
     private val transaction: TransactionTemplate,
 ) : InstanceWatcher {
     override val types = setOf(BotType.GAMES)
 
     override fun check(instance: Instance) {
+        if (instance.loginStore != null) return endForgottenLogin(instance)
         val found = StoreLogins.find(console.recentLines(instance, RECENT_LINES), instance.stores)
         if (!logins.update(instance, found)) return
-        transaction.executeWithoutResult { events.publishEvent(InstanceChanged(instance)) }
+        transaction.executeWithoutResult {
+            val current = instances.findLockedById(instance.id) ?: return@executeWithoutResult
+            val missed = found.storesIn(LoginState.MISSED)
+            current.signedInStores = (current.signedInStores + found.storesIn(LoginState.SIGNED_IN) - missed).distinct()
+            events.publishEvent(InstanceChanged(current))
+        }
     }
+
+    /** Otherwise the bot would never claim again. */
+    private fun endForgottenLogin(instance: Instance) {
+        val minutes = instance.claimSettings?.loginMinutes ?: return
+        val end = instance.lastStartedAt?.plus(Duration.ofMinutes(minutes.toLong())) ?: return
+        if (clock.instant().isAfter(end)) {
+            val _ = lifecycle.restart(instance.id)
+        }
+    }
+
+    private fun List<StoreLogin>.storesIn(state: LoginState) =
+        filter { it.state == state }.mapTo(mutableSetOf(), StoreLogin::store)
 
     private companion object {
         /** Enough for several runs. */

@@ -48,6 +48,14 @@ class Instance(
     var lastStoppedAt: Instant? = null
     var settingsChangedAt: Instant? = null
 
+    /** The store whose login page is open instead of the bot. */
+    @Enumerated(EnumType.STRING)
+    var loginStore: GameStore? = null
+
+    /** Where the user has logged in, as far as known. */
+    @Enumerated(EnumType.STRING)
+    var signedInStores: List<GameStore> = emptyList()
+
     val containerName: String
         get() = containerName(id)
 
@@ -58,9 +66,10 @@ class Instance(
             return status != InstanceStatus.STOPPED && settingsChangedAt?.isAfter(startedAt) == true
         }
 
-    fun markAsStarting(now: Instant, port: Int?) {
+    fun markAsStarting(now: Instant, port: Int?, loginStore: GameStore? = null) {
         status = InstanceStatus.STARTING
         this.port = port
+        this.loginStore = loginStore
         lastError = null
         lastStartedAt = now
     }
@@ -68,6 +77,7 @@ class Instance(
     fun markAsStopped(now: Instant, error: String? = null) {
         status = InstanceStatus.STOPPED
         port = null
+        loginStore = null
         lastError = error
         lastStoppedAt = now
     }

@@ -1,5 +1,7 @@
 package io.github.cptobvs.lootpanel.instance
 
+import io.github.cptobvs.lootpanel.bot.GameStore
+
 /** Moves instances between their states. Docker does the slow part in the background. */
 interface InstanceLifecycle {
     fun start(id: String): Instance
@@ -7,6 +9,9 @@ interface InstanceLifecycle {
     fun stop(id: String): Instance
 
     fun restart(id: String): Instance
+
+    /** Start only the bot's browser with the login page of a store. A normal start or restart ends this. */
+    fun openLogin(id: String, store: GameStore): Instance
 
     /** Stop the bot because of an error and tell the user. Does nothing if it was started anew or stopped since [observed]. */
     fun fail(observed: Instance, error: String)

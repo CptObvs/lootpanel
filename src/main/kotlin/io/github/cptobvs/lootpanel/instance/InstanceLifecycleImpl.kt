@@ -3,6 +3,7 @@ package io.github.cptobvs.lootpanel.instance
 import io.github.cptobvs.lootpanel.bot.Bot
 import io.github.cptobvs.lootpanel.bot.BotFiles
 import io.github.cptobvs.lootpanel.bot.Bots
+import io.github.cptobvs.lootpanel.bot.GameStore
 import io.github.cptobvs.lootpanel.common.BadGatewayException
 import io.github.cptobvs.lootpanel.common.ConflictException
 import io.github.cptobvs.lootpanel.config.AppProperties
@@ -49,10 +50,12 @@ class InstanceLifecycleImpl(
     /** Instances with a task in the background. Others in a transitional state were interrupted. */
     private val busy = ConcurrentHashMap.newKeySet<String>()
 
-    override fun start(id: String): Instance {
+    override fun start(id: String) = start(id, loginStore = null)
+
+    private fun start(id: String, loginStore: GameStore?): Instance {
         // One after the other, otherwise two bots could get the same port.
         val instance = synchronized(ports) {
-            transition(id, STOPPED) { it.markAsStarting(clock.instant(), allocatePort(it)) }
+            transition(id, STOPPED) { it.markAsStarting(clock.instant(), allocatePort(it), loginStore) }
         }
         inBackground(instance) { launch(instance) }
         return instance
@@ -64,13 +67,20 @@ class InstanceLifecycleImpl(
         return instance
     }
 
-    override fun restart(id: String): Instance {
+    override fun restart(id: String) = restart(id, loginStore = null)
+
+    private fun restart(id: String, loginStore: GameStore?): Instance {
         val instance = transition(id, RUNNING) { it.status = STOPPING }
         inBackground(instance) {
-            if (halt(instance)) launch(transition(id, STOPPING) { it.markAsStarting(clock.instant(), it.port) })
+            if (halt(instance)) {
+                launch(transition(id, STOPPING) { it.markAsStarting(clock.instant(), it.port, loginStore) })
+            }
         }
         return instance
     }
+
+    override fun openLogin(id: String, store: GameStore) =
+        if (instances.findByIdOrNull(id)?.status == STOPPED) start(id, store) else restart(id, store)
 
     override fun fail(observed: Instance, error: String) {
         val stopping = changeIfUnchanged(observed) { it.status = STOPPING } ?: return
@@ -113,7 +123,7 @@ class InstanceLifecycleImpl(
     private fun launch(instance: Instance) {
         try {
             val bot = bots[instance.type]
-            fetchImage(bot)
+            fetchImage(bot, mayUpdate = instance.loginStore == null)
             docker.run(bot.prepare(instance).copy(memoryLimit = memoryLimit()))
             outdatedBots.refresh()
         } catch (e: Exception) {
@@ -135,10 +145,13 @@ class InstanceLifecycleImpl(
         logger.warn("Could not clean up after {}: {}", instance.id, e.message)
     }
 
-    /** An outdated image is better than none when the registry is not reachable. */
-    private fun fetchImage(bot: Bot) {
+    /**
+     * An outdated image is better than none when the registry is not reachable.
+     * Users who want to log in should not have to wait for an update.
+     */
+    private fun fetchImage(bot: Bot, mayUpdate: Boolean) {
         val exists = docker.findImage(bot.image) != null
-        if (exists && !(bot.updatesOnStart && properties.bots.pullOnStart)) return
+        if (exists && !(mayUpdate && bot.updatesOnStart && properties.bots.pullOnStart)) return
         try {
             docker.pull(bot.image)
         } catch (e: DockerException) {

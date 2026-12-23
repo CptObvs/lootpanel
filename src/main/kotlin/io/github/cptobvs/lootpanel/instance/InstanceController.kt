@@ -77,6 +77,22 @@ class InstanceController(private val instances: InstanceService) {
     ) =
         instances.restart(id, user)
 
+    /** Open the login page of a store in the bot's browser. The bot itself continues with the next start or restart. */
+    @PostMapping("/{id}/login")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    fun openLogin(
+        @PathVariable id: String,
+        @AuthenticationPrincipal user: CurrentUser,
+        @RequestBody request: OpenLoginRequest,
+    ) = instances.openLogin(id, user, request.store)
+
+    /** The user has logged in to the store that is open. */
+    @PostMapping("/{id}/login/confirm")
+    fun confirmLogin(
+        @PathVariable id: String,
+        @AuthenticationPrincipal user: CurrentUser,
+    ) = instances.confirmLogin(id, user)
+
     /** Current CPU and memory usage. Docker needs about two seconds to measure it. */
     @GetMapping("/{id}/stats")
     fun getStats(

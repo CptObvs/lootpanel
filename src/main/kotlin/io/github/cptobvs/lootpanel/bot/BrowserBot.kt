@@ -16,9 +16,13 @@ abstract class BrowserBot(private val files: BotFiles, protected val settings: A
 
     protected open fun environment(instance: Instance): Map<String, String> = emptyMap()
 
+    /** Empty for the one from the image, which starts the bot. */
+    protected open fun command(instance: Instance): List<String> = emptyList()
+
     final override fun prepare(instance: Instance) = ContainerSpec(
         name = instance.containerName,
         image = image,
+        command = command(instance),
         environment = mapOf("TZ" to settings.timezone.id) + environment(instance),
         mounts = listOf(Mount(files.createDirectory(instance.id, BotFiles.DATA_DIRECTORY), dataPath)),
         publishedPort = PublishedPort(checkNotNull(instance.port), webUi.containerPort),

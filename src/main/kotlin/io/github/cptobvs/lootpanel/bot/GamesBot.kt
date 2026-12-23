@@ -37,6 +37,12 @@ class GamesBot(
         users.findByIdOrNull(instance.userId)?.discordWebhook?.let { put("DISCORD_WEBHOOK", it) }
     }
 
+    /** Instead of the bot, only its browser with the login page of a store. The bot finds the login there later. */
+    override fun command(instance: Instance): List<String> {
+        val store = instance.loginStore ?: return emptyList()
+        return OPEN_BROWSER + "--user-data-dir=$dataPath/browser/${store.browserProfile}" + store.loginUrl
+    }
+
     /** It also looks for games at each start. */
     private fun schedule(wanted: ClaimSettings): Map<String, String> {
         val dailyAt = wanted.dailyAt
@@ -53,5 +59,22 @@ class GamesBot(
 
     private companion object {
         val DLC_SWITCHES = listOf("STEAM_CLAIM_DLC", "EG_CLAIM_DLC", "MS_CLAIM_DLC")
+
+        /** The options are those of the bot. With another password store it could not read the cookies. */
+        val OPEN_BROWSER = listOf(
+            "sh",
+            "-c",
+            "exec \"$(command -v google-chrome-stable || command -v chromium)\" \"$@\"",
+            "browser",
+            "--no-sandbox",
+            "--no-first-run",
+            "--password-store=basic",
+            "--use-mock-keychain",
+            "--restore-last-session",
+            "--hide-crash-restore-bubble",
+            "--disable-dev-shm-usage",
+            "--window-size=1280,720",
+            "--lang=en-US",
+        )
     }
 }
