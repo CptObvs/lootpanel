@@ -18,6 +18,7 @@ import kotlin.io.path.readText
 import kotlin.io.path.writeText
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class KickTest : IntegrationTest() {
@@ -27,6 +28,7 @@ class KickTest : IntegrationTest() {
     private lateinit var bot: Instance
     private lateinit var api: HttpServer
     private var status = "missing_credentials"
+    private var reason = "credentials_missing"
     private var pending = "null"
 
     @BeforeEach
@@ -46,7 +48,7 @@ class KickTest : IntegrationTest() {
                     val answer = if (it.requestMethod == "POST") {
                         """{"deviceLogin": $pending}"""
                     } else {
-                        """{"platforms": {"kick": {"auth": {"status": "$status"}, "deviceLogin": $pending}}}"""
+                        """{"platforms": {"kick": {"auth": {"status": "$status", "reasonCode": "$reason"}, "deviceLogin": $pending}}}"""
                     }.toByteArray()
                     it.sendResponseHeaders(if (isAllowed) 200 else 401, answer.size.toLong())
                     it.responseBody.write(answer)
@@ -87,6 +89,42 @@ class KickTest : IntegrationTest() {
 
         post("/instances/${bot.id}/ui-session", user).andExpect { status { isConflict() } }
         post("/instances/${bot.id}/kick/login", createUser("eve")).andExpect { status { isNotFound() } }
+    }
+
+    @Test
+    fun `logs in with a token until the user prefers the phone`() {
+        val token = "1234567%7CabcdefGHIJKLmnop"
+
+        fun environment() = docker.specs.getValue(bot.containerName).environment["SA_KICK_SESSION_TOKEN"]
+
+        fun awaitRestart(expected: String?) = eventually {
+            assertEquals(expected, environment())
+            assertEquals(InstanceStatus.RUNNING, reload(bot).status)
+        }
+        for (invalid in listOf("short", "1234567 abcdefGHIJKLmnop", "1234567%7abcdefGHIJKLm%")) {
+            put("/instances/${bot.id}/kick/token", user, """{"token": "$invalid"}""").andExpect {
+                status { isBadRequest() }
+                jsonPath("$.detail") { value("token: is not a session token of Kick") }
+            }
+        }
+        put("/instances/${bot.id}/kick/token", createUser("eve"), """{"token": "$token"}""")
+            .andExpect { status { isNotFound() } }
+        put("/instances/${bot.id}/kick/token", user, """{"token": "$token"}""").andExpect { status { isOk() } }
+        awaitRestart(token)
+
+        status = "unavailable"
+        reason = "network_unavailable"
+        monitor.check()
+        get("/instances/${bot.id}", user).andExpect { jsonPath("$.kick_login") { value(null) } }
+        reason = "platform_unavailable"
+        monitor.check()
+        val answer = get("/instances/${bot.id}", user).andExpect {
+            jsonPath("$.kick_login.token_failed") { value(true) }
+        }.andReturn().response.contentAsString
+        assertFalse(token in answer)
+
+        post("/instances/${bot.id}/kick/login", user).andExpect { status { isOk() } }
+        awaitRestart(null)
     }
 
     @Test

@@ -27,9 +27,16 @@ class KickClient(private val http: BotUiClient, private val keys: BotKeys, priva
     fun login(instance: Instance): KickLogin? {
         val kick = call(instance, HttpMethod.GET, "").path("platforms").path("kick")
         kick.path("deviceLogin").takeIf { it.text("status") == PENDING }?.let { return toLogin(it) }
-        return when (kick.path("auth").text("status")) {
-            "healthy" -> KickLogin(signedIn = true)
-            in SIGNED_OUT -> KickLogin(signedIn = false)
+        val auth = kick.path("auth")
+        val hasToken = instance.kickToken != null
+        return when {
+            auth.text("status") == "healthy" -> KickLogin(signedIn = true)
+
+            auth.text("status") in SIGNED_OUT -> KickLogin(signedIn = false, tokenFailed = hasToken)
+
+            // Kick gives an empty answer to a wrong token, which the bot takes for a problem of Kick.
+            hasToken && auth.text("reasonCode") in UNCONFIRMED -> KickLogin(signedIn = false, tokenFailed = true)
+
             else -> null
         }
     }
@@ -75,5 +82,6 @@ class KickClient(private val http: BotUiClient, private val keys: BotKeys, priva
         const val LOGIN_PAGE = "https://kick.com/"
         const val UNEXPECTED = "The bot could not start the login. The console may show why."
         val SIGNED_OUT = setOf("missing_credentials", "invalid_credentials")
+        val UNCONFIRMED = setOf("platform_unavailable", "security_policy_blocked")
     }
 }

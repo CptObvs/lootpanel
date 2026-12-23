@@ -71,7 +71,7 @@ class ServerAdminTest : IntegrationTest() {
         post("/instances/${bot.id}/start", user)
         eventually {
             val container = docker.specs.getValue(bot.containerName)
-            assertEquals("3", container.environment["SCHEDULER_HOURS"])
+            assertEquals("18:00", container.environment["SCHEDULER_FIXED_TIMES"])
             assertEquals(1024, container.memoryLimitBytes?.div(1024 * 1024))
         }
     }

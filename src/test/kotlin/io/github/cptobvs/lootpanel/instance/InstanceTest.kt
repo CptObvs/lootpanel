@@ -179,7 +179,9 @@ class InstanceTest : IntegrationTest() {
         val webhook = users.findAll().first { it.id == user.id }.discordWebhook
         val expected = mapOf(
             "STORES" to "gog,steam",
-            "SCHEDULER_HOURS" to "12",
+            "SCHEDULER_HOURS" to "0",
+            "SCHEDULER_FIXED_TIMES" to "18:00",
+            "RUN_ON_STARTUP" to "true",
             "STEAM_CLAIM_DLC" to "false",
             "STEAM_SEARCH" to "true",
             "EG_MOBILE" to "true",
@@ -201,6 +203,7 @@ class InstanceTest : IntegrationTest() {
         eventually { assertEquals("18:05", environment()["SCHEDULER_FIXED_TIMES"]) }
         val changed = mapOf(
             "SCHEDULER_HOURS" to "0",
+            "RUN_ON_STARTUP" to "false",
             "SCHEDULER_TIMEZONE" to "Europe/Berlin",
             "STEAM_CLAIM_DLC" to "true",
             "STEAM_SEARCH" to "false",

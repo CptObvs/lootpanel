@@ -25,7 +25,7 @@ class GamesBot(
     override fun environment(instance: Instance) = buildMap {
         val wanted = instance.claimSettings ?: ClaimSettings()
         put("STORES", instance.stores.joinToString(",", transform = GameStore::value))
-        putAll(schedule(wanted))
+        putAll(schedule(wanted, instance.searchesOnStart))
         put("STEAM_CLAIM_DLC", wanted.steamDlcs.toString())
         put("STEAM_SEARCH", wanted.steamSearch.toString())
         put("EG_CLAIM_DLC", wanted.epicDlcs.toString())
@@ -47,8 +47,8 @@ class GamesBot(
         return OPEN_BROWSER + "--user-data-dir=$dataPath/browser/${store.browserProfile}" + store.loginUrl
     }
 
-    /** It also looks for games at each start. */
-    private fun schedule(wanted: ClaimSettings): Map<String, String> {
+    /** With an interval it also looks for games at each start. */
+    private fun schedule(wanted: ClaimSettings, searchesOnStart: Boolean): Map<String, String> {
         val dailyAt = wanted.dailyAt
         if (dailyAt == null) {
             val hours = maxOf(panelSettings.get().gamesIntervalHours, wanted.intervalHours ?: 0)
@@ -58,6 +58,8 @@ class GamesBot(
             "SCHEDULER_HOURS" to "0",
             "SCHEDULER_FIXED_TIMES" to dailyAt.toString(),
             "SCHEDULER_TIMEZONE" to settings.timezone.id,
+            // Each visit can lead to a captcha.
+            "RUN_ON_STARTUP" to searchesOnStart.toString(),
         )
     }
 

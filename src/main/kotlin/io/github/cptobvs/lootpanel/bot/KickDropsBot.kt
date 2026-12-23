@@ -27,7 +27,11 @@ class KickDropsBot(
         name = instance.containerName,
         image = image,
         command = listOf("serve", "--host", "0.0.0.0", "--config", CONFIG_PATH, "--state", "$DATA_PATH/$STATE"),
-        environment = mapOf("LURKLOOT_SERVE_TOKEN" to keys.keyFor(instance.id)),
+        environment = buildMap {
+            put("LURKLOOT_SERVE_TOKEN", this@KickDropsBot.keys.keyFor(instance.id))
+            // Takes precedence over a login with the phone.
+            instance.kickToken?.let { put("SA_KICK_SESSION_TOKEN", it) }
+        },
         folders = listOf(BotFolder(BotFiles.DATA_DIRECTORY, DATA_PATH)),
         files = listOf(BotFile("config.json", CONFIG_PATH, json.writeValueAsString(config(instance.games)))),
         publishedPort = PublishedPort(checkNotNull(instance.port), port),

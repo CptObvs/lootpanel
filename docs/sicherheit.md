@@ -18,7 +18,7 @@
 
 ## Was gespeichert wird
 
-- Die Datenbank enthält nur Nutzer samt Discord-Webhook, Einladungscodes, Bots, IP-Sperren, Regeln, eingelöste Codes und die Kanalpunkte: eine Zeile pro Streamer und Tag.
+- Die Datenbank enthält nur Nutzer samt Discord-Webhook, Einladungscodes, Bots samt Kick-Token, IP-Sperren, Regeln, eingelöste Codes und die Kanalpunkte: eine Zeile pro Streamer und Tag.
 - Besucher-IPs für den Admin-Bereich liegen nur im Arbeitsspeicher (höchstens 1.000). Mit der Regel „Länder der Besucher anzeigen“ fragt das Backend ihr Land bei ipwho.is ab; ohne sie nicht.
 - Für die Update-Prüfung fragt das Backend GitHub und die Docker-Registries ab. `UPDATE_CHECK_CRON=-` schaltet sie ab.
 - Bilder der Spiele holt das Backend bei Epic Games, GOG und Steam, einmal je Spiel, und speichert sie in `data/covers`. Der Browser fragt nur den eigenen Server.

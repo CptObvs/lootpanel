@@ -78,7 +78,7 @@ Beim ersten Einsatz auf dem Server prüfen:
 
 - [ ] Twitch-Login des Punkte-Miners, danach Punkte und „Live“ auf der Detailseite
 - [ ] Login im Drops-Miner und ein abgeholter Drop in der Liste
-- [ ] Kick-Login mit der Handy-App, danach die Vorschläge bei den Spielen und ein abgeholter Drop
+- [ ] Kick-Login mit der Handy-App und mit Token, danach die Vorschläge bei den Spielen und ein abgeholter Drop
 - [ ] Logins bei den Stores des Games Claimers und ein abgeholtes Spiel
 - [ ] DLCs und Handyspiele im Games Claimer
 - [ ] Discord-Nachricht

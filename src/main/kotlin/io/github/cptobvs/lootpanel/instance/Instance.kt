@@ -12,6 +12,7 @@ import jakarta.persistence.Entity
 import jakarta.persistence.EnumType
 import jakarta.persistence.Enumerated
 import jakarta.persistence.Table
+import jakarta.persistence.Transient
 import java.time.Instant
 
 enum class InstanceStatus(
@@ -41,6 +42,9 @@ class Instance(
     /** What a Kick miner collects drops for, the most important first. Empty means everything. */
     var games: List<String> = emptyList()
 
+    /** Lets a Kick miner act as its owner, so the API never returns it. Null after a login with the phone. */
+    var kickToken: String? = null
+
     @Enumerated(EnumType.STRING)
     var status: InstanceStatus = InstanceStatus.STOPPED
 
@@ -59,6 +63,10 @@ class Instance(
     @Enumerated(EnumType.STRING)
     var signedInStores: List<GameStore> = emptyList()
 
+    /** Whether a bot with a fixed time looks for games at once: on its first start and after a login. */
+    @field:Transient
+    var searchesOnStart: Boolean = true
+
     val containerName: String
         get() = containerName(id)
 
@@ -70,6 +78,7 @@ class Instance(
         }
 
     fun markAsStarting(now: Instant, port: Int?, loginStore: GameStore? = null) {
+        searchesOnStart = lastStartedAt == null || this.loginStore != null
         status = InstanceStatus.STARTING
         this.port = port
         this.loginStore = loginStore

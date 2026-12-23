@@ -61,7 +61,7 @@ Mit `DOCKER_PULL_ON_START=false` bleiben auch bei der Prüfung alle Bot-Images, 
 
 ## Backups und Umzug
 
-Jede Nacht landet eine Kopie der Datenbank in `data/backups`. Im Admin-Bereich unter „Server“ lassen sich Kopien auch sofort erstellen, herunterladen und zurückspielen. Sie enthalten Zugangsdaten wie Webhooks und Passwort-Hashes. Die Ordner der Bots mit ihren Logins (`data/instances`) gehören nicht dazu.
+Jede Nacht landet eine Kopie der Datenbank in `data/backups`. Im Admin-Bereich unter „Server“ lassen sich Kopien auch sofort erstellen, herunterladen und zurückspielen. Sie enthalten Zugangsdaten wie Webhooks, Kick-Tokens und Passwort-Hashes. Die Ordner der Bots mit ihren Logins (`data/instances`) gehören nicht dazu.
 
 **Auf einen neuen Server umziehen:** dort installieren, `data/instances` und eine Datei aus `data/backups` in dieselben Ordner kopieren und das Backup im Admin-Bereich zurückspielen.
 

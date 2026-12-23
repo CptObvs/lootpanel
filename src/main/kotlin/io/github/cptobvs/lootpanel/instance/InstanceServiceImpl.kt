@@ -20,6 +20,7 @@ import org.springframework.data.repository.findByIdOrNull
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.time.Clock
+import java.time.LocalTime
 
 @Service
 class InstanceServiceImpl(
@@ -68,7 +69,7 @@ class InstanceServiceImpl(
             streamers = if (watchesStreamers) request.streamers.distinctNames() else emptyList(),
             stores = if (claimsGames) request.stores.distinct() else emptyList(),
             pointsSettings = if (watchesStreamers) PointsSettings() else null,
-            claimSettings = if (claimsGames) ClaimSettings() else null,
+            claimSettings = if (claimsGames) defaultClaimSettings() else null,
             createdAt = clock.instant(),
         )
         return changed(instances.save(instance))
@@ -189,6 +190,10 @@ class InstanceServiceImpl(
         }
     }
 
+    /** Once a day, unless the rules want it less often. */
+    private fun defaultClaimSettings() =
+        ClaimSettings(dailyAt = DEFAULT_TIME.takeIf { settings.get().gamesIntervalHours <= HOURS_PER_DAY })
+
     private fun checkInterval(wanted: ClaimSettings) {
         val shortest = settings.get().gamesIntervalHours
         val hours = if (wanted.dailyAt == null) wanted.intervalHours ?: return else HOURS_PER_DAY
@@ -204,6 +209,9 @@ class InstanceServiceImpl(
 
     private companion object {
         const val HOURS_PER_DAY = 24
+
+        /** Epic Games changes its offers at 17:00 in Central Europe. */
+        val DEFAULT_TIME: LocalTime = LocalTime.of(18, 0)
         const val NOT_FOUND = "Instance not found"
     }
 }
