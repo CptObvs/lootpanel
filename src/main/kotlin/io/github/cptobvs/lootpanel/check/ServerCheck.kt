@@ -13,6 +13,7 @@ enum class CheckId(
     INTERNET("internet"),
     BACKUP("backup"),
     PASSWORD("password"),
+    BOT_UI("bot_ui"),
     BOTS("bots"),
     UPDATES("updates"),
 }

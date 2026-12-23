@@ -33,6 +33,11 @@ enum class GuardOperation {
     STOP,
     REMOVE,
     DELETE_FOLDER,
+    SET_FOLDER_ASIDE,
+    DELETE_OLD_FOLDERS,
+    SET_ASIDE_BYTES,
+    FOLDER_SIZE,
+    READ_DROP_HISTORY,
     INSPECT,
     STATS,
     LOGS,
@@ -40,7 +45,8 @@ enum class GuardOperation {
 
 data class GuardResponse(val error: String? = null, val result: JsonNode? = null)
 
-private const val MAX_LINE_BYTES = 4 * 1024 * 1024
+/** Enough for the largest file that the guard reads. */
+private const val MAX_LINE_BYTES = 8 * 1024 * 1024
 
 internal fun SocketChannel.writeLine(json: JsonMapper, value: Any) = writeText(json.writeValueAsString(value) + "\n")
 

@@ -15,6 +15,9 @@ class User(
     @Enumerated(EnumType.STRING) var role: UserRole = UserRole.USER,
     var createdAt: Instant,
 ) : BaseEntity() {
+    /** Unique, so that nobody can register the name of someone else in another spelling. */
+    var usernameKey: String? = username.lowercase()
+
     /** Null for the limit from the settings. */
     var maxBots: Int? = null
     var blocked: Boolean = false

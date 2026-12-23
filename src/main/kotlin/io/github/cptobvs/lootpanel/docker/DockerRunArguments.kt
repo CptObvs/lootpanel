@@ -3,17 +3,18 @@ package io.github.cptobvs.lootpanel.docker
 import io.github.cptobvs.lootpanel.config.AppProperties
 import java.nio.file.Path
 
-const val BOT_NETWORK = "miner-isolated"
-
-/** Builds the command line of `docker run`. Bots are third-party code, so they get no special rights at all. */
+/** Builds the command line of `docker run`. Bots are third-party code, so they get as few rights as possible. */
 object DockerRunArguments {
     private const val MAX_PROCESSES = 1024
 
+    /** What root needs to start a browser as another user, and to end it. Still far less than Docker's default. */
+    private val ROOT_CAPABILITIES = listOf("CHOWN", "DAC_OVERRIDE", "KILL", "SETGID", "SETUID")
+
     /**
      * @param folder where the folders and files of the bot are
-     * @param user numeric user and group, like `1000:1000`
+     * @param user see [DockerRules.userOf]
      */
-    fun of(spec: ContainerSpec, folder: Path, user: String, settings: AppProperties.Bots): List<String> = buildList {
+    fun of(spec: ContainerSpec, folder: Path, user: BotUser, settings: AppProperties.Bots): List<String> = buildList {
         add("run")
         add("--detach")
         add("--init")
@@ -24,11 +25,12 @@ object DockerRunArguments {
         option("--log-driver", "json-file")
         option("--log-opt", "max-size=${settings.logMaxSize.toMegabytes()}m")
         option("--log-opt", "max-file=1")
-        option("--network", BOT_NETWORK)
+        option("--network", spec.name)
         option("--security-opt", "no-new-privileges")
         option("--pids-limit", MAX_PROCESSES)
         option("--cap-drop", "ALL")
         option("--user", user)
+        if (user == BotUser.ROOT) ROOT_CAPABILITIES.forEach { option("--cap-add", it) }
         spec.memoryLimitBytes?.let { option("--memory", it) }
         spec.sharedMemoryBytes?.let { option("--shm-size", it) }
         spec.environment.forEach { (name, value) -> option("--env", "$name=$value") }

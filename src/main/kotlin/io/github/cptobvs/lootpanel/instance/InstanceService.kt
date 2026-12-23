@@ -28,6 +28,9 @@ interface InstanceService {
 
     fun stopAll(): BulkResponse
 
+    /** Returns when no bot is running any more. Fails if this takes too long. */
+    fun stopAllAndWait()
+
     fun restartAll(): BulkResponse
 
     fun start(id: String, user: CurrentUser): InstanceResponse

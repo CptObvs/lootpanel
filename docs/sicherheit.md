@@ -7,12 +7,15 @@
 ## Absicherung
 
 - Die Weboberfläche eines Bots kann nur sein Besitzer öffnen, auch Admins nicht: Ihr Inhalt könnte sonst deren Login stehlen.
+- Die Oberflächen der Bots haben einen eigenen Port (`BOT_UI_PORT`). Für den Browser ist das eine andere Website, deshalb kommen ihre Scripts nicht an den Login von LootPanel. Unter der normalen Adresse lassen sie sich nicht öffnen.
+- Wer sein Passwort ändert, gesperrt wird oder seinen Bot verliert, fliegt nach höchstens 20 Sekunden auch aus offenen Bot-Oberflächen.
 - Bots, Backend, Weboberfläche und Datenbank laufen nicht als root und ohne Capabilities. Nur Caddy darf zusätzlich Ports unter 1024 öffnen.
-- Bots haben ein RAM- und Prozesslimit und laufen in einem Netz, in dem sie sich gegenseitig nicht erreichen.
+- **Ausnahme: der Twitch-Drops-Miner.** Er ist in seinem Container root, weil er seinen Login-Browser als eigenen Nutzer startet und sonst keinen Login zulässt. Er bekommt nur `CHOWN`, `DAC_OVERRIDE`, `KILL`, `SETGID` und `SETUID` und kann keine weiteren Rechte erlangen (`no-new-privileges`). Das entscheidet der Wächter allein am Image. Seinen Datenordner kann nur root lesen.
+- Bots haben ein RAM- und Prozesslimit. Jeder läuft in einem eigenen Netz und erreicht die anderen nicht. Das klappt auch auf Servern ohne `br_netfilter`, etwa mit OpenVZ, und ohne `DOCKER_IGNORE_BR_NETFILTER_ERROR`.
 - Die Oberflächen der Bots hängen nur an `127.0.0.1` und sind ausschließlich über den angemeldeten Proxy erreichbar.
 - Die Datenbank ist nur auf dem Server selbst erreichbar und hat ein zufälliges Passwort.
 - **Zugriff auf Docker hat nur ein kleiner Wächter** (`guard` in der `compose.yaml`). Er läuft als root, hat kein Netzwerk und nimmt nur Aufträge des Backends an: Bots starten, stoppen, löschen und ihre Ausgabe lesen. Image, Name, Ordner und Port prüft er, Netz, Nutzer und Rechte legt er selbst fest. Ein übernommenes Backend kann so keine anderen Container starten und keine fremden Ordner einbinden.
-- In die Ordner der Bots schreibt nur der Wächter. Das Backend kann sie lesen.
+- In die Ordner der Bots schreibt nur der Wächter. Das Backend kann sie lesen, bis auf die der Twitch-Drops-Miner. Aus denen gibt ihm der Wächter nur die Liste der Drops und die Größe.
 - Beim Start läuft einmal `setup` als root, ohne Netzwerk. Es gibt Dateien älterer Versionen an den neuen Nutzer weiter.
 - Fünf Aufrufe unbekannter Pfade in 60 Sekunden sperren eine IP für eine Stunde. Typische Scanner-Pfade wie `/.env` sperren sofort (`IP_BAN_*`).
 

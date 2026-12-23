@@ -17,4 +17,7 @@ class InstanceBotUiLocator(private val instances: InstanceService, private val b
         return instance.port?.takeIf { bots[instance.type].webUi != null }
             ?: throw ConflictException("This bot has no web UI")
     }
+
+    override fun queryOf(instanceId: String, user: CurrentUser) =
+        bots[instances.require(instanceId, user).type].webUi?.query.orEmpty()
 }

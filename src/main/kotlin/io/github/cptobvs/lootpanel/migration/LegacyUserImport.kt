@@ -55,9 +55,11 @@ class LegacyUserImport(
     private fun insert(user: Map<String, Any?>) {
         jdbc.sql(
             """
-            INSERT INTO users (id, username, password_hash, role, created_at, max_invite_codes, token_version,
+            INSERT INTO users (id, username, username_key, password_hash, role, created_at, max_invite_codes, token_version,
                 discord_webhook)
-            VALUES (:id, :username, :password_hash, upper(:role), :created_at, coalesce(:max_invite_codes, 2),
+            VALUES (:id, :username,
+                (SELECT lower(:username) WHERE NOT EXISTS (SELECT 1 FROM users WHERE username_key = lower(:username))),
+                :password_hash, upper(:role), :created_at, coalesce(:max_invite_codes, 2),
                 coalesce(:token_version, 0), :discord_webhook)""",
         )
             .param("id", user["id"])

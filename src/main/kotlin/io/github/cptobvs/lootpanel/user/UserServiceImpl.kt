@@ -31,9 +31,8 @@ class UserServiceImpl(
 
     @Transactional
     override fun create(username: String): String {
-        if (users.existsByUsernameIgnoreCase(username)) throw ConflictException("Username is already taken")
         val password = PasswordGenerator.generate()
-        users.save(User(username, passwordEncoder.encode(password)!!, createdAt = clock.instant()))
+        users.add(User(username, passwordEncoder.encode(password)!!, createdAt = clock.instant()))
         return password
     }
 

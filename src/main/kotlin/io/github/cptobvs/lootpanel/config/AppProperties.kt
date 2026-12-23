@@ -36,6 +36,8 @@ data class AppProperties(
         val pullOnStart: Boolean,
         val pullTimeout: Duration,
         val images: Images,
+        /** Every bot gets a small network from this range. */
+        val subnets: String,
     )
 
     data class Images(

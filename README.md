@@ -52,9 +52,11 @@ Nötig sind ein Linux-Server mit [Docker](https://docs.docker.com/engine/install
 sudo mkdir -p /opt/lootpanel && cd /opt/lootpanel
 sudo curl -fsSLO https://raw.githubusercontent.com/CptObvs/lootpanel/main/compose.yaml
 
-# Einstellungen: SITE_ADDRESS ist deine Domain oder ein Port wie :80
+# Einstellungen: SITE_ADDRESS ist deine Domain oder ein Port wie :80, dazu eine zweite Adresse
+# für die Oberflächen der Bots. Mit Domain: miner.example.com, miner.example.com:8443
 sudo tee .env > /dev/null <<EOF
-SITE_ADDRESS=:80
+SITE_ADDRESS=:80, :8443
+BOT_UI_PORT=8443
 DATA_DIR=/opt/lootpanel/data
 DB_PASSWORD=$(openssl rand -hex 24)
 EOF

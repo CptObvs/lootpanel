@@ -24,7 +24,7 @@ Commits auf Englisch nach [Conventional Commits](https://www.conventionalcommits
 - Anfragen und Antworten sind eigene Datenklassen, keine Entities. Ausnahme: `PointsSettings` und `ClaimSettings` sind beides.
 - Die API spricht snake_case. Enums mit API-Namen implementieren `NamedValue`.
 - Was sich zur Laufzeit ändern lässt, gehört in `settings` (Admin → Regeln). In die `.env` gehört nur, was vor dem Start feststehen muss.
-- Nach Änderungen an einem Bot `InstanceChanged` veröffentlichen, sonst aktualisiert sich die Oberfläche nicht.
+- Nach Änderungen an einem Bot `InstanceChanged` veröffentlichen, sonst aktualisiert sich die Oberfläche nicht. Beobachter eines laufenden Bots nehmen dafür `InstanceUpdates`, weil ihr Stand schon alt sein kann.
 - Fehlertexte sind Englisch. Übersetzt werden sie in der Oberfläche unter `server` in `i18n/de.ts`.
 
 ## Häufige Aufgaben
@@ -50,7 +50,11 @@ Commits auf Englisch nach [Conventional Commits](https://www.conventionalcommits
 ## Sicherheit
 
 - Nur der Wächter (`GuardServer`, Container `guard`) hat den Docker-Socket. Was er erlaubt, steht in `DockerRules`, was fest ist, in `DockerRunArguments`. Beides nie lockern, um eine Funktion einfacher zu machen. Neue Docker-Aufrufe brauchen eine `GuardOperation` mit eigener Prüfung.
-- Bots und Backend laufen als Nutzer 10001. In die Ordner der Bots schreibt nur der Wächter (`BotFolders`).
+- Bots und Backend laufen als Nutzer 10001. Die eine Ausnahme ist der Twitch-Drops-Miner: root mit fünf Capabilities, weil sein Login-Browser sonst nicht startet. Das entscheidet `DockerRules.userOf` am Image, das Backend kann es nicht verlangen.
+- In die Ordner der Bots schreibt nur der Wächter (`BotFolders`). Den Ordner der Drops-Miner liest auch nur er.
+- Jeder Bot hat ein eigenes Netz (`BotNetworks`). Nie zwei Bots in ein gemeinsames legen: `enable_icc=false` wirkt nicht auf jedem Server.
+- Die Oberflächen der Bots gibt es nur auf `BOT_UI_PORT`, nie unter der Adresse des Panels (`BotUiAccess`, `Caddyfile`). Ihre Scripts könnten sonst den Login aus dem `localStorage` lesen.
+- Ordner von Bots, die es nicht mehr gibt, nur beiseitelegen (`setFolderAside`), nie sofort löschen.
 - Alles, was aus einem Bot kommt (Dateien, Ausgabe, Weboberfläche), ist nicht vertrauenswürdig. Keinen Links in seinen Ordnern folgen, Größen begrenzen.
 - Eingaben der Nutzer nur als JSON in `twitch-points.py` einsetzen.
 - Die Weboberfläche eines Bots darf nur sein Besitzer öffnen, auch kein Admin.
@@ -83,4 +87,5 @@ Beim ersten Einsatz auf dem Server prüfen:
 - [ ] DLCs und Handyspiele im Games Claimer
 - [ ] Discord-Nachricht
 - [ ] HTTPS-Zertifikat mit eigener Domain
+- [ ] Zweiter Port für die Bot-Oberflächen hinter Apache
 - [ ] Eigenes Netz mit `docker-network/setup.sh`, Webserver davor

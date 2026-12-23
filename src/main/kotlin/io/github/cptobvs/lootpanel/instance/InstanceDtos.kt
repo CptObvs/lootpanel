@@ -60,7 +60,8 @@ data class InstanceResponse(
     val lastError: String?,
     /** The bot is running but has crashed several times in a row. */
     val crashing: Boolean,
-    val uiUrl: String?,
+    /** The bot has a web interface that can be opened now. */
+    val hasWebUi: Boolean,
     val twitchUsername: String?,
     val activationCode: String?,
     val activationUrl: String?,

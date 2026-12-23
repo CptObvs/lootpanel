@@ -32,6 +32,9 @@ class FakeDockerClient(properties: AppProperties) : DockerClient {
 
     @Volatile var stopError: String? = null
 
+    /** Called while a container starts. */
+    @Volatile var onRun: () -> Unit = {}
+
     @Volatile var daemonError: String? = null
 
     fun reset() {
@@ -39,6 +42,7 @@ class FakeDockerClient(properties: AppProperties) : DockerClient {
         pulled.clear()
         pullError = null
         stopError = null
+        onRun = {}
         daemonError = null
     }
 
@@ -66,7 +70,8 @@ class FakeDockerClient(properties: AppProperties) : DockerClient {
 
     override fun run(spec: ContainerSpec) {
         rules.checkSpec(spec)
-        folders.prepare(spec)
+        folders.prepare(spec, folders.owner())
+        onRun()
         specs[spec.name] = spec
         states[spec.name] = ContainerState(spec.name, ContainerPhase.RUNNING, 0, 0, images.getValue(spec.image).id)
     }
@@ -84,6 +89,16 @@ class FakeDockerClient(properties: AppProperties) : DockerClient {
     override fun deleteFolder(name: String) {
         folders.delete(name)
     }
+
+    override fun setFolderAside(name: String) = folders.setAside(name)
+
+    override fun deleteOldFolders() = folders.deleteOld()
+
+    override fun setAsideBytes() = folders.setAsideBytes()
+
+    override fun folderSize(name: String) = folders.sizeOf(name)
+
+    override fun readDropHistory(name: String) = folders.readDropHistory(name)
 
     override fun inspect(names: Collection<String>): Map<String, ContainerState> {
         daemonError?.let { throw DockerException(it) }

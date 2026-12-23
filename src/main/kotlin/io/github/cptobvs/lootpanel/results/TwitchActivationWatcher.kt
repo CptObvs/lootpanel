@@ -4,14 +4,13 @@ import io.github.cptobvs.lootpanel.bot.BotType
 import io.github.cptobvs.lootpanel.bot.Bots
 import io.github.cptobvs.lootpanel.console.ConsoleService
 import io.github.cptobvs.lootpanel.instance.Instance
-import io.github.cptobvs.lootpanel.instance.InstanceChanged
+import io.github.cptobvs.lootpanel.instance.InstanceUpdates
 import io.github.cptobvs.lootpanel.instance.InstanceWatcher
 import io.github.cptobvs.lootpanel.instance.TwitchActivations
 import io.github.cptobvs.lootpanel.notification.TwitchLoginNeeded
 import io.github.cptobvs.lootpanel.notification.UserNotification
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Component
-import org.springframework.transaction.support.TransactionTemplate
 
 /** Finds the code for logging in to Twitch, which the points miner only prints to its output. */
 @Component
@@ -20,15 +19,14 @@ class TwitchActivationWatcher(
     private val bots: Bots,
     private val activations: TwitchActivations,
     private val events: ApplicationEventPublisher,
-    private val transaction: TransactionTemplate,
+    private val updates: InstanceUpdates,
 ) : InstanceWatcher {
     override val types = setOf(BotType.TWITCH_POINTS)
 
     override fun check(instance: Instance) {
         val activation = TwitchActivations.find(console.recentLines(instance, RECENT_LINES))
         if (!activations.update(instance.id, activation)) return
-        transaction.executeWithoutResult { events.publishEvent(InstanceChanged(instance)) }
-        if (activation != null) {
+        if (updates.publish(instance) && activation != null) {
             val message = TwitchLoginNeeded(bots.nameOf(instance), activation.code, activation.url)
             events.publishEvent(UserNotification(instance.userId, message))
         }

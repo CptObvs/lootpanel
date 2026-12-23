@@ -46,6 +46,21 @@ class GuardClient(private val socket: Path, private val json: JsonMapper) : Dock
         ask(GuardOperation.DELETE_FOLDER, name)
     }
 
+    override fun setFolderAside(name: String) {
+        ask(GuardOperation.SET_FOLDER_ASIDE, name)
+    }
+
+    override fun deleteOldFolders() {
+        ask(GuardOperation.DELETE_OLD_FOLDERS)
+    }
+
+    override fun setAsideBytes(): Long = json.convertValue(ask(GuardOperation.SET_ASIDE_BYTES))
+
+    override fun folderSize(name: String): Long = json.convertValue(ask(GuardOperation.FOLDER_SIZE, name))
+
+    override fun readDropHistory(name: String): String? =
+        ask(GuardOperation.READ_DROP_HISTORY, name)?.let { json.convertValue(it) }
+
     override fun inspect(names: Collection<String>): Map<String, ContainerState> =
         if (names.isEmpty()) {
             emptyMap()

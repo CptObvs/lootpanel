@@ -1,11 +1,14 @@
 package io.github.cptobvs.lootpanel.proxy
 
+import io.github.cptobvs.lootpanel.common.ConflictException
+import io.github.cptobvs.lootpanel.common.UnauthorizedException
 import io.github.cptobvs.lootpanel.security.TokenService
 import io.github.cptobvs.lootpanel.user.CurrentUser
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
 import org.springframework.http.HttpHeaders
 import org.springframework.stereotype.Service
+import org.springframework.web.util.UriComponentsBuilder
 import java.io.InputStream
 import java.net.http.HttpRequest.BodyPublisher
 import java.net.http.HttpRequest.BodyPublishers
@@ -16,10 +19,23 @@ class BotUiServiceImpl(
     private val locator: BotUiLocator,
     private val tokens: TokenService,
     private val client: BotUiClient,
+    private val properties: BotUiProperties,
 ) : BotUiService {
-    override fun createSession(instanceId: String, user: CurrentUser): String {
+    override fun createLink(instanceId: String, user: CurrentUser, request: HttpServletRequest): String {
         locator.requirePort(instanceId, user)
-        return tokens.createUiToken(user.id, instanceId)
+        val port = properties.port
+            ?: throw ConflictException("Bots cannot be opened yet: BOT_UI_PORT is missing in the .env of the server")
+        return UriComponentsBuilder.newInstance().scheme(request.scheme).host(request.serverName).port(port)
+            .path(request.contextPath).path("/instances/{id}/ui-login")
+            .queryParam("ticket", tokens.createUiTicket(user.id, instanceId))
+            .build(instanceId).toString()
+    }
+
+    override fun logIn(instanceId: String, ticket: String, request: HttpServletRequest): BotUiSession {
+        access.requireOwnPort(request)
+        val user = tokens.verifyUiTicket(ticket, instanceId) ?: throw UnauthorizedException(BotUiAccess.EXPIRED)
+        locator.requirePort(instanceId, user)
+        return BotUiSession(tokens.createUiToken(user.id, instanceId), locator.queryOf(instanceId, user))
     }
 
     override fun forward(instanceId: String, request: HttpServletRequest, response: HttpServletResponse) {

@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 # Works with rdavydov/Twitch-Channel-Points-Miner-v2 and its forks: only use what all of them know.
 
+import inspect
 import json
 import logging
 import os
@@ -15,7 +16,12 @@ from TwitchChannelPointsMiner.classes.entities.Bet import (
 )
 from TwitchChannelPointsMiner.classes.entities.Streamer import StreamerSettings
 
+options = {}
+if "use_hermes" in inspect.signature(TwitchChannelPointsMiner).parameters:
+    options["use_hermes"] = True  # Twitch turns the old connection off. Not all forks know the new one.
+
 twitch_miner = TwitchChannelPointsMiner(
+    **options,
     username=@USERNAME@,
     password="unused",  # Some forks do not start without one. The login works with a code.
     claim_drops_startup=False,

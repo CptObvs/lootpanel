@@ -2,13 +2,12 @@ package io.github.cptobvs.lootpanel.kick
 
 import io.github.cptobvs.lootpanel.bot.BotType
 import io.github.cptobvs.lootpanel.instance.Instance
-import io.github.cptobvs.lootpanel.instance.InstanceChanged
 import io.github.cptobvs.lootpanel.instance.InstanceRepository
 import io.github.cptobvs.lootpanel.instance.InstanceResponse
 import io.github.cptobvs.lootpanel.instance.InstanceService
+import io.github.cptobvs.lootpanel.instance.InstanceUpdates
 import io.github.cptobvs.lootpanel.instance.KickLogins
 import io.github.cptobvs.lootpanel.user.CurrentUser
-import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Service
 import org.springframework.transaction.support.TransactionTemplate
 
@@ -19,16 +18,14 @@ class KickServiceImpl(
     private val client: KickClient,
     private val logins: KickLogins,
     private val campaigns: KickCampaigns,
-    private val events: ApplicationEventPublisher,
+    private val updates: InstanceUpdates,
     private val transaction: TransactionTemplate,
 ) : KickService {
     override fun startLogin(instanceId: String, user: CurrentUser): InstanceResponse {
         val instance = require(instanceId, user)
         instance.requireRunning()
         if (instance.kickToken != null) return restartWith(instance, token = null, user)
-        if (logins.update(instance, client.startLogin(instance))) {
-            transaction.executeWithoutResult { events.publishEvent(InstanceChanged(instance)) }
-        }
+        if (logins.update(instance, client.startLogin(instance))) updates.publish(instance)
         return instances.get(instanceId, user)
     }
 

@@ -11,12 +11,18 @@ import java.net.UnixDomainSocketAddress
 import java.nio.channels.Channels
 import java.nio.channels.SocketChannel
 import java.nio.file.Files
+import java.nio.file.attribute.FileTime
+import java.time.Duration
 import java.time.Instant
 import java.util.concurrent.CountDownLatch
 import kotlin.io.path.createDirectories
 import kotlin.io.path.createSymbolicLinkPointingTo
+import kotlin.io.path.deleteIfExists
 import kotlin.io.path.exists
+import kotlin.io.path.name
 import kotlin.io.path.readText
+import kotlin.io.path.setLastModifiedTime
+import kotlin.io.path.writeText
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -47,7 +53,7 @@ class GuardTest : IntegrationTest() {
 
     private fun start(client: DockerClient) {
         server = GuardServer(socket, client, json)
-        server.allow(BotFolders(properties.instancesDir).user().uid)
+        server.allow(BotFolders(properties.instancesDir).owner().uid)
         Thread.ofVirtual().start(server::serve)
     }
 
@@ -71,8 +77,18 @@ class GuardTest : IntegrationTest() {
         }
         val folder = properties.instancesDir.resolve(name.removePrefix("miner-"))
         assertEquals("{}\n", folder.resolve("config.json").readText())
+        assertEquals(3, guard.folderSize(name))
+        assertNull(guard.readDropHistory(name))
+        folder.resolve("data/drop_history.json").writeText("[]")
+        assertEquals("[]", guard.readDropHistory(name))
         guard.stop(name)
         guard.remove(name)
+        guard.setFolderAside(name)
+        guard.deleteOldFolders()
+        assertFalse(folder.exists())
+        assertEquals(5, guard.setAsideBytes())
+        guard.run(spec)
+        assertEquals("[]", guard.readDropHistory(name))
         guard.deleteFolder(name)
         assertFalse(folder.exists())
         docker.daemonError = "daemon is down"
@@ -130,19 +146,59 @@ class GuardTest : IntegrationTest() {
     @Test
     fun `gives bots no rights, whatever they ask for`() {
         val folder = properties.instancesDir.resolve("bot")
-        val command = DockerRunArguments.of(
-            spec.copy(command = listOf("--privileged")),
-            folder,
-            "10001:10001",
-            properties.bots,
-        )
+        val command = argumentsOf(spec.copy(command = listOf("--privileged")))
         // Behind the image, it is an argument of the bot and not of Docker.
         assertEquals(listOf(image, "--privileged"), command.takeLast(2))
         assertEquals("ALL", command[command.indexOf("--cap-drop") + 1])
         assertFalse("--cap-add" in command)
         assertEquals("10001:10001", command[command.indexOf("--user") + 1])
-        assertEquals(BOT_NETWORK, command[command.indexOf("--network") + 1])
+        assertEquals(name, command[command.indexOf("--network") + 1])
         assertContains(command, "$folder/config.json:/config.json:ro")
+    }
+
+    private fun argumentsOf(spec: ContainerSpec): List<String> {
+        val user = DockerRules(properties.bots).userOf(spec, BotUser(10001, 10001))
+        return DockerRunArguments.of(spec, properties.instancesDir.resolve("bot"), user, properties.bots)
+    }
+
+    @Test
+    fun `only the drops miner is root, with the least possible rights`() {
+        val command = argumentsOf(spec.copy(image = properties.bots.images.twitchDrops))
+        assertEquals("0:0", command[command.indexOf("--user") + 1])
+        assertEquals("ALL", command[command.indexOf("--cap-drop") + 1])
+        assertContains(command, "no-new-privileges")
+        val added = command.zipWithNext().filter { it.first == "--cap-add" }.map { it.second }
+        assertEquals(listOf("CHOWN", "DAC_OVERRIDE", "KILL", "SETGID", "SETUID"), added)
+        with(properties.bots.images) {
+            listOf(kickDrops, twitchPoints, games).forEach {
+                assertFalse("--cap-add" in argumentsOf(spec.copy(image = it)))
+            }
+        }
+    }
+
+    @Test
+    fun `deletes folders that were set aside only after a while`() {
+        val folders = BotFolders(properties.instancesDir)
+        val folder = folders.of(name).createDirectories()
+        folder.setLastModifiedTime(FileTime.from(Instant.EPOCH))
+        folders.setAside(name)
+        folders.deleteOld()
+        val aside = properties.instancesDir.resolve(".removed").resolve(folder.name)
+        assertTrue(aside.exists())
+        aside.setLastModifiedTime(FileTime.from(Instant.now() - Duration.ofDays(31)))
+        folders.deleteOld()
+        assertFalse(aside.exists())
+    }
+
+    @Test
+    fun `does not read a link in the place of the drops`() {
+        val folders = BotFolders(properties.instancesDir)
+        val secret = Files.createTempFile("secret", "").apply { writeText("[]") }
+        val data = folders.of(name).resolve("data").createDirectories()
+        data.resolve("drop_history.json").apply { deleteIfExists() }.createSymbolicLinkPointingTo(secret)
+        assertNull(folders.readDropHistory(name))
+        folders.delete(name)
+        assertTrue(secret.exists())
     }
 
     @Test
@@ -151,7 +207,7 @@ class GuardTest : IntegrationTest() {
         val folder = properties.instancesDir.resolve(name.removePrefix("miner-")).createDirectories()
         folder.resolve("data").createSymbolicLinkPointingTo(other)
         val folders = BotFolders(properties.instancesDir)
-        assertFailsWith<DockerException> { folders.prepare(spec) }
+        assertFailsWith<DockerException> { folders.prepare(spec, folders.owner()) }
         folders.delete(name)
         assertTrue(other.exists())
     }

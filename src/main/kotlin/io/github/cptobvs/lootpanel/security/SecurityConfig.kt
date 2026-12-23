@@ -28,7 +28,7 @@ class SecurityConfig {
     @Order(1)
     fun botUiSecurity(http: HttpSecurity): SecurityFilterChain {
         http {
-            securityMatcher(BOT_UI_PATHS)
+            securityMatcher(*BOT_UI_PATHS)
             authorizeHttpRequests { authorize(anyRequest, permitAll) }
             csrf { disable() }
             sessionManagement { sessionCreationPolicy = SessionCreationPolicy.STATELESS }
@@ -86,7 +86,7 @@ class SecurityConfig {
     fun authenticationManager() = AuthenticationManager { throw ProviderNotFoundException("Only tokens are accepted") }
 
     private companion object {
-        const val BOT_UI_PATHS = "/instances/*/ui/**"
+        val BOT_UI_PATHS = arrayOf("/instances/*/ui/**", "/instances/*/ui-login")
         val PUBLIC_PATHS = listOf("/health", "/docs", "/swagger-ui/**", "/openapi.json/**")
     }
 }

@@ -92,6 +92,17 @@ class BotUiWebSocketTest : BotUiIntegrationTest() {
     }
 
     @Test
+    fun `open connection ends when the user loses access`() {
+        val socket = connect()
+        bot.handshakes.next()
+        socket.sendText("still there", true).get()
+        assertEquals("still there", listener.texts.next())
+        botPorts.clear()
+        assertEquals(CloseStatus.POLICY_VIOLATION.code, listener.closes.next().code)
+        assertNotNull(bot.closes.next())
+    }
+
+    @Test
     fun `handshake is refused without access`() {
         assertEquals(401, refusedStatus { connect(cookie = "tdm_session=mine") })
         assertEquals(

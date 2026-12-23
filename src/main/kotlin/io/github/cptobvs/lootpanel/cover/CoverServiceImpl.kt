@@ -13,6 +13,7 @@ import java.time.Duration
 import java.util.HexFormat
 import java.util.concurrent.Semaphore
 import kotlin.io.path.createDirectories
+import kotlin.io.path.createTempFile
 import kotlin.io.path.exists
 import kotlin.io.path.fileSize
 import kotlin.io.path.getLastModifiedTime
@@ -66,7 +67,8 @@ class CoverServiceImpl(
             if (isStored(id)) return file.readBytes() // Another request was faster.
             val content = sources.firstNotNullOfOrNull { it.find(game) }?.let(::fetch) ?: ByteArray(0)
             folder.createDirectories()
-            folder.resolve("$id.unfinished").apply { writeBytes(content) }.moveTo(file, overwrite = true)
+            // Each request has its own, as several may look for the same picture.
+            createTempFile(folder, id, ".unfinished").apply { writeBytes(content) }.moveTo(file, overwrite = true)
             return content
         } catch (e: RestClientException) {
             logger.debug("No picture for {}: {}", game.title, e.message)

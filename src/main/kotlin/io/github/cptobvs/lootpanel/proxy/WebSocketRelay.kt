@@ -19,8 +19,10 @@ import java.util.concurrent.TimeUnit
 /**
  * Passes messages between a browser and a bot, in parts of any size. The next part is only read when the other side
  * has taken the last one, so a slow side slows the other one down instead of filling the memory.
+ *
+ * @param isAllowed asked again and again while the connection is open, as it may stay open for hours
  */
-class WebSocketRelay :
+class WebSocketRelay(private val checkInterval: Duration, private val isAllowed: () -> Boolean) :
     AbstractWebSocketHandler(),
     WebSocket.Listener,
     SubProtocolCapable {
@@ -43,16 +45,23 @@ class WebSocketRelay :
 
     /** Web servers in front of the panel cut idle connections, and VNC is silent while nothing moves on the screen. */
     private fun keepAlive(session: WebSocketSession) {
-        try {
-            while (session.isOpen) {
-                Thread.sleep(PING_INTERVAL)
+        while (session.isOpen) {
+            Thread.sleep(checkInterval)
+            try {
+                if (!isAllowed()) return refuse(session)
                 session.sendMessage(PingMessage())
+            } catch (_: IOException) {
+                // The browser is gone, which ends the connection anyway.
+            } catch (_: IllegalStateException) {
+                // Closed or in use at this moment
             }
-        } catch (_: IOException) {
-            // The browser is gone, which ends the connection anyway.
-        } catch (_: IllegalStateException) {
-            // Closed at the same moment
         }
+    }
+
+    /** The bot comes first, because the browser may not react to the close. */
+    private fun refuse(session: WebSocketSession) {
+        bot.abort()
+        session.close(CloseStatus.POLICY_VIOLATION)
     }
 
     override fun handleTextMessage(session: WebSocketSession, message: TextMessage) =
@@ -108,7 +117,6 @@ class WebSocketRelay :
     private companion object {
         const val SEND_TIMEOUT_SECONDS = 30L
         const val CLOSE_TIMEOUT_SECONDS = 5L
-        val PING_INTERVAL: Duration = Duration.ofSeconds(20)
         val RELAYED_CODES =
             setOf(CloseStatus.NORMAL, CloseStatus.GOING_AWAY, CloseStatus.POLICY_VIOLATION, CloseStatus.SERVER_ERROR)
                 .map(CloseStatus::getCode)

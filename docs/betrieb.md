@@ -37,6 +37,7 @@ Captchas lassen sich im selben Browserfenster lösen. `DOCKER_TIMEZONE` muss zur
 - **Alles prüfen** testet auf einen Klick Docker, Datenbank, Speicherplatz, Arbeitsspeicher, Internet, Backups, Passwort, Bots und Updates. Das läuft auch jede Nacht.
 - **Regeln** gelten für alle: Bots pro Nutzer, Arbeitsspeicher pro Bot, Such-Intervall, Anzahl der Backups. Sie stehen in der Datenbank, nicht mehr in der `.env`.
 - **Server** zeigt Backups, Speicherplatz, Besucher und das Log. Dort steht auch, welcher Admin was geändert hat.
+- **Aufräumen** entfernt die Container von Bots, die es nicht mehr gibt. Ihre Ordner mit den Logins landen in `data/instances/.removed` und werden erst nach 30 Tagen gelöscht. Taucht der Bot vorher durch ein Backup wieder auf, bekommt er beim nächsten Start seinen Ordner zurück.
 
 ## Updates
 
@@ -63,6 +64,8 @@ Mit `DOCKER_PULL_ON_START=false` bleiben auch bei der Prüfung alle Bot-Images, 
 
 Jede Nacht landet eine Kopie der Datenbank in `data/backups`. Im Admin-Bereich unter „Server“ lassen sich Kopien auch sofort erstellen, herunterladen und zurückspielen. Sie enthalten Zugangsdaten wie Webhooks, Kick-Tokens und Passwort-Hashes. Die Ordner der Bots mit ihren Logins (`data/instances`) gehören nicht dazu.
 
+**Beim Zurückspielen** stoppt LootPanel vorher alle Bots und sichert den jetzigen Stand. Danach gelten die Passwörter, Rollen und Sperren aus dem Backup, und alle müssen sich neu anmelden. Die Bots startest du selbst wieder. Sperren und neue Passwörter, die seit dem Backup dazukamen, musst du noch einmal setzen.
+
 **Auf einen neuen Server umziehen:** dort installieren, `data/instances` und eine Datei aus `data/backups` in dieselben Ordner kopieren und das Backup im Admin-Bereich zurückspielen.
 
 **Alles selbst sichern:** den Ordner `data` und die Datei `.env` an einen anderen Ort kopieren.
@@ -86,6 +89,6 @@ LootPanel nutzt den Fork von mpforce1, weil das [Original](https://github.com/rd
 
 ## Kick Drops
 
-Der Login geht nur mit der Kick-App auf dem Handy: Bot starten, „Code anzeigen“ anklicken, den QR-Code scannen und den Code bestätigen. Er gilt fünf Minuten. Manche Drops gibt es nur mit einem verknüpften Spielkonto, das musst du einmalig selbst verknüpfen.
+Der Login geht mit der Kick-App auf dem Handy oder mit einem Token. Mit der App: Bot starten, „Code anzeigen“ anklicken, den QR-Code scannen und den Code bestätigen. Er gilt fünf Minuten. Manche Drops gibt es nur mit einem verknüpften Spielkonto, das musst du einmalig selbst verknüpfen.
 
 Das Image ist in `.env` mit `KICK_DOCKER_IMAGE` auf eine Version festgelegt, die zu LootPanel passt. Neue Versionen kommen mit den Updates von LootPanel.

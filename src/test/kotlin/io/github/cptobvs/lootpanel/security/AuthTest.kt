@@ -1,16 +1,22 @@
 package io.github.cptobvs.lootpanel.security
 
 import io.github.cptobvs.lootpanel.IntegrationTest
+import io.github.cptobvs.lootpanel.common.ConflictException
+import io.github.cptobvs.lootpanel.user.User
 import io.github.cptobvs.lootpanel.user.UserRole
+import io.github.cptobvs.lootpanel.user.add
 import org.junit.jupiter.api.Test
+import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.http.HttpMethod
 import org.springframework.http.MediaType
 import org.springframework.test.web.servlet.post
 import org.springframework.test.web.servlet.request.RequestPostProcessor
 import tools.jackson.databind.json.JsonMapper
+import java.time.Instant
 import kotlin.io.path.exists
 import kotlin.io.path.writeText
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -76,6 +82,14 @@ class AuthTest : IntegrationTest() {
     }
 
     @Test
+    fun `the database refuses the same name in another spelling`() {
+        createUser("Bob")
+        assertFailsWith<DataIntegrityViolationException> { createUser("bob") }
+        val error = assertFailsWith<ConflictException> { users.add(User("BOB", "hash", createdAt = Instant.now())) }
+        assertEquals("Username is already taken", error.reason)
+    }
+
+    @Test
     fun `changing the password invalidates older tokens`() {
         val user = createUser("alice")
         val oldToken = tokens.createAccessToken(user)
@@ -125,6 +139,13 @@ class AuthTest : IntegrationTest() {
         assertNull(tokens.verifyUiToken(token, "two"))
         assertNull(tokens.verifyAccessToken(token))
         assertNull(tokens.verifyUiToken(tokens.createAccessToken(user), "one"))
+
+        val ticket = tokens.createUiTicket(user.id, "one")
+        assertNotNull(tokens.verifyUiTicket(ticket, "one"))
+        assertNull(tokens.verifyUiTicket(ticket, "two"))
+        assertNull(tokens.verifyUiTicket(token, "one"))
+        assertNull(tokens.verifyUiToken(ticket, "one"))
+        assertNull(tokens.verifyAccessToken(ticket))
     }
 
     @Test

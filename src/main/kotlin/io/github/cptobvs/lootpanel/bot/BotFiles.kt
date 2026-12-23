@@ -8,13 +8,10 @@ import tools.jackson.core.JacksonException
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.json.JsonMapper
 import java.io.IOException
-import java.nio.file.FileVisitResult
 import java.nio.file.Files
 import java.nio.file.LinkOption.NOFOLLOW_LINKS
 import java.nio.file.Path
-import java.nio.file.SimpleFileVisitor
 import java.nio.file.StandardOpenOption.READ
-import java.nio.file.attribute.BasicFileAttributes
 import kotlin.io.path.exists
 import kotlin.io.path.isDirectory
 import kotlin.io.path.listDirectoryEntries
@@ -23,8 +20,6 @@ import kotlin.io.path.name
 /** Reads the folders that bots keep their data in. Only the guard may change them. */
 @Component
 class BotFiles(private val properties: AppProperties, private val json: JsonMapper) {
-    private val logger = LoggerFactory.getLogger(javaClass)
-
     fun directory(instanceId: String): Path = properties.instancesDir.resolve(instanceId)
 
     /**
@@ -32,14 +27,9 @@ class BotFiles(private val properties: AppProperties, private val json: JsonMapp
      * The bot can write to this folder, so links to other files on the server are not followed.
      */
     fun readJson(instanceId: String, name: String): JsonNode? {
-        val file = directory(instanceId).resolve(DATA_DIRECTORY).resolve(name)
-        if (!Files.isRegularFile(file, NOFOLLOW_LINKS)) return null
+        val content = readLimited(directory(instanceId).resolve(DATA_DIRECTORY).resolve(name)) ?: return null
         return try {
-            val content = Files.newInputStream(file, READ, NOFOLLOW_LINKS).use { it.readNBytes(MAX_JSON_BYTES + 1) }
-            if (content.size > MAX_JSON_BYTES) null else json.readTree(content)
-        } catch (e: IOException) {
-            logger.warn("Could not read {}: {}", file, e.message)
-            null
+            json.readTree(content)
         } catch (_: JacksonException) {
             null // The bot may be writing it right now.
         }
@@ -52,29 +42,23 @@ class BotFiles(private val properties: AppProperties, private val json: JsonMapp
             .mapTo(mutableSetOf()) { it.name }
     }
 
-    /** Size of everything that a bot has stored. Bots may write meanwhile, so files can vanish. */
-    fun sizeOf(instanceId: String): Long {
-        var bytes = 0L
-        val folder = directory(instanceId)
-        if (!folder.exists()) return bytes
-        Files.walkFileTree(
-            folder,
-            object : SimpleFileVisitor<Path>() {
-                override fun visitFile(file: Path, attributes: BasicFileAttributes): FileVisitResult {
-                    bytes += attributes.size()
-                    return FileVisitResult.CONTINUE
-                }
-
-                override fun visitFileFailed(file: Path, error: IOException) = FileVisitResult.CONTINUE
-            },
-        )
-        return bytes
-    }
-
     companion object {
         /** Name of the folder below the one of the bot. */
         const val DATA_DIRECTORY = "data"
-        private const val MAX_JSON_BYTES = 4 * 1024 * 1024
+        private const val MAX_BYTES = 4 * 1024 * 1024
+        private val logger = LoggerFactory.getLogger(BotFiles::class.java)
+
+        /** Null if it is too large, a link or no file at all. */
+        fun readLimited(file: Path): ByteArray? {
+            if (!Files.isRegularFile(file, NOFOLLOW_LINKS)) return null
+            return try {
+                Files.newInputStream(file, READ, NOFOLLOW_LINKS).use { it.readNBytes(MAX_BYTES + 1) }
+                    .takeIf { it.size <= MAX_BYTES }
+            } catch (e: IOException) {
+                logger.warn("Could not read {}: {}", file, e.message)
+                null
+            }
+        }
     }
 }
 

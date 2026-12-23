@@ -3,6 +3,7 @@ package io.github.cptobvs.lootpanel.instance
 import io.github.cptobvs.lootpanel.bot.BotType
 import io.github.cptobvs.lootpanel.bot.Bots
 import io.github.cptobvs.lootpanel.bot.GameStore
+import io.github.cptobvs.lootpanel.bot.GamesBot
 import io.github.cptobvs.lootpanel.common.BadGatewayException
 import io.github.cptobvs.lootpanel.common.BadRequestException
 import io.github.cptobvs.lootpanel.common.ConflictException
@@ -20,6 +21,7 @@ import org.springframework.data.repository.findByIdOrNull
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.time.Clock
+import java.time.Duration
 
 @Service
 class InstanceServiceImpl(
@@ -81,7 +83,7 @@ class InstanceServiceImpl(
         if (request.streamers != null || request.pointsSettings != null) instance.requireType(BotType.TWITCH_POINTS)
         if (request.stores != null || request.claimSettings != null) instance.requireType(BotType.GAMES)
         if (request.games != null) instance.requireType(BotType.KICK_DROPS)
-        request.claimSettings?.let(::checkInterval)
+        request.claimSettings?.let { checkInterval(it, instance.claimSettings) }
 
         request.name?.let { instance.name = it.toName() }
         val before = instance.botSettings()
@@ -119,6 +121,20 @@ class InstanceServiceImpl(
     }
 
     override fun stopAll() = changeAll(InstanceStatus.RUNNING, lifecycle::stop)
+
+    override fun stopAllAndWait() {
+        val end = System.nanoTime() + STOP_ALL_TIMEOUT.toNanos()
+        while (instances.existsByStatusNot(InstanceStatus.STOPPED)) {
+            if (System.nanoTime() >
+                end
+            ) {
+                throw ConflictException("Not all bots could be stopped. Try again in a moment.")
+            }
+            // Again each time, because bots that are just starting can only be stopped afterwards.
+            stopAll()
+            Thread.sleep(STOP_ALL_POLL)
+        }
+    }
 
     override fun restartAll() = changeAll(InstanceStatus.RUNNING, lifecycle::restart)
 
@@ -194,7 +210,9 @@ class InstanceServiceImpl(
         return ClaimSettings(dailyAt = rules.gamesDailyAt.takeIf { rules.gamesIntervalHours <= HOURS_PER_DAY })
     }
 
-    private fun checkInterval(wanted: ClaimSettings) {
+    /** A schedule from before the admin has raised the limit may stay. [GamesBot] applies the limit anyway. */
+    private fun checkInterval(wanted: ClaimSettings, saved: ClaimSettings?) {
+        if (wanted.intervalHours == saved?.intervalHours && wanted.dailyAt == saved?.dailyAt) return
         val shortest = settings.get().gamesIntervalHours
         val hours = if (wanted.dailyAt == null) wanted.intervalHours ?: return else HOURS_PER_DAY
         if (hours < shortest) throw BadRequestException("interval_hours: must be at least $shortest")
@@ -209,6 +227,8 @@ class InstanceServiceImpl(
 
     private companion object {
         const val HOURS_PER_DAY = 24
+        val STOP_ALL_TIMEOUT: Duration = Duration.ofMinutes(2)
+        val STOP_ALL_POLL: Duration = Duration.ofMillis(200)
         const val NOT_FOUND = "Instance not found"
     }
 }

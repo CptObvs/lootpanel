@@ -15,6 +15,7 @@ import io.github.cptobvs.lootpanel.instance.InstanceStatus.STOPPING
 import io.github.cptobvs.lootpanel.notification.BotCrashed
 import io.github.cptobvs.lootpanel.notification.UserNotification
 import io.github.cptobvs.lootpanel.settings.SettingsService
+import io.github.cptobvs.lootpanel.user.UserRepository
 import org.slf4j.LoggerFactory
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.core.task.AsyncTaskExecutor
@@ -32,6 +33,7 @@ import java.util.concurrent.ConcurrentHashMap
 @Service
 class InstanceLifecycleImpl(
     private val instances: InstanceRepository,
+    private val users: UserRepository,
     private val bots: Bots,
     private val docker: DockerClient,
     private val ports: PortAllocator,
@@ -132,6 +134,14 @@ class InstanceLifecycleImpl(
         }
         transition(instance.id, STARTING) { it.status = RUNNING }
         logger.info("Started {} instance {}", instance.type, instance.id)
+        stopIfOwnerIsBlocked(instance)
+    }
+
+    /** Whoever blocks a user stops the running bots, but not those that are just starting. */
+    private fun stopIfOwnerIsBlocked(instance: Instance) {
+        if (users.findByIdOrNull(instance.userId)?.blocked != true) return
+        val stopping = changeIfUnchanged(instances.findByIdOrNull(instance.id) ?: return) { it.status = STOPPING }
+        if (stopping != null && halt(stopping)) finishStop(instance.id)
     }
 
     private fun memoryLimit() = settings.get().botMemoryMegabytes?.let { DataSize.ofMegabytes(it.toLong()) }

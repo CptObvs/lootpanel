@@ -18,6 +18,8 @@ import java.net.http.WebSocket
 import java.time.Duration
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 
 /** Connections to the bots on this machine. */
 @Component
@@ -37,6 +39,30 @@ class BotUiClient : DisposableBean {
         val request = HttpRequest.newBuilder(uri).method(method, body).timeout(RESPONSE_TIMEOUT)
         headers.forEach { name, values -> values.forEach { request.header(name, it) } }
         return translateBotErrors { http.send(request.build(), BodyHandlers.ofInputStream()) }
+    }
+
+    /** For short answers: the timeout and the limit cover the whole response, because bots are not trusted. */
+    fun fetch(
+        uri: URI,
+        method: String,
+        headers: HttpHeaders,
+        body: BodyPublisher,
+        timeout: Duration,
+        maxBytes: Long,
+    ): HttpResponse<ByteArray> {
+        val request = HttpRequest.newBuilder(uri).method(method, body)
+        headers.forEach { name, values -> values.forEach { request.header(name, it) } }
+        val response = http.sendAsync(request.build(), BodyHandlers.limiting(BodyHandlers.ofByteArray(), maxBytes))
+        return translateBotErrors {
+            try {
+                response.get(timeout.toMillis(), TimeUnit.MILLISECONDS)
+            } catch (_: TimeoutException) {
+                response.cancel(true)
+                throw HttpTimeoutException("No complete answer")
+            } catch (e: ExecutionException) {
+                throw e.cause ?: e
+            }
+        }
     }
 
     fun openWebSocket(

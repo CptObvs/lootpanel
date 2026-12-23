@@ -13,7 +13,10 @@ class DumpException(message: String) : RuntimeException(message)
 interface DatabaseDump {
     fun save(target: Path)
 
-    /** Replace everything in the database. Changes nothing if it fails. */
+    /**
+     * Replace everything in the database. Changes nothing if it fails.
+     * Afterwards all users have to log in again and all bots count as stopped.
+     */
     fun restore(source: Path)
 }
 
@@ -34,6 +37,7 @@ class PostgresDump(properties: AppProperties) : DatabaseDump {
         "--command=DROP SCHEMA public CASCADE",
         "--command=CREATE SCHEMA public",
         "--file=$source",
+        *AFTER_RESTORE.map { "--command=$it" }.toTypedArray(),
     )
 
     private fun run(vararg command: String) {
@@ -52,7 +56,14 @@ class PostgresDump(properties: AppProperties) : DatabaseDump {
         if (!result.successful) throw DumpException(result.errors)
     }
 
-    private companion object {
-        val TIMEOUT: Duration = Duration.ofMinutes(5)
+    companion object {
+        private val TIMEOUT: Duration = Duration.ofMinutes(5)
+
+        /** Logins and running bots from the time of the backup must not come back. Works with tables of any version. */
+        val AFTER_RESTORE = listOf(
+            // Higher than any version that was ever part of a token.
+            "UPDATE public.users SET token_version = extract(epoch FROM now())::integer",
+            "UPDATE public.miner_instances SET status = 'STOPPED', port = NULL",
+        )
     }
 }

@@ -22,6 +22,7 @@ class BotUiHandshakeHandler(
     private val access: BotUiAccess,
     private val client: BotUiClient,
     private val problems: ProblemWriter,
+    private val properties: BotUiProperties,
 ) : HandshakeHandler {
     private val browserHandshake = DefaultHandshakeHandler()
 
@@ -51,7 +52,7 @@ class BotUiHandshakeHandler(
         val target = access.authorize(instanceId(request), request)
         val subprotocols = request.getHeaders(WebSocketHttpHeaders.SEC_WEBSOCKET_PROTOCOL).asSequence()
             .flatMap { it.split(",") }.map(String::trim).filter(String::isNotEmpty).distinct().toList()
-        val relay = WebSocketRelay()
+        val relay = WebSocketRelay(properties.checkInterval, access.permission(instanceId(request), request))
         relay.bot = client.openWebSocket(target.webSocketUri, headersForBot(request, target), subprotocols, relay)
         return relay
     }

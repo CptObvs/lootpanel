@@ -7,6 +7,9 @@ import org.junit.jupiter.api.AfterEach
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.test.web.server.LocalServerPort
+import org.springframework.test.context.DynamicPropertyRegistry
+import org.springframework.test.context.DynamicPropertySource
+import java.net.ServerSocket
 import java.net.http.HttpClient
 
 /** Runs the proxy on a real port, where `one` and `two` are instances. */
@@ -16,7 +19,7 @@ import java.net.http.HttpClient
         BotUiController::class, BotUiServiceImpl::class, BotUiAccess::class, BotUiClient::class,
         BotUiWebSocketConfig::class, BotUiHandshakeHandler::class,
     ],
-    webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+    webEnvironment = SpringBootTest.WebEnvironment.DEFINED_PORT,
 )
 abstract class BotUiIntegrationTest {
     @LocalServerPort
@@ -35,6 +38,16 @@ abstract class BotUiIntegrationTest {
     }
 
     protected companion object {
+        /** The panel and the web UIs share a port here. BotUiAccessTest covers different ones. */
+        @JvmStatic
+        @DynamicPropertySource
+        fun choosePort(registry: DynamicPropertyRegistry) {
+            val port = ServerSocket(0).use { it.localPort }
+            registry.add("server.port") { port }
+            registry.add("app.bot-ui.port") { port }
+            registry.add("app.bot-ui.check-interval") { "50ms" }
+        }
+
         const val UI = "/api/instances/one/ui"
         val UI_COOKIE = "${BotUiAccess.COOKIE_NAME}=${FakeTokenService.uiToken("one")}"
         const val FOREIGN_ORIGIN = "https://attacker.test"

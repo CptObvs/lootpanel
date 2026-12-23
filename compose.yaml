@@ -1,4 +1,4 @@
-# LootPanel for a server. Needs a .env with SITE_ADDRESS, DATA_DIR and DB_PASSWORD, see README.md.
+# LootPanel for a server. Needs a .env with SITE_ADDRESS, BOT_UI_PORT, DATA_DIR and DB_PASSWORD, see README.md.
 #
 #   docker compose pull && docker compose up -d     starts it, and installs updates
 
@@ -116,6 +116,7 @@ services:
     environment:
       SITE_ADDRESS: ${SITE_ADDRESS:-:80}
       TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
+      BOT_UI_PORT: ${BOT_UI_PORT:-0}
     volumes:
       - caddy-data:/data
       - caddy-config:/config

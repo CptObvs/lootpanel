@@ -5,12 +5,15 @@ import io.github.cptobvs.lootpanel.bot.GameStore
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.http.MediaType
+import org.springframework.test.web.client.ExpectedCount
 import org.springframework.test.web.client.MockRestServiceServer
 import org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo
 import org.springframework.test.web.client.response.MockRestResponseCreators.withServerError
 import org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess
 import org.springframework.web.client.RestClient
 import java.time.Clock
+import java.util.concurrent.Callable
+import java.util.concurrent.Executors
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
@@ -40,6 +43,18 @@ class CoverTest : IntegrationTest() {
         val id = idOf(service, url)
         repeat(2) { assertEquals(CoverType.JPEG, assertNotNull(service.find(id)).type) }
         server.verify()
+    }
+
+    @Test
+    fun `can be asked for the same picture several times at once`() {
+        val url = "https://shared.akamai.steamstatic.com/3.jpg"
+        server.expect(ExpectedCount.manyTimes(), requestTo(url)).andRespond(withSuccess(JPEG, MediaType.IMAGE_JPEG))
+        val service = service()
+        val id = idOf(service, url)
+        val results = Executors.newFixedThreadPool(16).use { pool ->
+            pool.invokeAll(List(64) { Callable { service.find(id)?.type } }).map { it.get() }
+        }
+        assertEquals(setOf<CoverType?>(CoverType.JPEG), results.toSet())
     }
 
     @Test

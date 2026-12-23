@@ -17,6 +17,7 @@ import org.springframework.security.oauth2.jwt.NimbusJwtDecoder
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder
 import org.springframework.stereotype.Service
 import java.time.Clock
+import java.time.Duration
 
 @Service
 class TokenServiceImpl(
@@ -33,18 +34,29 @@ class TokenServiceImpl(
     override fun createUiToken(userId: String, instanceId: String) =
         create(users.findById(userId).orElseThrow()) { claim(UI_INSTANCE, instanceId) }
 
-    override fun verifyAccessToken(token: String) = verify(token) { !it.hasClaim(UI_INSTANCE) }
+    override fun createUiTicket(userId: String, instanceId: String) =
+        create(users.findById(userId).orElseThrow(), TICKET_LIFETIME) { claim(TICKET_INSTANCE, instanceId) }
+
+    override fun verifyAccessToken(token: String) =
+        verify(token) { !it.hasClaim(UI_INSTANCE) && !it.hasClaim(TICKET_INSTANCE) }
 
     override fun verifyUiToken(token: String, instanceId: String) =
         verify(token) { it.getClaimAsString(UI_INSTANCE) == instanceId }
 
-    private fun create(user: User, customize: JwtClaimsSet.Builder.() -> Unit = {}): String {
+    override fun verifyUiTicket(ticket: String, instanceId: String) =
+        verify(ticket) { it.getClaimAsString(TICKET_INSTANCE) == instanceId }
+
+    private fun create(
+        user: User,
+        lifetime: Duration = properties.security.tokenLifetime,
+        customize: JwtClaimsSet.Builder.() -> Unit = {},
+    ): String {
         val now = clock.instant()
         val claims = JwtClaimsSet.builder()
             .subject(user.id)
             .claim(VERSION, user.tokenVersion)
             .issuedAt(now)
-            .expiresAt(now + properties.security.tokenLifetime)
+            .expiresAt(now + lifetime)
             .apply(customize)
             .build()
         val header = JwsHeader.with(ALGORITHM).build()
@@ -67,5 +79,7 @@ class TokenServiceImpl(
         val ALGORITHM = MacAlgorithm.HS256
         const val VERSION = "ver"
         const val UI_INSTANCE = "ui"
+        const val TICKET_INSTANCE = "ui_ticket"
+        val TICKET_LIFETIME: Duration = Duration.ofMinutes(1)
     }
 }

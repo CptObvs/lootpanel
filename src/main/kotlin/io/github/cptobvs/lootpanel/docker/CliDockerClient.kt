@@ -13,6 +13,7 @@ import java.time.Duration
 class CliDockerClient(private val properties: AppProperties, private val json: JsonMapper) : DockerClient {
     private val rules = DockerRules(properties.bots)
     private val folders = BotFolders(properties.instancesDir)
+    private val networks = BotNetworks(properties.bots.subnets, ::execute)
 
     override fun findImage(image: String): LocalImage? {
         rules.checkKnownImage(image)
@@ -44,11 +45,11 @@ class CliDockerClient(private val properties: AppProperties, private val json: J
 
     override fun run(spec: ContainerSpec) {
         rules.checkSpec(spec)
-        ensureNetwork()
         remove(spec.name)
-        folders.prepare(spec)
-        val arguments =
-            DockerRunArguments.of(spec, folders.of(spec.name), folders.user().toString(), properties.bots)
+        networks.create(spec.name)
+        val user = rules.userOf(spec, folders.owner())
+        folders.prepare(spec, user)
+        val arguments = DockerRunArguments.of(spec, folders.of(spec.name), user, properties.bots)
         docker(*arguments.toTypedArray(), timeout = RUN_TIMEOUT)
     }
 
@@ -63,12 +64,32 @@ class CliDockerClient(private val properties: AppProperties, private val json: J
     override fun remove(name: String) {
         val image = inspect(listOf(name))[name]?.imageId
         docker("rm", "--force", name)
+        networks.remove(name)
         image?.let(::removeIfReplaced)
     }
 
     override fun deleteFolder(name: String) {
         rules.checkContainer(name)
         folders.delete(name)
+    }
+
+    override fun setFolderAside(name: String) {
+        rules.checkContainer(name)
+        folders.setAside(name)
+    }
+
+    override fun deleteOldFolders() = folders.deleteOld()
+
+    override fun setAsideBytes() = folders.setAsideBytes()
+
+    override fun folderSize(name: String): Long {
+        rules.checkContainer(name)
+        return folders.sizeOf(name)
+    }
+
+    override fun readDropHistory(name: String): String? {
+        rules.checkContainer(name)
+        return folders.readDropHistory(name)
     }
 
     /** An image without a tag is an old version. Docker refuses to delete it while a container uses it. */
@@ -105,18 +126,6 @@ class CliDockerClient(private val properties: AppProperties, private val json: J
         } catch (e: CommandException) {
             throw DockerException(e.message.orEmpty())
         }
-    }
-
-    /**
-     * Create the bridge for bots, on which containers cannot reach each other. Users can open a remote
-     * browser inside their container, which could otherwise reach the web UIs of other users.
-     */
-    private fun ensureNetwork() {
-        if (execute(listOf("network", "inspect", BOT_NETWORK)).successful) return
-        val created = execute(
-            listOf("network", "create", "--opt", "com.docker.network.bridge.enable_icc=false", BOT_NETWORK),
-        )
-        if (!created.successful && ALREADY_EXISTS !in created.errors) throw DockerException(created.errors)
     }
 
     private fun docker(vararg arguments: String, timeout: Duration = COMMAND_TIMEOUT): String {
@@ -156,6 +165,5 @@ class CliDockerClient(private val properties: AppProperties, private val json: J
         val RUN_TIMEOUT: Duration = Duration.ofMinutes(1)
         val PRUNE_TIMEOUT: Duration = Duration.ofMinutes(5)
         const val NO_SUCH = "no such"
-        const val ALREADY_EXISTS = "already exists"
     }
 }

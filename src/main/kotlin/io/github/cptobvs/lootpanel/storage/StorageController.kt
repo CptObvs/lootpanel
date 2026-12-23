@@ -15,7 +15,10 @@ class StorageController(private val storage: StorageService) {
     @GetMapping
     fun getStorage() = storage.usage()
 
-    /** Delete what bots that do not exist any more have left, and Docker's build cache. */
+    /**
+     * Remove what bots that do not exist any more have left, and Docker's build cache. The folders of the bots
+     * are kept for another 30 days.
+     */
     @PostMapping("/clean-up")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     fun cleanUpStorage() = storage.cleanUp()

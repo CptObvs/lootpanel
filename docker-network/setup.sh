@@ -48,5 +48,7 @@ systemctl enable docker-network.service
 
 set_variable SITE_ADDRESS :8090
 set_variable TRUSTED_PROXIES 10.213.77.1
+grep -q "^BOT_UI_PORT=." "$ENV_FILE" || set_variable BOT_UI_PORT 8443
 
-echo "Done. Restart the server, then let your web server pass visitors on to http://10.213.77.2:8090/"
+echo "Done. Restart the server, then let your web server pass visitors on to http://10.213.77.2:8090/,"
+echo "both from the normal address and from port $(sed -n 's/^BOT_UI_PORT=//p' "$ENV_FILE"). See docs/installation.md."

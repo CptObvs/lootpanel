@@ -6,12 +6,20 @@ Der normale Weg mit Docker Compose steht in der [README](../README.md#installati
 
 - [Eigener Webserver](#eigener-webserver)
 - [Eigenes Netz für Docker](#eigenes-netz-für-docker)
+- [Umstieg auf den Port für die Bot-Oberflächen](#umstieg-auf-den-port-für-die-bot-oberflächen)
 - [Umstieg von einer Installation mit `install.sh`](#umstieg-von-einer-installation-mit-installsh)
 - [Umstieg von der Python-Version](#umstieg-von-der-python-version)
 
 ## Eigener Webserver
 
-In der `.env` einen anderen Port eintragen: `SITE_ADDRESS=:8080`. Der vorhandene Webserver kümmert sich um HTTPS und leitet alles an diesen Port weiter. WebSockets müssen erlaubt und das Puffern abgeschaltet sein, sonst bleiben Miner-Oberflächen, Konsole und Live-Anzeige stehen.
+In der `.env` einen anderen Port für LootPanel und den öffentlichen Port für die Oberflächen der Bots eintragen:
+
+```bash
+SITE_ADDRESS=:8080
+BOT_UI_PORT=8443
+```
+
+Der vorhandene Webserver kümmert sich um HTTPS und leitet **beide** Adressen an `:8080` weiter, die normale (443) und die mit dem Port 8443. Der zweite Port muss auch in der Firewall offen sein. LootPanel erkennt am `Host`-Header, welche gemeint ist, deshalb muss der Port darin stehen bleiben. WebSockets müssen erlaubt und das Puffern abgeschaltet sein, sonst bleiben Miner-Oberflächen, Konsole und Live-Anzeige stehen.
 
 **Apache** (ab 2.4.47, vorher `sudo a2enmod proxy proxy_http headers`), im `<VirtualHost *:443>`:
 
@@ -21,16 +29,18 @@ RequestHeader set X-Forwarded-Proto https
 ProxyPass / http://127.0.0.1:8080/ upgrade=websocket flushpackets=on
 ```
 
+Dazu `Listen 8443` und ein zweiter `<VirtualHost *:8443>` mit demselben Namen, demselben Zertifikat und denselben drei Zeilen.
+
 Läuft der Webserver nicht auf `127.0.0.1`, gehört seine Adresse als `TRUSTED_PROXIES` in die `.env`. Sonst haben für LootPanel alle Besucher dieselbe Adresse, und eine Sperre trifft alle.
 
-**Nginx**, im `server`-Block für Port 443:
+**Nginx**, im `server`-Block für Port 443, der dazu `listen 8443 ssl;` bekommt:
 
 ```nginx
 location / {
     proxy_pass http://127.0.0.1:8080;
     proxy_http_version 1.1;
     proxy_buffering off;
-    proxy_set_header Host $host;
+    proxy_set_header Host $http_host;
     proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
     proxy_set_header X-Forwarded-Proto $scheme;
     proxy_set_header Upgrade $http_upgrade;
@@ -45,7 +55,7 @@ Docker legt für jeden Container eine Netzwerkkarte mit zufälliger MAC-Adresse 
 Dafür braucht es neben der `compose.yaml` den Ordner [`docker-network`](../docker-network), am einfachsten mit `git clone`. LootPanel zuerst normal installieren, dann einmalig:
 
 ```bash
-sudo ./docker-network/setup.sh     # trägt auch SITE_ADDRESS und TRUSTED_PROXIES in die .env ein
+sudo ./docker-network/setup.sh     # trägt auch SITE_ADDRESS, TRUSTED_PROXIES und BOT_UI_PORT in die .env ein
 sudo reboot
 sudo docker compose up -d          # danach, wieder im Ordner von LootPanel
 ```
@@ -55,7 +65,7 @@ sudo docker compose up -d          # danach, wieder im Ordner von LootPanel
 | `10.213.77.1` | der Server, steht als `TRUSTED_PROXIES` in der `.env` |
 | `10.213.77.2:8090` | LootPanel, nur vom Server selbst aus erreichbar |
 
-Im `<VirtualHost *:443>` von Apache (Module wie unter [Eigener Webserver](#eigener-webserver)):
+Im `<VirtualHost *:443>` von Apache und genauso in einem zweiten für den Port 8443 (Module und `Listen` wie unter [Eigener Webserver](#eigener-webserver)):
 
 ```apache
 ProxyPreserveHost On
@@ -68,6 +78,18 @@ ProxyPass / http://10.213.77.2:8090/ upgrade=websocket flushpackets=on
 - Das Script überschreibt eine vorhandene `docker-network.service` und stellt `iptables` so ein, dass der Server sonst nichts weiterleitet (`FORWARD DROP`).
 
 Rückgängig machen: `sudo ./docker-network/setup.sh --undo`, die `.env` anpassen und den Server neu starten.
+
+## Umstieg auf den Port für die Bot-Oberflächen
+
+Fehlt `BOT_UI_PORT` in der `.env`, läuft LootPanel samt Bots weiter, aber Bot-Oberflächen und Store-Logins lassen sich nicht öffnen. Im Admin-Bereich steht dann eine Warnung.
+
+1. Ein Backup machen (Admin → Server).
+2. In die `.env` eintragen: `BOT_UI_PORT=8443`. Mit eigener Domain ohne Webserver davor bekommt auch `SITE_ADDRESS` die zweite Adresse: `miner.example.com, miner.example.com:8443`.
+3. Mit einem Webserver davor dort den zweiten Port einrichten, siehe [Eigener Webserver](#eigener-webserver).
+4. Port 8443 in der Firewall öffnen.
+5. Die `compose.yaml` neu laden und aktualisieren, siehe [Updates](betrieb.md#updates).
+6. Alle Bots einmal neu starten (Admin → Bots). Erst dann bekommen sie ihr eigenes Netz und die Drops-Miner die Rechte für ihren Login. Vorhandene Logins bleiben.
+7. Das alte gemeinsame Netz entfernen: `sudo docker network rm miner-isolated`
 
 ## Umstieg von einer Installation mit `install.sh`
 
@@ -93,7 +115,7 @@ Laufende Bots einmal neu starten, erst dann laufen auch sie ohne root.
 Version 3 ist in Kotlin neu geschrieben und speichert in PostgreSQL. Beim ersten Start übernimmt sie **nur die Nutzer** mit Passwort, Rolle und Einladungslimit. Bots, Einladungscodes und Sperren werden neu angelegt.
 
 - **Zuerst den Ordner `data` und die `.env` sichern.**
-- Die Container der alten Bots werden entfernt. Ihre Ordner bleiben, bis jemand im Admin-Bereich unter „Server“ aufräumt.
+- Die Container der alten Bots werden entfernt. Ihre Ordner bleiben, bis jemand im Admin-Bereich unter „Server“ aufräumt, und danach noch 30 Tage.
 - Die alte Datenbank bleibt als `data/app.db.imported` liegen.
 - Backend und Weboberfläche passen nur zusammen in derselben Version. `docker compose pull` lädt beide.
 - Alle müssen sich neu anmelden, wenn in `.env` noch das Beispiel-`JWT_SECRET` stand. Es ist öffentlich bekannt und wird durch ein zufälliges ersetzt.
@@ -109,7 +131,7 @@ sudo systemctl disable --now dein-dienst
 sudo git clone https://github.com/CptObvs/lootpanel.git /opt/lootpanel
 sudo cp -a /alter/ordner/data /opt/lootpanel/data
 sudo cp /alter/ordner/.env /opt/lootpanel/.env
-sudo nano /opt/lootpanel/.env                   # die drei Zeilen unten eintragen oder ändern
+sudo nano /opt/lootpanel/.env                   # die vier Zeilen unten eintragen oder ändern
 
 # 3. Starten
 cd /opt/lootpanel && sudo docker compose up -d
@@ -117,6 +139,7 @@ cd /opt/lootpanel && sudo docker compose up -d
 
 ```bash
 SITE_ADDRESS=:8080
+BOT_UI_PORT=8443
 DATA_DIR=/opt/lootpanel/data
 DB_PASSWORD=ein-langes-zufälliges-passwort
 ```

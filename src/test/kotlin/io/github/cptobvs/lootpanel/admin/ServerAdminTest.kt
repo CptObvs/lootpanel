@@ -1,6 +1,7 @@
 package io.github.cptobvs.lootpanel.admin
 
 import io.github.cptobvs.lootpanel.IntegrationTest
+import io.github.cptobvs.lootpanel.backup.PostgresDump
 import io.github.cptobvs.lootpanel.check.CheckServiceImpl
 import io.github.cptobvs.lootpanel.docker.ContainerPhase
 import io.github.cptobvs.lootpanel.docker.ContainerState
@@ -23,6 +24,8 @@ import kotlin.io.path.writeText
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class ServerAdminTest : IntegrationTest() {
@@ -97,12 +100,30 @@ class ServerAdminTest : IntegrationTest() {
         get("/admin/backups/..%2Fjwt-secret/download", admin).andExpect { status { is4xxClientError() } }
 
         val restarts = dump.restarts
+        createBots(2)
+        post("/admin/bots/start", admin)
         post("/admin/backups/$name/restore", admin).andExpect { status { isAccepted() } }
         assertEquals(listOf(name), dump.restored)
+        assertTrue(instances.findAll().all { it.status == InstanceStatus.STOPPED })
+        assertTrue(docker.states.values.all { it.phase == ContainerPhase.STOPPED })
         assertEquals(restarts + 1, dump.restarts)
 
         delete("/admin/backups/$name", admin).andExpect { status { isNoContent() } }
         delete("/admin/backups/$name", admin).andExpect { status { isNotFound() } }
+    }
+
+    @Test
+    fun `logs everyone out after a restore`() {
+        val bot = createBots(1).single()
+        jdbc.sql("UPDATE miner_instances SET status = 'RUNNING', port = 5000").update()
+        val token = tokens.createAccessToken(admin)
+        assertNotNull(tokens.verifyAccessToken(token))
+        PostgresDump.AFTER_RESTORE.forEach { jdbc.sql(it).update() }
+        assertNull(tokens.verifyAccessToken(token))
+        with(reload(bot)) {
+            assertEquals(InstanceStatus.STOPPED, status)
+            assertNull(port)
+        }
     }
 
     @Test
@@ -116,7 +137,7 @@ class ServerAdminTest : IntegrationTest() {
     }
 
     @Test
-    fun `finds and removes only what deleted bots have left`() {
+    fun `finds and sets aside only what deleted bots have left`() {
         val bot = createBots(1).single()
         val old = UUID.randomUUID().toString()
         listOf(bot.id, old, "notes").forEach {
@@ -132,6 +153,11 @@ class ServerAdminTest : IntegrationTest() {
         }
         post("/admin/storage/clean-up", admin).andExpect { status { isNoContent() } }
         assertFalse(properties.instancesDir.resolve(old).exists())
+        assertTrue(properties.instancesDir.resolve(".removed/$old/file").exists())
+        get("/admin/storage", admin).andExpect {
+            jsonPath("$.leftovers.length()") { value(0) }
+            jsonPath("$.set_aside_bytes") { value(5) }
+        }
         assertTrue(properties.instancesDir.resolve(bot.id).exists())
         assertTrue(properties.instancesDir.resolve("notes").exists())
         assertEquals(setOf("miner-of-someone-else", bot.containerName), docker.states.keys.toSet())

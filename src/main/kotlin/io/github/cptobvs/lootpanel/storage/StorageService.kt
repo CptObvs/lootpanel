@@ -4,14 +4,22 @@ package io.github.cptobvs.lootpanel.storage
 interface StorageService {
     fun usage(): StorageResponse
 
-    /** Delete containers and folders of bots that do not exist any more, and Docker's build cache. */
+    /**
+     * Delete the containers of bots that do not exist any more, and Docker's build cache.
+     * Their folders are only set aside for a while, because they contain logins.
+     */
     fun cleanUp()
+
+    /** Delete the folders that were set aside long ago. */
+    fun deleteOldFolders()
 }
 
 data class StorageResponse(
     val images: List<ImageSize>,
     val bots: List<BotSize>,
     val leftovers: List<LeftoverSize>,
+    /** Folders from earlier clean-ups, which are deleted after 30 days. */
+    val setAsideBytes: Long,
     val buildCacheBytes: Long,
 )
 

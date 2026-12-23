@@ -1,7 +1,6 @@
 package io.github.cptobvs.lootpanel.security
 
 import io.github.cptobvs.lootpanel.common.BadRequestException
-import io.github.cptobvs.lootpanel.common.ConflictException
 import io.github.cptobvs.lootpanel.common.ForbiddenException
 import io.github.cptobvs.lootpanel.common.PasswordGenerator
 import io.github.cptobvs.lootpanel.common.SlidingWindow
@@ -13,6 +12,7 @@ import io.github.cptobvs.lootpanel.settings.SettingsService
 import io.github.cptobvs.lootpanel.user.InitialPasswordFile
 import io.github.cptobvs.lootpanel.user.User
 import io.github.cptobvs.lootpanel.user.UserRepository
+import io.github.cptobvs.lootpanel.user.add
 import io.github.cptobvs.lootpanel.user.toResponse
 import org.springframework.security.crypto.password.PasswordEncoder
 import org.springframework.stereotype.Service
@@ -51,10 +51,7 @@ class AuthServiceImpl(
     override fun register(request: RegisterRequest, ipAddress: String): TokenResponse {
         limitAttempts(visitorNetwork(ipAddress))
         val code = inviteCodes.requireValid(request.registrationCode)
-        if (users.existsByUsernameIgnoreCase(request.username)) {
-            throw ConflictException("Username is already taken")
-        }
-        val user = users.save(
+        val user = users.add(
             User(request.username, passwordEncoder.encode(request.password)!!, createdAt = clock.instant()),
         )
         code.markAsUsed(user, clock.instant())

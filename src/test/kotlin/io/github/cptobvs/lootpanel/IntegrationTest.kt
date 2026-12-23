@@ -138,6 +138,7 @@ abstract class IntegrationTest {
 
     companion object {
         const val PASSWORD = "correct horse"
+        const val UI_PORT = 8443
         private const val DEFAULT_SETTINGS = """
             UPDATE panel_settings SET max_bots_per_user = 5, bot_memory_megabytes = 2048, games_interval_hours = 12,
                 games_daily_at = '19:30', restart_outdated_bots = false,
@@ -155,6 +156,7 @@ abstract class IntegrationTest {
             registry.add("app.data-dir") { folder }
             // Tests call the monitor themselves.
             registry.add("app.bots.monitor-interval") { "1h" }
+            registry.add("app.bot-ui.port") { UI_PORT }
         }
     }
 }

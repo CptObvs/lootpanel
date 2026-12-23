@@ -5,6 +5,7 @@ import io.github.cptobvs.lootpanel.common.ConflictException
 import io.github.cptobvs.lootpanel.common.NotFoundException
 import io.github.cptobvs.lootpanel.common.createPrivateFile
 import io.github.cptobvs.lootpanel.config.AppProperties
+import io.github.cptobvs.lootpanel.instance.InstanceService
 import io.github.cptobvs.lootpanel.settings.SettingsService
 import org.slf4j.LoggerFactory
 import org.springframework.scheduling.annotation.Scheduled
@@ -29,6 +30,7 @@ class BackupServiceImpl(
     private val dump: DatabaseDump,
     private val panel: PanelRestart,
     private val settings: SettingsService,
+    private val instances: InstanceService,
     private val clock: Clock,
     private val properties: AppProperties,
 ) : BackupService {
@@ -53,6 +55,8 @@ class BackupServiceImpl(
 
     override fun restore(name: String) = exclusively {
         val source = find(name)
+        // The backup may not know the bots of today, and nobody could stop them any more.
+        instances.stopAllAndWait()
         save()
         try {
             dump.restore(source)

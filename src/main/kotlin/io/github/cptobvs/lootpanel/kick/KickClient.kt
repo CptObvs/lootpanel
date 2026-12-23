@@ -18,6 +18,7 @@ import tools.jackson.databind.json.JsonMapper
 import java.net.URI
 import java.net.http.HttpRequest.BodyPublishers
 import java.time.DateTimeException
+import java.time.Duration
 import java.time.Instant
 
 /** The API of Lurkloot. */
@@ -25,7 +26,7 @@ import java.time.Instant
 class KickClient(private val http: BotUiClient, private val keys: BotKeys, private val json: JsonMapper) {
     /** Null while the bot is still checking or cannot reach Kick. */
     fun login(instance: Instance): KickLogin? {
-        val kick = call(instance, HttpMethod.GET, "").path("platforms").path("kick")
+        val kick = call(instance, HttpMethod.GET, "", STATUS_TIMEOUT).path("platforms").path("kick")
         kick.path("deviceLogin").takeIf { it.text("status") == PENDING }?.let { return toLogin(it) }
         val auth = kick.path("auth")
         val hasToken = instance.kickToken != null
@@ -43,7 +44,7 @@ class KickClient(private val http: BotUiClient, private val keys: BotKeys, priva
 
     /** Ask Kick for a new link and code. The bot notices by itself when the user has confirmed them. */
     fun startLogin(instance: Instance): KickLogin =
-        toLogin(call(instance, HttpMethod.POST, "/kick/device-login").path("deviceLogin"))
+        toLogin(call(instance, HttpMethod.POST, "/kick/device-login", LOGIN_TIMEOUT).path("deviceLogin"))
 
     /** The link comes from the bot, so it must not lead anywhere else. */
     private fun toLogin(login: JsonNode): KickLogin {
@@ -53,18 +54,18 @@ class KickClient(private val http: BotUiClient, private val keys: BotKeys, priva
         return KickLogin(signedIn = false, url, code, login.text("expiresAt")?.let(::parseTime))
     }
 
-    private fun call(instance: Instance, method: HttpMethod, path: String): JsonNode {
+    private fun call(instance: Instance, method: HttpMethod, path: String, timeout: Duration): JsonNode {
         val port = instance.port ?: throw ConflictException("The bot is not running")
         val headers = HttpHeaders().apply {
             setBearerAuth(keys.keyFor(instance.id))
             contentType = MediaType.APPLICATION_JSON
         }
         val body = if (method == HttpMethod.POST) BodyPublishers.ofString("{}") else BodyPublishers.noBody()
-        val response = http.send(URI("http://127.0.0.1:$port/v1/session/auth$path"), method.name(), headers, body)
-        val content = response.body().use { it.readNBytes(MAX_BYTES) }
+        val uri = URI("http://127.0.0.1:$port/v1/session/auth$path")
+        val response = http.fetch(uri, method.name(), headers, body, timeout, MAX_BYTES)
         if (response.statusCode() != HttpStatus.OK.value()) throw BadGatewayException(UNEXPECTED)
         return try {
-            json.readTree(content)
+            json.readTree(response.body())
         } catch (_: JacksonException) {
             throw BadGatewayException(UNEXPECTED)
         }
@@ -77,7 +78,13 @@ class KickClient(private val http: BotUiClient, private val keys: BotKeys, priva
     }
 
     private companion object {
-        const val MAX_BYTES = 64 * 1024
+        const val MAX_BYTES = 64L * 1024
+
+        /** Short, because the bots are checked one after the other. */
+        val STATUS_TIMEOUT: Duration = Duration.ofSeconds(5)
+
+        /** The bot asks Kick for the code. */
+        val LOGIN_TIMEOUT: Duration = Duration.ofSeconds(30)
         const val PENDING = "pending"
         const val LOGIN_PAGE = "https://kick.com/"
         const val UNEXPECTED = "The bot could not start the login. The console may show why."

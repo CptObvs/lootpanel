@@ -5,10 +5,8 @@ import io.github.cptobvs.lootpanel.docker.ContainerState
 import io.github.cptobvs.lootpanel.docker.DockerClient
 import io.github.cptobvs.lootpanel.docker.DockerException
 import org.slf4j.LoggerFactory
-import org.springframework.context.ApplicationEventPublisher
 import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Component
-import org.springframework.transaction.support.TransactionTemplate
 import java.time.Clock
 
 /** Compares the database with Docker, because containers also stop, crash or vanish on their own. */
@@ -19,8 +17,7 @@ class InstanceMonitor(
     private val docker: DockerClient,
     private val watchers: List<InstanceWatcher>,
     private val crashingBots: CrashingBots,
-    private val events: ApplicationEventPublisher,
-    private val transaction: TransactionTemplate,
+    private val updates: InstanceUpdates,
     clock: Clock,
 ) {
     private val logger = LoggerFactory.getLogger(javaClass)
@@ -54,7 +51,7 @@ class InstanceMonitor(
             else -> null
         }
         if (crashingBots.update(instance.id, error == null && crashLevel == CrashLevel.REPEATED)) {
-            transaction.executeWithoutResult { events.publishEvent(InstanceChanged(instance)) }
+            updates.publish(instance)
         }
         if (error != null) {
             lifecycle.fail(instance, error)

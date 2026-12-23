@@ -19,6 +19,8 @@ interface InstanceRepository : JpaRepository<Instance, String> {
 
     fun findByStatusNot(status: InstanceStatus): List<Instance>
 
+    fun existsByStatusNot(status: InstanceStatus): Boolean
+
     fun countByStatus(status: InstanceStatus): Long
 
     fun countByUserId(userId: String): Long

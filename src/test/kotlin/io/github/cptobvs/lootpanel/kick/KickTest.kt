@@ -10,9 +10,11 @@ import io.github.cptobvs.lootpanel.user.User
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertTimeoutPreemptively
 import org.springframework.beans.factory.annotation.Autowired
 import java.net.InetAddress
 import java.net.InetSocketAddress
+import java.time.Duration
 import kotlin.io.path.createDirectories
 import kotlin.io.path.readText
 import kotlin.io.path.writeText
@@ -75,7 +77,7 @@ class KickTest : IntegrationTest() {
         get("/instances/${bot.id}", user).andExpect {
             jsonPath("$.kick_login.signed_in") { value(false) }
             jsonPath("$.kick_login.url") { value(null) }
-            jsonPath("$.ui_url") { value(null) }
+            jsonPath("$.has_web_ui") { value(false) }
         }
         post("/instances/${bot.id}/kick/login", user).andExpect {
             status { isOk() }
@@ -89,6 +91,17 @@ class KickTest : IntegrationTest() {
 
         post("/instances/${bot.id}/ui-session", user).andExpect { status { isConflict() } }
         post("/instances/${bot.id}/kick/login", createUser("eve")).andExpect { status { isNotFound() } }
+    }
+
+    @Test
+    fun `does not wait for a bot that never finishes its answer`() {
+        api.removeContext("/v1/session/auth")
+        api.createContext("/v1/session/auth") {
+            it.sendResponseHeaders(200, 1000)
+            it.responseBody.flush()
+        }
+        assertTimeoutPreemptively(Duration.ofSeconds(15)) { monitor.check() }
+        get("/instances/${bot.id}", user).andExpect { jsonPath("$.kick_login") { value(null) } }
     }
 
     @Test

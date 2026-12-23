@@ -38,6 +38,21 @@ interface DockerClient {
     /** Delete everything that the bot with this container has stored. */
     fun deleteFolder(name: String)
 
+    /** Keep what the bot has stored for a while, in case it is needed after all. It comes back with the bot. */
+    fun setFolderAside(name: String)
+
+    /** Delete what was set aside long ago. */
+    fun deleteOldFolders()
+
+    /** Size of everything that was set aside. */
+    fun setAsideBytes(): Long
+
+    /** Size of everything that the bot has stored. */
+    fun folderSize(name: String): Long
+
+    /** The list of claimed drops in the folder of a drops miner, whose files nobody else can read. */
+    fun readDropHistory(name: String): String?
+
     /** The states of those containers that exist, by name. */
     fun inspect(names: Collection<String>): Map<String, ContainerState>
 

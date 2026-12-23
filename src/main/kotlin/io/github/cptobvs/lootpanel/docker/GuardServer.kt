@@ -77,6 +77,11 @@ class GuardServer(private val socket: Path, private val docker: DockerClient, pr
         GuardOperation.STOP -> docker.stop(request.name()).let { null }
         GuardOperation.REMOVE -> docker.remove(request.name()).let { null }
         GuardOperation.DELETE_FOLDER -> docker.deleteFolder(request.name()).let { null }
+        GuardOperation.SET_FOLDER_ASIDE -> docker.setFolderAside(request.name()).let { null }
+        GuardOperation.DELETE_OLD_FOLDERS -> docker.deleteOldFolders().let { null }
+        GuardOperation.SET_ASIDE_BYTES -> docker.setAsideBytes()
+        GuardOperation.FOLDER_SIZE -> docker.folderSize(request.name())
+        GuardOperation.READ_DROP_HISTORY -> docker.readDropHistory(request.name())
         GuardOperation.INSPECT -> docker.inspect(request.names)
         GuardOperation.STATS -> docker.stats(request.names)
         GuardOperation.LOGS -> error("Has an answer of its own")

@@ -32,7 +32,7 @@ fun runGuard() {
     val properties = context.getBean(AppProperties::class.java)
     val json = jacksonMapperBuilder().build()
     GuardServer(Path.of(properties.guardSocket), CliDockerClient(properties, json), json).use {
-        it.allow(BotFolders(properties.instancesDir).user().uid)
+        it.allow(BotFolders(properties.instancesDir).owner().uid)
         it.serve()
     }
 }

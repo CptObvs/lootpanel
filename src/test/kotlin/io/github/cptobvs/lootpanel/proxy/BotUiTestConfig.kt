@@ -6,6 +6,7 @@ import io.github.cptobvs.lootpanel.user.CurrentUser
 import io.github.cptobvs.lootpanel.user.User
 import io.github.cptobvs.lootpanel.user.UserRole
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration
+import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.boot.data.jpa.autoconfigure.DataJpaRepositoriesAutoConfiguration
 import org.springframework.boot.flyway.autoconfigure.FlywayAutoConfiguration
 import org.springframework.boot.hibernate.autoconfigure.HibernateJpaAutoConfiguration
@@ -22,6 +23,7 @@ import java.util.concurrent.ConcurrentHashMap
 
 /** The proxy without database and bots. The panel's own port also serves a WebSocket that plays the bot. */
 @TestConfiguration(proxyBeanMethods = false)
+@EnableConfigurationProperties(BotUiProperties::class)
 @EnableAutoConfiguration(
     exclude = [
         DataSourceAutoConfiguration::class, HibernateJpaAutoConfiguration::class,
@@ -67,10 +69,14 @@ class BotPorts : BotUiLocator {
 
     override fun requirePort(instanceId: String, user: CurrentUser) =
         ports[instanceId] ?: throw NotFoundException("Instance not found")
+
+    override fun queryOf(instanceId: String, user: CurrentUser) = "?scale=true"
 }
 
 class FakeTokenService : TokenService {
     override fun createAccessToken(user: User) = ACCESS_TOKEN
+
+    override fun createUiTicket(userId: String, instanceId: String) = uiTicket(instanceId)
 
     override fun createUiToken(userId: String, instanceId: String) = uiToken(instanceId)
 
@@ -78,9 +84,13 @@ class FakeTokenService : TokenService {
 
     override fun verifyUiToken(token: String, instanceId: String) = USER.takeIf { token == uiToken(instanceId) }
 
+    override fun verifyUiTicket(ticket: String, instanceId: String) = USER.takeIf { ticket == uiTicket(instanceId) }
+
     companion object {
         const val ACCESS_TOKEN = "access-token"
         private val USER = CurrentUser("user-id", UserRole.USER)
+
+        fun uiTicket(instanceId: String) = "ui-ticket-of-$instanceId"
 
         fun uiToken(instanceId: String) = "ui-token-of-$instanceId"
     }

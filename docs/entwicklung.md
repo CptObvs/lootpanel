@@ -28,7 +28,9 @@ docker build -t ghcr.io/cptobvs/lootpanel-web:latest ../lootpanel-web
 docker compose up -d      # braucht eine .env, siehe README
 ```
 
-Bots laufen als der Besitzer des Datenordners, auf dem Server also als Nutzer 10001.
+Bots laufen als der Besitzer des Datenordners, auf dem Server also als Nutzer 10001. Nur der Twitch-Drops-Miner ist in seinem Container root. Sein Login geht lokal nur, wenn auch das Backend als root läuft, weil sein Datenordner root gehören muss.
+
+Mit dem Profil `local` haben die Oberflächen der Bots die Adresse `http://localhost:8000`, die Weboberfläche läuft auf `http://localhost:4200`.
 
 Die API-Doku liegt unter `/api/docs`, abschaltbar mit `ENABLE_SWAGGER=false`. Eine `.env` ist nicht nötig, wird aber gelesen, wenn sie da ist.
 

@@ -105,6 +105,14 @@ class Instance(
     companion object {
         const val CONTAINER_PREFIX = "miner-"
 
+        private val ID = Regex("[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}")
+
         fun containerName(instanceId: String) = "$CONTAINER_PREFIX$instanceId"
+
+        /** The bot of a container, null for containers that only have a similar name. */
+        fun idOf(containerName: String): String? =
+            containerName.removePrefix(CONTAINER_PREFIX).takeIf { it != containerName && isId(it) }
+
+        fun isId(text: String) = ID.matches(text)
     }
 }

@@ -17,9 +17,13 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.http.HttpMethod
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.jdbc.datasource.DriverManagerDataSource
+import org.springframework.test.web.servlet.get
+import tools.jackson.databind.json.JsonMapper
+import java.net.URI
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneOffset
+import java.util.UUID
 import kotlin.io.path.createDirectories
 import kotlin.io.path.createSymbolicLinkPointingTo
 import kotlin.io.path.exists
@@ -38,6 +42,10 @@ class InstanceTest : IntegrationTest() {
     @Autowired private lateinit var monitor: InstanceMonitor
 
     @Autowired private lateinit var pointsBot: TwitchPointsBot
+
+    @Autowired private lateinit var strayContainers: StrayContainers
+
+    @Autowired private lateinit var updates: InstanceUpdates
 
     private lateinit var user: User
 
@@ -89,7 +97,7 @@ class InstanceTest : IntegrationTest() {
         assertEquals(8080, spec.publishedPort?.containerPort)
         assertEquals(bot.port, spec.publishedPort?.hostPort)
         assertEquals(listOf(properties.bots.images.twitchDrops), docker.pulled)
-        get("/instances/${bot.id}", user).andExpect { jsonPath("$.ui_url") { value("/instances/${bot.id}/ui/") } }
+        get("/instances/${bot.id}", user).andExpect { jsonPath("$.has_web_ui") { value(true) } }
         post("/instances/${bot.id}/start", user).andExpect { status { isConflict() } }
 
         post("/instances/${bot.id}/restart", user).andExpect { status { isAccepted() } }
@@ -190,8 +198,6 @@ class InstanceTest : IntegrationTest() {
             "DISCORD_WEBHOOK" to webhook,
         )
         assertEquals(expected, environment().filterKeys { it in expected })
-        get("/instances/${bot.id}", user)
-            .andExpect { jsonPath("$.ui_url") { value("/instances/${bot.id}/ui/?autoconnect=true&resize=scale") } }
 
         val changes = """{"claim_settings": {"daily_at": "18:05", "steam_dlcs": true, "steam_search": false,
             "epic_dlcs": false, "epic_android": false, "epic_ios": true, "microsoft_dlcs": false, "login_minutes": 5, "login_messages": false}}"""
@@ -241,6 +247,52 @@ class InstanceTest : IntegrationTest() {
         }
         jdbc.sql("UPDATE panel_settings SET games_interval_hours = 48").update()
         choose(""""daily_at": "18:00"""").andExpect { status { isBadRequest() } }
+        // The limit is higher now, but that is no reason to refuse other changes.
+        jdbc.sql("UPDATE panel_settings SET games_interval_hours = 72").update()
+        choose(""""interval_hours": 48""").andExpect { status { isOk() } }
+    }
+
+    @Test
+    fun `stops a bot that was starting when its owner was blocked`() {
+        val admin = createUser("admin", UserRole.ADMIN)
+        val bot = createDropsBot()
+        docker.onRun = {
+            patch("/admin/users/${user.id}/blocked", admin, """{"blocked": true}""")
+                .andExpect { status { isOk() } }
+        }
+        post("/instances/${bot.id}/start", user)
+        eventually {
+            assertEquals(ContainerPhase.STOPPED, docker.states.getValue(bot.containerName).phase)
+            assertEquals(InstanceStatus.STOPPED, reload(bot).status)
+        }
+    }
+
+    @Test
+    fun `stops containers that should not run`() {
+        val running = start(createDropsBot())
+        val stopped = createDropsBot()
+        val unknown = "miner-${UUID.randomUUID()}"
+        val foreign = "miner-${UUID.randomUUID()}"
+        listOf(stopped.containerName, unknown, foreign).forEach {
+            docker.states[it] = ContainerState(it, ContainerPhase.RUNNING, 0, 0, "image")
+        }
+        listOf(stopped.containerName, unknown).forEach {
+            properties.instancesDir.resolve(it.removePrefix("miner-")).createDirectories()
+        }
+        strayContainers.stop()
+        val stillRunning = docker.states.values.filter { it.phase == ContainerPhase.RUNNING }.map { it.name }
+        assertEquals(setOf(running.containerName, foreign), stillRunning.toSet())
+    }
+
+    @Test
+    fun `publishes the state of today, not the one from before`() {
+        val old = start(createDropsBot())
+        assertTrue(updates.publish(old))
+        post("/instances/${old.id}/restart", user)
+        eventually {
+            assertEquals(InstanceStatus.RUNNING, reload(old).status)
+            assertFalse(updates.publish(old))
+        }
     }
 
     @Test
@@ -310,7 +362,20 @@ class InstanceTest : IntegrationTest() {
         val bot = start(createDropsBot())
         val admin = createUser("admin", UserRole.ADMIN)
         post("/instances/${bot.id}/ui-session", admin).andExpect { status { isForbidden() } }
-        post("/instances/${bot.id}/ui-session", user).andExpect { status { isNoContent() } }
+        val link = JsonMapper().readTree(
+            post("/instances/${bot.id}/ui-session", user).andReturn().response.contentAsString,
+        ).path("url").asString()
+        assertContains(link, ":$UI_PORT/")
+        assertContains(link, "/instances/${bot.id}/ui-login?ticket=")
+
+        fun open(link: String) = mvc.get(URI(link).run { URI("$rawPath?$rawQuery") }) {
+            header("Host", "localhost:$UI_PORT")
+        }
+        open(link).andExpect { redirectedUrl("/instances/${bot.id}/ui/") }
+        mvc.get(URI(link).run { URI("$rawPath?$rawQuery") }) { header("Host", "localhost") }
+            .andExpect { status { isForbidden() } }
+        users.save(users.findByUsername("alice")!!.apply { blocked = true })
+        open(link).andExpect { status { isUnauthorized() } }
     }
 
     @Test

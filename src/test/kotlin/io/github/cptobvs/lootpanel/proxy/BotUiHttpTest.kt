@@ -61,8 +61,15 @@ class BotUiHttpTest : BotUiIntegrationTest() {
         botPorts["two"] = bot.address.port
         val session =
             post("/api/instances/one/ui-session", "Authorization" to "Bearer ${FakeTokenService.ACCESS_TOKEN}")
-        assertEquals(204, session.statusCode())
-        val cookie = session.header("Set-Cookie")!!
+        val link = "/api/instances/one/ui-login?ticket=${FakeTokenService.uiTicket("one")}"
+        assertEquals("""{"url":"http://$panelHost$link"}""", session.text())
+        assertNull(session.header("Set-Cookie"))
+
+        assertEquals(401, get("/api/instances/one/ui-login?ticket=invalid").statusCode())
+        val login = get(link)
+        assertEquals(302, login.statusCode())
+        assertEquals("$UI/?scale=true", login.header("Location"))
+        val cookie = login.header("Set-Cookie")!!
         assertEquals("$UI_COOKIE; Path=$UI; HttpOnly; SameSite=Strict", cookie)
 
         val token = "Cookie" to cookie.substringBefore(";")
@@ -77,7 +84,9 @@ class BotUiHttpTest : BotUiIntegrationTest() {
             "Authorization" to "Bearer ${FakeTokenService.ACCESS_TOKEN}",
             "X-Forwarded-Proto" to "https",
         )
-        assertContains(session.header("Set-Cookie")!!, "; Secure")
+        assertContains(session.text(), "https://$panelHost/")
+        val link = "/api/instances/one/ui-login?ticket=${FakeTokenService.uiTicket("one")}"
+        assertContains(get(link, "X-Forwarded-Proto" to "https").header("Set-Cookie")!!, "; Secure")
     }
 
     @Test
@@ -86,7 +95,10 @@ class BotUiHttpTest : BotUiIntegrationTest() {
         val missing =
             post("/api/instances/missing/ui-session", "Authorization" to "Bearer ${FakeTokenService.ACCESS_TOKEN}")
         assertEquals(404, missing.statusCode())
-        assertNull(missing.header("Set-Cookie"))
+        assertEquals(
+            404,
+            get("/api/instances/missing/ui-login?ticket=${FakeTokenService.uiTicket("missing")}").statusCode(),
+        )
     }
 
     @Test
@@ -337,7 +349,7 @@ class BotUiHttpTest : BotUiIntegrationTest() {
 
         val page = getUi("/", "Accept" to "text/html,*/*")
         assertEquals(502, page.statusCode())
-        assertEquals("5", page.header("Refresh"))
+        assertEquals("2", page.header("Refresh"))
         assertTrue("Waiting for the bot" in page.text())
     }
 

@@ -6,6 +6,7 @@ import io.github.cptobvs.lootpanel.docker.DockerClient
 import io.github.cptobvs.lootpanel.docker.DockerException
 import io.github.cptobvs.lootpanel.instance.CrashingBots
 import io.github.cptobvs.lootpanel.instance.InstanceRepository
+import io.github.cptobvs.lootpanel.proxy.BotUiProperties
 import io.github.cptobvs.lootpanel.system.SystemService
 import io.github.cptobvs.lootpanel.update.UpdateService
 import org.springframework.jdbc.core.simple.JdbcClient
@@ -115,6 +116,14 @@ class PasswordCheck(private val system: SystemService) : ServerCheck {
 
     override fun run() =
         CheckResult(if (system.status().initialPasswordInUse) CheckLevel.WARNING else CheckLevel.OK)
+}
+
+/** Whether users can open the web interfaces of their bots, e.g. to log in to a store. */
+@Component
+class BotUiCheck(private val properties: BotUiProperties) : ServerCheck {
+    override val id = CheckId.BOT_UI
+
+    override fun run() = CheckResult(if (properties.port == null) CheckLevel.WARNING else CheckLevel.OK)
 }
 
 /** Bots that crash or were stopped by an error. */

@@ -9,10 +9,18 @@ import io.github.cptobvs.lootpanel.update.PanelComponent
  * The guard applies them to the backend, which has no access to Docker itself.
  */
 class DockerRules(private val settings: AppProperties.Bots) {
+    private val dropsImage = settings.images.twitchDrops
     private val botImages = with(settings.images) { setOf(twitchDrops, kickDrops, twitchPoints, games) }
     private val panelImages = PanelComponent.entries.map { it.image }
 
-    fun checkContainer(name: String) = check(CONTAINER.matches(name)) { "container $name" }
+    fun checkContainer(name: String) = check(Instance.idOf(name) != null) { "container $name" }
+
+    /**
+     * Bots run as the owner of the data folder. The one exception is the drops miner, which refuses to log in
+     * otherwise: it runs its browser as another user, so that websites cannot reach the login. Only the image
+     * decides, as the backend must not be able to ask for more rights.
+     */
+    fun userOf(spec: ContainerSpec, owner: BotUser) = if (spec.image == dropsImage) BotUser.ROOT else owner
 
     fun checkBotImage(image: String) = check(image in botImages) { "image $image" }
 
@@ -37,7 +45,6 @@ class DockerRules(private val settings: AppProperties.Bots) {
 
     private companion object {
         const val MAX_PORT = 65_535
-        val CONTAINER = Regex("${Instance.CONTAINER_PREFIX}[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}")
 
         /** No separators, and neither "." nor "..". */
         val FILE_NAME = Regex("[a-z]+(\\.[a-z]+)?")

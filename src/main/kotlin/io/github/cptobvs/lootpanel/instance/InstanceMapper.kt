@@ -25,9 +25,7 @@ class InstanceMapper(
             status = instance.status,
             lastError = instance.lastError,
             crashing = isRunning && instance.id in crashingBots,
-            uiUrl = bots.find(instance.type)?.webUi?.takeIf {
-                isRunning
-            }?.let { "/instances/${instance.id}/ui/${it.query}" },
+            hasWebUi = isRunning && bots.find(instance.type)?.webUi != null,
             twitchUsername = instance.twitchUsername,
             activationCode = activation?.code,
             activationUrl = activation?.url,

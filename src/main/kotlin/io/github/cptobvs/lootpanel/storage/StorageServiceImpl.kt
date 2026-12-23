@@ -9,7 +9,9 @@ import io.github.cptobvs.lootpanel.instance.Instance
 import io.github.cptobvs.lootpanel.instance.InstanceRepository
 import io.github.cptobvs.lootpanel.update.PanelComponent
 import org.slf4j.LoggerFactory
+import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Service
+import java.util.concurrent.TimeUnit
 
 @Service
 class StorageServiceImpl(
@@ -27,8 +29,9 @@ class StorageServiceImpl(
             images = images.mapNotNull { (name, image) ->
                 docker.findImage(image)?.let { ImageSize(name, it.sizeBytes) }
             },
-            bots = instances.findAll().map { BotSize(it.id, files.sizeOf(it.id)) }.sortedByDescending { it.sizeBytes },
-            leftovers = findLeftovers().map { LeftoverSize(it, files.sizeOf(it)) }.sortedByDescending { it.sizeBytes },
+            bots = instances.findAll().map { BotSize(it.id, sizeOf(it.id)) }.sortedByDescending { it.sizeBytes },
+            leftovers = findLeftovers().map { LeftoverSize(it, sizeOf(it)) }.sortedByDescending { it.sizeBytes },
+            setAsideBytes = docker.setAsideBytes(),
             buildCacheBytes = docker.buildCacheBytes(),
         )
     }
@@ -37,20 +40,28 @@ class StorageServiceImpl(
         val leftovers = findLeftovers()
         leftovers.forEach {
             docker.remove(Instance.containerName(it))
-            docker.deleteFolder(Instance.containerName(it))
+            docker.setFolderAside(Instance.containerName(it))
         }
         docker.deleteBuildCache()
         logger.info("Cleaned up after {} old bots", leftovers.size)
     }
+
+    @Scheduled(initialDelay = 1, fixedDelay = DAY, timeUnit = TimeUnit.HOURS)
+    override fun deleteOldFolders() = try {
+        docker.deleteOldFolders()
+    } catch (e: DockerException) {
+        logger.warn("Could not delete old folders: {}", e.message)
+    }
+
+    private fun sizeOf(instanceId: String) = docker.folderSize(Instance.containerName(instanceId))
 
     /**
      * Ids without a bot. The database comes last, otherwise a bot that is just being created would look like
      * a leftover. Other folders and containers are none of our business, even if their name looks similar.
      */
     private fun findLeftovers(): Set<String> {
-        val containers = docker.containerNames()
-            .map { it.removePrefix(Instance.CONTAINER_PREFIX) }
-        val candidates = (files.instanceIds() + containers).filter(BOT_ID::matches)
+        val containers = docker.containerNames().mapNotNull(Instance::idOf)
+        val candidates = files.instanceIds().filter(Instance::isId) + containers
         return candidates.toSet() - instances.findAll().map(Instance::getId).toSet()
     }
 
@@ -61,6 +72,6 @@ class StorageServiceImpl(
     }
 
     private companion object {
-        val BOT_ID = Regex("[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}")
+        const val DAY = 24L
     }
 }

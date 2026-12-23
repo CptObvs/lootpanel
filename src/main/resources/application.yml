@@ -14,6 +14,9 @@ app:
   security:
     jwt-secret: ${JWT_SECRET:}
     token-lifetime: ${JWT_EXPIRE_MINUTES:1440}m
+  bot-ui:
+    port: ${BOT_UI_PORT:}
+    check-interval: 20s
   bots:
     timezone: ${DOCKER_TIMEZONE:Europe/Berlin}
     log-max-size: ${MINER_LOG_MAX_MB:5}MB
@@ -22,6 +25,7 @@ app:
     pull-on-start: ${DOCKER_PULL_ON_START:true}
     pull-timeout: ${DOCKER_PULL_TIMEOUT:600}s
     monitor-interval: 10s
+    subnets: ${BOT_SUBNETS:10.214.0.0/16}
     images:
       twitch-drops: ${DROPS_DOCKER_IMAGE:rangermix/twitch-drops-miner:latest}
       kick-drops: ${KICK_DOCKER_IMAGE:ghcr.io/jamezrin/lurkloot-cli:1.25}
