@@ -1,0 +1,7 @@
+*
+!gradle
+!gradle.properties
+!gradlew
+!*.gradle.kts
+!src
+src/test

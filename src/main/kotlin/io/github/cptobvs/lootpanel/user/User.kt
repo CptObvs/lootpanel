@@ -1,0 +1,36 @@
+package io.github.cptobvs.lootpanel.user
+
+import io.github.cptobvs.lootpanel.common.BaseEntity
+import jakarta.persistence.Entity
+import jakarta.persistence.EnumType
+import jakarta.persistence.Enumerated
+import jakarta.persistence.Table
+import java.time.Instant
+
+@Entity
+@Table(name = "users")
+class User(
+    var username: String,
+    var passwordHash: String,
+    @Enumerated(EnumType.STRING) var role: UserRole = UserRole.USER,
+    var createdAt: Instant,
+) : BaseEntity() {
+    /** Null for the limit from the settings. */
+    var maxBots: Int? = null
+    var blocked: Boolean = false
+    var maxInviteCodes: Int = DEFAULT_INVITE_CODES
+    var tokenVersion: Int = 0
+    var discordWebhook: String? = null
+
+    fun can(permission: Permission) = permission in role.permissions
+
+    /** Set a new password and log the user out everywhere. */
+    fun changePassword(hash: String) {
+        passwordHash = hash
+        tokenVersion++
+    }
+
+    private companion object {
+        const val DEFAULT_INVITE_CODES = 2
+    }
+}

@@ -1,0 +1,30 @@
+package io.github.cptobvs.lootpanel.settings
+
+import jakarta.persistence.Entity
+import jakarta.persistence.Id
+import jakarta.persistence.Table
+import org.springframework.data.jpa.repository.JpaRepository
+
+/** The only row of its table. */
+@Entity
+@Table(name = "panel_settings")
+class PanelSettings(
+    var maxBotsPerUser: Int,
+    /** Null for no limit. */
+    var botMemoryMegabytes: Int?,
+    var gamesIntervalHours: Int,
+    /** Restart bots by themselves when the nightly check has downloaded a newer image. */
+    var restartOutdatedBots: Boolean,
+    var backupsToKeep: Int,
+    /** Sends visitor addresses to ipwho.is. */
+    var countryLookup: Boolean,
+) {
+    @Id
+    private var id: Int = ID
+
+    companion object {
+        const val ID = 1
+    }
+}
+
+interface PanelSettingsRepository : JpaRepository<PanelSettings, Int>

@@ -1,0 +1,490 @@
+package io.github.cptobvs.lootpanel.instance
+
+import io.github.cptobvs.lootpanel.IntegrationTest
+import io.github.cptobvs.lootpanel.bot.BotType
+import io.github.cptobvs.lootpanel.bot.GameStore
+import io.github.cptobvs.lootpanel.bot.TwitchPointsBot
+import io.github.cptobvs.lootpanel.docker.ContainerPhase
+import io.github.cptobvs.lootpanel.docker.ContainerState
+import io.github.cptobvs.lootpanel.docker.LocalImage
+import io.github.cptobvs.lootpanel.eventually
+import io.github.cptobvs.lootpanel.settings.SettingsService
+import io.github.cptobvs.lootpanel.user.User
+import io.github.cptobvs.lootpanel.user.UserRole
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.http.HttpMethod
+import org.springframework.jdbc.core.simple.JdbcClient
+import org.springframework.jdbc.datasource.DriverManagerDataSource
+import java.time.Instant
+import java.time.LocalDateTime
+import java.time.ZoneOffset
+import kotlin.io.path.createDirectories
+import kotlin.io.path.createSymbolicLinkPointingTo
+import kotlin.io.path.exists
+import kotlin.io.path.readText
+import kotlin.io.path.writeText
+import kotlin.test.assertContains
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class InstanceTest : IntegrationTest() {
+    @Autowired private lateinit var settings: SettingsService
+
+    @Autowired private lateinit var monitor: InstanceMonitor
+
+    @Autowired private lateinit var pointsBot: TwitchPointsBot
+
+    private lateinit var user: User
+
+    @BeforeEach
+    fun createOwner() {
+        user = createUser("alice")
+    }
+
+    private fun createBot(body: String): Instance {
+        post("/instances", user, body).andExpect { status { isCreated() } }
+        return instances.findByUserIdOrderByCreatedAt(user.id).last()
+    }
+
+    private fun createDropsBot() = createBot("""{"miner_type": "TwitchDropsMiner"}""")
+
+    private fun createPointsBot() =
+        createBot(
+            """{"miner_type": "TwitchPointsMiner", "twitch_username": "me", "streamers": ["One", "two", "two"]}""",
+        )
+
+    private fun pointsSettings(betPercent: Int) =
+        """{"priority": "fewest_points", "claim_drops": true, "follow_raids": false, "join_chat": false,
+            "predictions": true, "bet_strategy": "high_odds", "bet_percent": $betPercent,
+            "bet_max_points": 1000, "bet_min_balance": 0}"""
+
+    private fun dataFile(bot: Instance, name: String) =
+        properties.instancesDir.resolve(bot.id).resolve("data").createDirectories().resolve(name)
+
+    private fun createGamesBot() = createBot("""{"miner_type": "GamesClaimer", "stores": ["gog", "gog", "steam"]}""")
+
+    private fun start(bot: Instance): Instance {
+        post("/instances/${bot.id}/start", user).andExpect {
+            status { isAccepted() }
+            jsonPath("$.status") { value("starting") }
+        }
+        eventually { assertEquals(InstanceStatus.RUNNING, reload(bot).status) }
+        return reload(bot)
+    }
+
+    private fun enableDiscord() {
+        call(HttpMethod.PUT, "/account/discord-webhook", user, """{"url": "https://discord.com/api/webhooks/1/abc"}""")
+            .andExpect { status { isNoContent() } }
+    }
+
+    @Test
+    fun `starts, restarts and stops a bot`() {
+        val bot = start(createDropsBot())
+        val spec = assertNotNull(docker.specs[bot.containerName])
+        assertEquals(8080, spec.publishedPort?.containerPort)
+        assertEquals(bot.port, spec.publishedPort?.hostPort)
+        assertEquals(listOf(properties.bots.images.twitchDrops), docker.pulled)
+        get("/instances/${bot.id}", user).andExpect { jsonPath("$.ui_url") { value("/instances/${bot.id}/ui/") } }
+        post("/instances/${bot.id}/start", user).andExpect { status { isConflict() } }
+
+        post("/instances/${bot.id}/restart", user).andExpect { status { isAccepted() } }
+        eventually {
+            val restarted = reload(bot)
+            assertEquals(InstanceStatus.RUNNING, restarted.status)
+            assertTrue(restarted.lastStartedAt!! > bot.lastStartedAt)
+        }
+
+        post("/instances/${bot.id}/stop", user).andExpect { status { isAccepted() } }
+        eventually { assertEquals(InstanceStatus.STOPPED, reload(bot).status) }
+        assertNull(reload(bot).port)
+        assertNull(reload(bot).lastError)
+    }
+
+    @Test
+    fun `bots get different ports`() {
+        val first = start(createDropsBot())
+        val second = start(createDropsBot())
+        assertTrue(first.port != second.port)
+    }
+
+    @Test
+    fun `reports why a bot does not start`() {
+        docker.pullError = "no route to registry"
+        val bot = createDropsBot()
+        post("/instances/${bot.id}/start", user)
+        eventually { assertEquals("Could not start: no route to registry", reload(bot).lastError) }
+        assertEquals(InstanceStatus.STOPPED, reload(bot).status)
+
+        // An existing image is used when the update fails.
+        docker.images[properties.bots.images.twitchDrops] = LocalImage("old", Instant.EPOCH, null)
+        assertNull(start(bot).lastError)
+    }
+
+    @Test
+    fun `a bot that cannot be stopped stays running`() {
+        val bot = start(createDropsBot())
+        docker.stopError = "daemon is down"
+        post("/instances/${bot.id}/stop", user)
+        eventually { assertEquals("Could not stop: daemon is down", reload(bot).lastError) }
+        assertEquals(InstanceStatus.RUNNING, reload(bot).status)
+    }
+
+    @Test
+    fun `writes the settings of the points miner`() {
+        val bot = start(createPointsBot())
+        val script = properties.instancesDir.resolve(bot.id).resolve("run.py").readText()
+        assertContains(script, """username="me"""")
+        assertContains(script, """["One","two"]""")
+        assertContains(script, "make_predictions=False")
+        assertFalse('@' in script)
+        assertNull(docker.specs[bot.containerName]?.publishedPort)
+
+        patch(
+            "/instances/${bot.id}",
+            user,
+            """{"name": " Main ", "points_settings": ${pointsSettings(betPercent = 10)}}""",
+        ).andExpect {
+            status { isOk() }
+            jsonPath("$.name") { value("Main") }
+            jsonPath("$.streamers.length()") { value(2) }
+            jsonPath("$.restart_required") { value(true) }
+            jsonPath("$.points_settings.bet_strategy") { value("high_odds") }
+        }
+        val changed = pointsBot.renderScript(reload(bot))
+        assertContains(changed, "Priority.POINTS_ASCENDING]")
+        assertContains(changed, "chat=ChatPresence.NEVER")
+        assertContains(changed, "make_predictions=True")
+        assertContains(changed, "strategy=Strategy.HIGH_ODDS")
+        assertContains(changed, "percentage=10,")
+        val invalid = """{"points_settings": ${pointsSettings(betPercent = 101)}}"""
+        patch("/instances/${bot.id}", user, invalid).andExpect { status { isBadRequest() } }
+        patch("/instances/${bot.id}", user, """{"claim_settings": {"claim_dlcs": true}}""")
+            .andExpect { status { isBadRequest() } }
+        patch("/instances/${bot.id}", user, """{"stores": ["gog"]}""").andExpect { status { isBadRequest() } }
+        patch("/instances/${bot.id}", user, """{"streamers": ["not valid"]}""").andExpect { status { isBadRequest() } }
+    }
+
+    @Test
+    fun `passes the settings to the games bot`() {
+        enableDiscord()
+        val bot = start(createGamesBot())
+        assertEquals(listOf(GameStore.GOG, GameStore.STEAM), bot.stores)
+
+        fun environment() = docker.specs.getValue(bot.containerName).environment
+        val webhook = users.findAll().first { it.id == user.id }.discordWebhook
+        val expected = mapOf(
+            "STORES" to "gog,steam",
+            "SCHEDULER_HOURS" to "12",
+            "STEAM_CLAIM_DLC" to "false",
+            "EG_MOBILE" to "true",
+            "VNC_LOGIN_TIMEOUT" to "1800",
+            "DISCORD_WEBHOOK" to webhook,
+        )
+        assertEquals(expected, environment().filterKeys { it in expected })
+        get("/instances/${bot.id}", user)
+            .andExpect { jsonPath("$.ui_url") { value("/instances/${bot.id}/ui/?autoconnect=true&resize=scale") } }
+
+        val changes = """{"claim_settings": {"daily_at": "18:05", "claim_dlcs": true, "claim_mobile_games": false,
+            "login_minutes": 5, "login_messages": false}}"""
+        patch("/instances/${bot.id}", user, changes).andExpect {
+            jsonPath("$.claim_settings.daily_at") { value("18:05") }
+            jsonPath("$.restart_required") { value(true) }
+        }
+        post("/instances/${bot.id}/restart", user)
+        eventually { assertEquals("18:05", environment()["SCHEDULER_FIXED_TIMES"]) }
+        val changed = mapOf(
+            "SCHEDULER_HOURS" to "0",
+            "SCHEDULER_TIMEZONE" to "Europe/Berlin",
+            "STEAM_CLAIM_DLC" to "true",
+            "EG_CLAIM_DLC" to "true",
+            "EG_MOBILE" to "false",
+            "VNC_LOGIN_TIMEOUT" to "300",
+            "NOTIFY_LOGIN_REQUEST" to "false",
+        )
+        assertEquals(changed, environment().filterKeys { it in changed })
+    }
+
+    @Test
+    fun `owners can only choose a longer interval than the admin`() {
+        val bot = createGamesBot()
+
+        fun choose(settings: String) =
+            patch(
+                "/instances/${bot.id}",
+                user,
+                """{"claim_settings": {$settings, "claim_dlcs": false,
+                "claim_mobile_games": true, "login_minutes": 30, "login_messages": true}}""",
+            )
+        choose(""""interval_hours": 11""").andExpect { status { isBadRequest() } }
+        choose(""""interval_hours": 48""").andExpect {
+            jsonPath("$.claim_settings.interval_hours") { value(48) }
+            jsonPath("$.shortest_interval_hours") { value(12) }
+        }
+        jdbc.sql("UPDATE panel_settings SET games_interval_hours = 48").update()
+        choose(""""daily_at": "18:00"""").andExpect { status { isBadRequest() } }
+    }
+
+    @Test
+    fun `counts the channel points of each day`() {
+        val bot = start(createPointsBot())
+
+        fun report(points: Int) = dataFile(bot, "points.json").writeText(
+            """{"streamers": {"one": {"points": $points, "online": true}, "two": {"points": 0, "online": false}},
+                "earned": {"WATCH": 40, "CLAIM": 50, "NEW_REASON": 1}}""",
+        )
+        report(1000)
+        monitor.check()
+        jdbc.sql("UPDATE channel_points SET day = day - 1").update()
+        report(1100)
+        monitor.check()
+        report(1250)
+        monitor.check()
+
+        get("/instances/${bot.id}/points", user).andExpect {
+            jsonPath("$.streamers[0].name") { value("One") }
+            jsonPath("$.streamers[0].points") { value(1250) }
+            jsonPath("$.streamers[0].online") { value(true) }
+            jsonPath("$.streamers[0].today") { value(250) }
+            jsonPath("$.streamers[1].points") { value(null) }
+            jsonPath("$.days.length()") { value(30) }
+            jsonPath("$.days[29].change") { value(250) }
+            jsonPath("$.earned[0].source") { value("bonus") }
+            jsonPath("$.earned[2].source") { value("other") }
+        }
+        get("/instances/${bot.id}/drops", user).andExpect { status { isBadRequest() } }
+    }
+
+    @Test
+    fun `lists claimed drops`() {
+        val bot = createDropsBot()
+        get("/instances/${bot.id}/drops", user).andExpect { jsonPath("$.length()") { value(0) } }
+        dataFile(bot, "drop_history.json").writeText(
+            """{"version": 1, "entries": [
+                {"game": "Rust", "drop_name": "Day 1", "benefits": [], "campaign": "Skins",
+                 "claimed_at": "2026-01-01T10:00:00.123456+00:00"},
+                {"game": "Valorant", "drop_name": "Day 2", "benefits": ["Spray", "Card"], "campaign": "Cup",
+                 "claimed_at": "2026-01-02T10:00:00+00:00"},
+                {"game": "Broken"}]}""",
+        )
+        get("/instances/${bot.id}/drops", user).andExpect {
+            jsonPath("$.length()") { value(2) }
+            jsonPath("$[0].reward") { value("Spray, Card") }
+            jsonPath("$[1].reward") { value("Day 1") }
+            jsonPath("$[1].claimed_at") { value("2026-01-01T10:00:00.123456Z") }
+        }
+    }
+
+    @Test
+    fun `only the owner and admins can use a bot`() {
+        val bot = createDropsBot()
+        val stranger = createUser("eve")
+        get("/instances/${bot.id}", stranger).andExpect { status { isNotFound() } }
+        post("/instances/${bot.id}/start", stranger).andExpect { status { isNotFound() } }
+        delete("/instances/${bot.id}", stranger).andExpect { status { isNotFound() } }
+        get("/instances/${bot.id}/logs", stranger).andExpect { status { isNotFound() } }
+        get("/instances", stranger).andExpect { jsonPath("$.length()") { value(0) } }
+        get("/instances", createUser("admin", UserRole.ADMIN)).andExpect { jsonPath("$.length()") { value(1) } }
+    }
+
+    @Test
+    fun `only the owner can open the web UI`() {
+        val bot = start(createDropsBot())
+        val admin = createUser("admin", UserRole.ADMIN)
+        post("/instances/${bot.id}/ui-session", admin).andExpect { status { isForbidden() } }
+        post("/instances/${bot.id}/ui-session", user).andExpect { status { isNoContent() } }
+    }
+
+    @Test
+    fun `limits the number of bots`() {
+        repeat(settings.get().maxBotsPerUser) { createDropsBot() }
+        post("/instances", user, """{"miner_type": "TwitchDropsMiner"}""").andExpect { status { isBadRequest() } }
+        post("/instances", user, """{"miner_type": "TwitchPointsMiner"}""").andExpect { status { isBadRequest() } }
+    }
+
+    @Test
+    fun `deletes container and files, but only if Docker works`() {
+        val bot = start(createDropsBot())
+        val folder = properties.instancesDir.resolve(bot.id)
+        docker.daemonError = "daemon is down"
+        delete("/instances/${bot.id}", user).andExpect { status { isBadGateway() } }
+        assertEquals(InstanceStatus.RUNNING, reload(bot).status)
+
+        docker.daemonError = null
+        delete("/instances/${bot.id}", user).andExpect { status { isNoContent() } }
+        assertFalse(folder.exists())
+        assertNull(docker.states[bot.containerName])
+        assertEquals(0, instances.count())
+    }
+
+    @Test
+    fun `stops a bot that keeps crashing and tells the user`() {
+        enableDiscord()
+        val bot = start(createDropsBot())
+        docker.crash(bot.containerName, restarts = CrashDetector.MAX_RESTARTS - 1)
+        monitor.check()
+        assertEquals(InstanceStatus.RUNNING, reload(bot).status)
+        get("/instances/${bot.id}", user).andExpect { jsonPath("$.crashing") { value(true) } }
+
+        docker.crash(bot.containerName, restarts = CrashDetector.MAX_RESTARTS)
+        monitor.check()
+        eventually { assertEquals(InstanceStatus.STOPPED, reload(bot).status) }
+        assertContains(reload(bot).lastError!!, "crashed too often")
+        eventually { assertContains(discord.messages.single(), "Drops miner is no longer running") }
+    }
+
+    @Test
+    fun `an unreachable daemon changes nothing`() {
+        val bot = start(createDropsBot())
+        docker.daemonError = "daemon is down"
+        monitor.check()
+        assertEquals(InstanceStatus.RUNNING, reload(bot).status)
+
+        docker.daemonError = null
+        docker.states.clear()
+        monitor.check()
+        eventually { assertEquals("The bot's container was removed", reload(bot).lastError) }
+    }
+
+    @Test
+    fun `continues after a restart of the server`() {
+        val started = createDropsBot()
+        val interrupted = createDropsBot()
+        jdbc.sql("UPDATE miner_instances SET status = 'STARTING'").update()
+        docker.states[started.containerName] =
+            ContainerState(started.containerName, ContainerPhase.RUNNING, 0, 0, "first")
+        monitor.check()
+        assertEquals(InstanceStatus.RUNNING, reload(started).status)
+        assertEquals(InstanceStatus.STOPPED, reload(interrupted).status)
+        assertNotNull(reload(interrupted).lastError)
+    }
+
+    @Test
+    fun `shows the Twitch activation until the bot is logged in`() {
+        enableDiscord()
+        val bot = start(createPointsBot())
+        docker.output[bot.containerName] = listOf("\u001b[32mOpen Twitch and enter this code: ABCD1234\u001b[0m")
+        repeat(2) { monitor.check() }
+        get("/instances/${bot.id}", user).andExpect {
+            jsonPath("$.activation_code") { value("ABCD1234") }
+            jsonPath("$.activation_url") { value("https://www.twitch.tv/activate?device-code=ABCD1234") }
+        }
+        eventually { assertContains(discord.messages.single(), "ABCD1234") }
+
+        docker.output[bot.containerName] = List(20) { "One (${it}k points) is Online!" }
+        monitor.check()
+        get("/instances/${bot.id}", user).andExpect { jsonPath("$.activation_code") { value(null) } }
+    }
+
+    private fun gamesDatabase(bot: Instance) =
+        JdbcClient.create(DriverManagerDataSource("jdbc:sqlite:${dataFile(bot, "fgc.db")}"))
+
+    private fun saveGames(bot: Instance, vararg rows: String) = gamesDatabase(bot).run {
+        sql("CREATE TABLE claimed_games (store, user, title, status, updated_at, url, code, extra)").update()
+        for (row in rows) sql("INSERT INTO claimed_games VALUES ($row)").update()
+    }
+
+    @Test
+    fun `lists claimed games and reports new ones once`() {
+        enableDiscord()
+        val bot = start(createGamesBot())
+        get("/instances/${bot.id}/games", user).andExpect { jsonPath("$.games.length()") { value(0) } }
+        val now = LocalDateTime.now(ZoneOffset.UTC).toString().replace('T', ' ')
+        saveGames(
+            bot,
+            "'steam', 'me', 'New Game', 'claimed', '$now', 'https://example.org/new', NULL, NULL",
+            "'gog', 'me', 'Old Game', 'claimed', '2020-01-01 12:00:00', NULL, NULL, 'no json'",
+            "'epic', 'unknown', 'Owned', 'existed', '2019-01-01 12:00:00', 'javascript:alert(1)', NULL, NULL",
+            "'steam', 'me', 'Always free', 'free_to_play', '$now', NULL, NULL, NULL",
+            "'aliexpress', 'me', 'Coins', 'claimed', '$now', NULL, NULL, NULL",
+        )
+        repeat(2) { monitor.check() }
+        get("/instances/${bot.id}/games", user).andExpect {
+            jsonPath("$.accounts.length()") { value(2) }
+            jsonPath("$.games.length()") { value(3) }
+            jsonPath("$.games[0].title") { value("New Game") }
+            jsonPath("$.games[0].store") { value("steam") }
+            jsonPath("$.games[1].time") { value("2020-01-01T12:00:00Z") }
+            jsonPath("$.games[2].state") { value("owned") }
+            jsonPath("$.games[2].url") { value(null) }
+        }
+        eventually { assertEquals(listOf("🎁 Claimed: New Game"), discord.messages) }
+    }
+
+    @Test
+    fun `does not follow links in the folder of a bot`() {
+        val other = createGamesBot()
+        saveGames(other, "'gog', 'me', 'Secret', 'claimed', '2020-01-01 12:00:00', NULL, NULL, NULL")
+        val bot = createGamesBot()
+        dataFile(bot, "fgc.db").createSymbolicLinkPointingTo(dataFile(other, "fgc.db"))
+        get("/instances/${bot.id}/games", user).andExpect { jsonPath("$.games.length()") { value(0) } }
+    }
+
+    @Test
+    fun `remembers redeemed codes`() {
+        val bot = createGamesBot()
+        val path = "/instances/${bot.id}/redeemed-codes"
+        val extra = """'{"external_store": "legacy games"}'"""
+        saveGames(
+            bot,
+            "'prime', 'me', 'Game', 'claimed', '2020-01-02 12:00:00', NULL, 'ABC', $extra",
+            "'prime', 'me', 'By the bot', 'claimed and redeemed', '2020-01-01 12:00:00', NULL, 'DEF', NULL",
+        )
+
+        fun assertRedeemed(expected: Boolean) = get("/instances/${bot.id}/games", user).andExpect {
+            jsonPath("$.games[0].redeemed") { value(expected) }
+            jsonPath("$.games[0].redeem_on") { value("legacy games") }
+            jsonPath("$.games[1].state") { value("claimed") }
+            jsonPath("$.games[1].code") { value(null) }
+        }
+        assertRedeemed(false)
+        repeat(2) {
+            put(path, user, """{"code": "ABC", "redeemed": true}""").andExpect { status { isNoContent() } }
+        }
+        assertRedeemed(true)
+        put(path, user, """{"code": "ABC", "redeemed": false}""")
+        assertRedeemed(false)
+
+        put(path, user, """{"code": "XYZ", "redeemed": true}""").andExpect { status { isNotFound() } }
+        put(path, createUser("eve"), """{"code": "ABC", "redeemed": true}""").andExpect { status { isNotFound() } }
+    }
+
+    @Test
+    fun `streams the console and offers it as a file`() {
+        val bot = createDropsBot()
+        docker.output[bot.containerName] = listOf("\u001b[31mred\u001b[0m\u001b[2K", "", "plain")
+        val stream = get("/instances/${bot.id}/logs", user).andReturn().response.contentAsString
+        assertEquals(": keepalive\n\ndata: \u001b[31mred\u001b[0m\n\ndata: plain\n\nevent: end\ndata: \n\n", stream)
+
+        val download = get("/instances/${bot.id}/logs/download", user).andReturn()
+        assertEquals("red\nplain\n", download.response.contentAsString)
+    }
+
+    @Test
+    fun `accepts only Discord webhooks`() {
+        for (url in listOf(
+            "https://example.org/api/webhooks/1/a",
+            "https://discord.com.example.org/api/webhooks/1/a",
+        )) {
+            call(HttpMethod.PUT, "/account/discord-webhook", user, """{"url": "$url"}""")
+                .andExpect { status { isBadRequest() } }
+        }
+        post("/account/discord-webhook/test", user).andExpect { status { isConflict() } }
+        enableDiscord()
+        post("/account/discord-webhook/test", user).andExpect { status { isNoContent() } }
+        assertEquals(1, discord.messages.size)
+    }
+
+    @Test
+    fun `reports the usage of running bots`() {
+        val bot = createDropsBot()
+        get("/instances/${bot.id}/stats", user).andExpect { status { isConflict() } }
+        start(bot)
+        get("/instances/${bot.id}/stats", user).andExpect { jsonPath("$.memory_limit_bytes") { value(2048) } }
+        assertEquals(BotType.TWITCH_DROPS, bot.type)
+    }
+}

@@ -1,0 +1,49 @@
+[← LootPanel](../README.md)
+
+# Entwicklung am Backend
+
+Kotlin, Spring Boot und PostgreSQL, nötig ist JDK 25. Regeln für Beiträge stehen in [AGENTS.md](../AGENTS.md), die Weboberfläche liegt in [lootpanel-web](https://github.com/CptObvs/lootpanel-web).
+
+```bash
+./gradlew bootRun --args='--spring.profiles.active=local'   # http://127.0.0.1:8000/api
+```
+
+Das Profil `local` braucht weder PostgreSQL noch eine `.env`: Die Datenbank (H2) liegt im Arbeitsspeicher, der Login ist `admin` / `admin`. Beim Beenden ist alles weg. Bots starten nur, wenn Docker läuft, Backups gehen damit nicht. Auf dem Server lässt sich das Profil nicht einschalten, weil H2 im fertigen Programm fehlt.
+
+Mit PostgreSQL, wie auf dem Server (für Backups auch `pg_dump` und `psql` ab Version 18):
+
+```bash
+docker run -d --name lootpanel-db -p 127.0.0.1:5433:5432 \
+  -e POSTGRES_DB=lootpanel -e POSTGRES_USER=lootpanel -e POSTGRES_PASSWORD=lootpanel postgres:18-alpine
+./gradlew bootRun      # Daten in ./data
+./gradlew check        # Tests (starten selbst eine Datenbank, brauchen Docker) und Codestil
+./gradlew ktlintFormat # Codestil korrigieren
+```
+
+Die API-Doku liegt unter `/api/docs`, abschaltbar mit `ENABLE_SWAGGER=false`. Eine `.env` ist nicht nötig, wird aber gelesen, wenn sie da ist.
+
+## Aufbau
+
+Der Code unter `src/main/kotlin` ist nach Funktionen aufgeteilt. Innerhalb eines Pakets geht es vom Controller über Service und ServiceImpl zum Repository.
+
+| Paket | Inhalt |
+|---|---|
+| `security` | Login, Registrierung, Tokens, Zugriffsregeln |
+| `user`, `invite` | Nutzerverwaltung und Einladungscodes |
+| `instance` | Bots der Nutzer: Einstellungen, Start und Stopp, Überwachung |
+| `bot` | Was sich zwischen den Bot-Arten unterscheidet |
+| `console`, `results` | Konsole, Kanalpunkte und abgeholte Spiele |
+| `docker` | Steuerung der Container |
+| `proxy` | Weiterleitung zu den Oberflächen der Bots |
+| `event` | Live-Updates für die Weboberfläche (SSE) |
+| `notification` | Discord-Nachrichten |
+| `ipguard` | Besucher-IPs und Sperren |
+| `cover` | Bilder der Spiele |
+| `backup` | Kopien der Datenbank |
+| `update` | Suche nach Updates und ihre Installation |
+| `check`, `system`, `storage`, `log` | Zustand des Servers, Speicherplatz und Log |
+| `settings` | Regeln für alle |
+| `migration` | Übernahme der Nutzer aus früheren Versionen |
+| `config`, `common` | Einstellungen und gemeinsame Bausteine |
+
+Migrationen für die Datenbank liegen in `src/main/resources/db/migration` und laufen beim Start automatisch.

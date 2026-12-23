@@ -1,0 +1,114 @@
+# Settings for users have short names in .env, see .env.example.
+app:
+  data-dir: ${DATA_DIR:data}
+  # User whose password is reset at startup, see docs/betrieb.md
+  reset-password-for: ${RESET_PASSWORD_FOR:}
+  database:
+    host: 127.0.0.1
+    port: ${DB_PORT:5433}
+    name: lootpanel
+    username: lootpanel
+    password: ${DB_PASSWORD:lootpanel}
+  security:
+    jwt-secret: ${JWT_SECRET:}
+    token-lifetime: ${JWT_EXPIRE_MINUTES:1440}m
+  bots:
+    timezone: ${DOCKER_TIMEZONE:Europe/Berlin}
+    log-max-size: ${MINER_LOG_MAX_MB:5}MB
+    first-port: ${DOCKER_PORT_BASE:5000}
+    stop-timeout: ${DOCKER_STOP_TIMEOUT:30}s
+    pull-on-start: ${DOCKER_PULL_ON_START:true}
+    pull-timeout: ${DOCKER_PULL_TIMEOUT:600}s
+    monitor-interval: 10s
+    images:
+      twitch-drops: ${DROPS_DOCKER_IMAGE:rangermix/twitch-drops-miner:latest}
+      twitch-points: ${POINTS_DOCKER_IMAGE:ghcr.io/mpforce1/twitch-channel-points-miner:latest}
+      games: ${GAMES_DOCKER_IMAGE:ghcr.io/p-adamiec/free-games-claimer-remaster:latest}
+  ip-guard:
+    unknown-path-limit: ${IP_BAN_HIT_THRESHOLD:5}
+    window: ${IP_BAN_WINDOW_SECONDS:60}s
+    ban-duration: ${IP_BAN_DURATION_HOURS:1}h
+  backup:
+    cron: "0 30 4 * * *"
+  updates:
+    cron: ${UPDATE_CHECK_CRON:0 0 5 * * *}
+  checks:
+    cron: "0 0 6 * * *"
+
+spring:
+  application:
+    name: lootpanel
+  main:
+    banner-mode: "off"
+  config:
+    import: optional:file:.env[.properties]
+  threads:
+    virtual:
+      enabled: true
+  datasource:
+    url: jdbc:postgresql://${app.database.host}:${app.database.port}/${app.database.name}
+    username: ${app.database.username}
+    password: ${app.database.password}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  jackson:
+    property-naming-strategy: SNAKE_CASE
+  http:
+    clients:
+      connect-timeout: 5s
+      read-timeout: 10s
+      redirects: dont-follow
+  mvc:
+    problemdetails:
+      enabled: true
+    formcontent:
+      filter:
+        enabled: false # the UI proxy forwards bodies unread
+  servlet:
+    multipart:
+      enabled: false
+  web:
+    resources:
+      add-mappings: false
+
+server:
+  address: ${API_HOST:127.0.0.1}
+  port: ${API_PORT:8000}
+  shutdown: immediate # open consoles would block a graceful shutdown
+  servlet:
+    context-path: /api
+  forward-headers-strategy: native
+  tomcat:
+    remoteip:
+      # Only the web server on this machine may tell the visitor's address.
+      internal-proxies: 127\.0\.0\.1|0:0:0:0:0:0:0:1|::1
+
+management:
+  endpoints:
+    web:
+      base-path: /
+
+springdoc:
+  default-produces-media-type: application/json
+  api-docs:
+    path: /openapi.json
+    enabled: ${ENABLE_SWAGGER:true}
+  swagger-ui:
+    path: /docs
+    enabled: ${ENABLE_SWAGGER:true}
+    persist-authorization: true
+
+# Names in older .env files
+python-log-levels:
+  WARNING: warn
+  CRITICAL: error
+
+logging:
+  level:
+    root: warn
+    org.springframework.web.servlet.PageNotFound: error
+    io.github.cptobvs.lootpanel: ${python-log-levels.${LOG_LEVEL:info}:${LOG_LEVEL:info}}
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss} %-5level %logger{0}: %msg%n"

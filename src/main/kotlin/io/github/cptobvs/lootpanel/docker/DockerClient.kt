@@ -1,0 +1,50 @@
+package io.github.cptobvs.lootpanel.docker
+
+import java.io.Closeable
+
+class DockerException(message: String) : RuntimeException(message)
+
+/**
+ * The few Docker functions that bots need. All of them block and throw a [DockerException] on failure.
+ * Versions of images that were replaced by a newer one are deleted once no container uses them.
+ */
+interface DockerClient {
+    /** Version of the Docker daemon. */
+    fun version(): String
+
+    /** Names of all containers that start with [prefix], running or not. */
+    fun containerNames(prefix: String): Set<String>
+
+    /** What building LootPanel has left behind to speed up the next build. */
+    fun buildCacheBytes(): Long
+
+    fun deleteBuildCache()
+
+    /** The downloaded version of an image, null if there is none. */
+    fun findImage(image: String): LocalImage?
+
+    /** Download the newest version. */
+    fun pull(image: String)
+
+    /** Start a container in the background, replacing one with the same name. */
+    fun run(spec: ContainerSpec)
+
+    /** Stop a container but keep it, so that its output stays readable. */
+    fun stop(name: String)
+
+    /** Kill and delete a container, if there is one. */
+    fun remove(name: String)
+
+    /** The states of those containers that exist, by name. */
+    fun inspect(names: Collection<String>): Map<String, ContainerState>
+
+    /** The usage of running containers, by name. */
+    fun stats(names: Collection<String>): Map<String, ContainerStats>
+
+    /** The container's output, empty if there is no container. Has to be closed. */
+    fun logs(name: String, tail: Int?, follow: Boolean): ContainerLog
+}
+
+interface ContainerLog : Closeable {
+    val lines: Sequence<String>
+}

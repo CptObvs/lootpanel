@@ -1,0 +1,57 @@
+package io.github.cptobvs.lootpanel.bot
+
+import io.github.cptobvs.lootpanel.config.AppProperties
+import io.github.cptobvs.lootpanel.instance.ClaimSettings
+import io.github.cptobvs.lootpanel.instance.Instance
+import io.github.cptobvs.lootpanel.settings.SettingsService
+import io.github.cptobvs.lootpanel.user.UserRepository
+import org.springframework.data.repository.findByIdOrNull
+import org.springframework.stereotype.Component
+import java.time.Duration
+
+/** Claims paid games while they are free to keep, with Free-Games-Claimer-Remaster. */
+@Component
+class GamesBot(
+    files: BotFiles,
+    properties: AppProperties,
+    private val users: UserRepository,
+    private val panelSettings: SettingsService,
+) : BrowserBot(files, properties.bots) {
+    override val type = BotType.GAMES
+    override val displayName = "Games Claimer"
+    override val image = settings.images.games
+    override val webUi = WebUi(containerPort = 7080, query = "?autoconnect=true&resize=scale")
+    override val dataPath = "/fgc/data"
+
+    override fun environment(instance: Instance) = buildMap {
+        val wanted = instance.claimSettings ?: ClaimSettings()
+        put("STORES", instance.stores.joinToString(",", transform = GameStore::value))
+        putAll(schedule(wanted))
+        for (name in DLC_SWITCHES) put(name, wanted.claimDlcs.toString())
+        put("EG_MOBILE", wanted.claimMobileGames.toString())
+        put("VNC_LOGIN_TIMEOUT", Duration.ofMinutes(wanted.loginMinutes.toLong()).toSeconds().toString())
+        put("NOTIFY_LOGIN_REQUEST", wanted.loginMessages.toString())
+        // LootPanel updates the image and reports claimed games itself.
+        put("NOTIFY_UPDATES", "false")
+        put("NOTIFY_SUMMARY", "false")
+        users.findByIdOrNull(instance.userId)?.discordWebhook?.let { put("DISCORD_WEBHOOK", it) }
+    }
+
+    /** It also looks for games at each start. */
+    private fun schedule(wanted: ClaimSettings): Map<String, String> {
+        val dailyAt = wanted.dailyAt
+        if (dailyAt == null) {
+            val hours = maxOf(panelSettings.get().gamesIntervalHours, wanted.intervalHours ?: 0)
+            return mapOf("SCHEDULER_HOURS" to hours.toString())
+        }
+        return mapOf(
+            "SCHEDULER_HOURS" to "0",
+            "SCHEDULER_FIXED_TIMES" to dailyAt.toString(),
+            "SCHEDULER_TIMEZONE" to settings.timezone.id,
+        )
+    }
+
+    private companion object {
+        val DLC_SWITCHES = listOf("STEAM_CLAIM_DLC", "EG_CLAIM_DLC", "MS_CLAIM_DLC")
+    }
+}

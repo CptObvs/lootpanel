@@ -1,0 +1,145 @@
+package io.github.cptobvs.lootpanel.docker
+
+import io.github.cptobvs.lootpanel.common.CommandException
+import io.github.cptobvs.lootpanel.common.CommandResult
+import io.github.cptobvs.lootpanel.common.runCommand
+import io.github.cptobvs.lootpanel.common.startCommand
+import io.github.cptobvs.lootpanel.config.AppProperties
+import org.springframework.stereotype.Component
+import tools.jackson.databind.json.JsonMapper
+import java.time.Duration
+
+/** Uses the `docker` command, which is easier to follow and to debug than the HTTP API. */
+@Component
+class CliDockerClient(private val properties: AppProperties, private val json: JsonMapper) : DockerClient {
+    override fun findImage(image: String): LocalImage? {
+        val result = execute(listOf("image", "inspect", "--format", "{{json .}}", image))
+        if (!result.successful && !result.isNotFound) throw DockerException(result.errors)
+        return if (result.successful) DockerOutput.parseImage(json.readTree(result.output)) else null
+    }
+
+    override fun version() = docker("version", "--format", "{{.Server.Version}}")
+
+    override fun containerNames(prefix: String): Set<String> =
+        docker("ps", "--all", "--filter", "name=^$prefix", "--format", "{{.Names}}")
+            .lines()
+            .filterTo(mutableSetOf()) { it.startsWith(prefix) }
+
+    override fun buildCacheBytes(): Long =
+        DockerOutput.parseBuildCache(docker("system", "df", "--format", DockerOutput.DISK_USAGE_FORMAT))
+
+    override fun deleteBuildCache() {
+        docker("builder", "prune", "--all", "--force", timeout = PRUNE_TIMEOUT)
+    }
+
+    override fun pull(image: String) {
+        val previous = findImage(image)?.id
+        docker("pull", "--quiet", image, timeout = properties.bots.pullTimeout)
+        previous?.let(::removeIfReplaced)
+    }
+
+    override fun run(spec: ContainerSpec) {
+        ensureNetwork()
+        remove(spec.name)
+        docker(*DockerRunArguments.of(spec, properties.bots).toTypedArray(), timeout = RUN_TIMEOUT)
+    }
+
+    override fun stop(name: String) {
+        val timeout = properties.bots.stopTimeout
+        val arguments = listOf("stop", "--time", timeout.toSeconds().toString(), name)
+        val result = execute(arguments, timeout + COMMAND_TIMEOUT)
+        if (!result.successful && !result.isNotFound) throw DockerException(result.errors)
+    }
+
+    override fun remove(name: String) {
+        val image = inspect(listOf(name))[name]?.imageId
+        docker("rm", "--force", name)
+        image?.let(::removeIfReplaced)
+    }
+
+    /** An image without a tag is an old version. Docker refuses to delete it while a container uses it. */
+    private fun removeIfReplaced(imageId: String) {
+        val tags = execute(listOf("image", "inspect", "--format", "{{len .RepoTags}}", imageId))
+        if (tags.output == "0") execute(listOf("rmi", imageId))
+    }
+
+    override fun inspect(names: Collection<String>): Map<String, ContainerState> {
+        if (names.isEmpty()) return emptyMap()
+        val result = execute(listOf("inspect", "--type", "container", "--format", DockerOutput.STATE_FORMAT) + names)
+        // Missing containers are reported as errors, next to the states of the others.
+        if (!result.successful && !result.isNotFound) throw DockerException(result.errors)
+        val states = result.output.lines().filter(String::isNotBlank).map(DockerOutput::parseState)
+        // Taking a missing answer for a missing container would stop healthy bots.
+        if (result.successful && states.size < names.size) throw DockerException("docker inspect gave no full answer")
+        return states.associateBy { it.name }
+    }
+
+    override fun stats(names: Collection<String>): Map<String, ContainerStats> {
+        if (names.isEmpty()) return emptyMap()
+        val output = docker("stats", "--no-stream", "--format", DockerOutput.STATS_FORMAT, *names.toTypedArray())
+        return output.lines().map(DockerOutput::parseStats).associateBy { it.name }
+    }
+
+    override fun logs(name: String, tail: Int?, follow: Boolean): ContainerLog {
+        if (name !in inspect(listOf(name))) return EmptyLog
+        val arguments =
+            listOf("logs", "--tail", tail?.toString() ?: "all") + (if (follow) listOf("--follow") else listOf())
+        return try {
+            ProcessLog(startCommand(listOf("docker") + arguments + name, mergeErrors = true))
+        } catch (e: CommandException) {
+            throw DockerException(e.message.orEmpty())
+        }
+    }
+
+    /**
+     * Create the bridge for bots, on which containers cannot reach each other. Users can open a remote
+     * browser inside their container, which could otherwise reach the web UIs of other users.
+     */
+    private fun ensureNetwork() {
+        if (execute(listOf("network", "inspect", BOT_NETWORK)).successful) return
+        val created = execute(
+            listOf("network", "create", "--opt", "com.docker.network.bridge.enable_icc=false", BOT_NETWORK),
+        )
+        if (!created.successful && ALREADY_EXISTS !in created.errors) throw DockerException(created.errors)
+    }
+
+    private fun docker(vararg arguments: String, timeout: Duration = COMMAND_TIMEOUT): String {
+        val result = execute(arguments.asList(), timeout)
+        if (!result.successful) throw DockerException(result.errors)
+        return result.output
+    }
+
+    private fun execute(arguments: List<String>, timeout: Duration = COMMAND_TIMEOUT): CommandResult = try {
+        runCommand(listOf("docker") + arguments, timeout)
+    } catch (e: CommandException) {
+        throw DockerException(e.message.orEmpty())
+    }
+
+    /** All errors say that something does not exist, none that Docker failed. */
+    private val CommandResult.isNotFound get() = errors.lines().all { it.contains(NO_SUCH, ignoreCase = true) }
+
+    private class ProcessLog(private val process: Process) : ContainerLog {
+        override val lines: Sequence<String> = sequence {
+            val reader = process.inputReader(Charsets.UTF_8)
+            while (true) yield(reader.readLine() ?: break)
+        }
+
+        override fun close() {
+            process.destroyForcibly()
+        }
+    }
+
+    private object EmptyLog : ContainerLog {
+        override val lines = emptySequence<String>()
+
+        override fun close() = Unit
+    }
+
+    private companion object {
+        val COMMAND_TIMEOUT: Duration = Duration.ofSeconds(30)
+        val RUN_TIMEOUT: Duration = Duration.ofMinutes(1)
+        val PRUNE_TIMEOUT: Duration = Duration.ofMinutes(5)
+        const val NO_SUCH = "no such"
+        const val ALREADY_EXISTS = "already exists"
+    }
+}

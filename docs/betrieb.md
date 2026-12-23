@@ -1,0 +1,69 @@
+[← LootPanel](../README.md)
+
+# Betrieb
+
+Alle Befehle laufen in `/opt/lootpanel`.
+
+- [Games Claimer](#games-claimer)
+- [Admin-Bereich](#admin-bereich)
+- [Updates](#updates)
+- [Backups und Umzug](#backups-und-umzug)
+- [Passwort vergessen](#passwort-vergessen)
+- [Punkte-Miner austauschen](#punkte-miner-austauschen)
+
+## Games Claimer
+
+Ein Bot holt für alle ausgewählten Stores ab. Nach dem ersten Start „Einloggen“ anklicken und sich im Browser auf dem Server einloggen, ein Store nach dem anderen. Der Bot wartet je Store 30 Minuten und geht dann zum nächsten. War die Zeit zu knapp, den Bot neu starten. Zugangsdaten für die Stores speichert LootPanel nicht, nur die Browser-Sitzung im Datenordner des Bots.
+
+Jeder stellt seinen Bot selbst ein:
+
+- **Stores:** Am Anfang sind Epic Games, Prime Gaming, GOG und Steam gewählt.
+- **Zeitplan:** alle paar Stunden oder jeden Tag zu einer festen Uhrzeit. Admins legen den kürzesten Abstand unter „Regeln“ fest.
+- **DLCs** (Steam, Epic, Microsoft) und **Handyspiele** (Epic).
+- **Login:** wie lange der Bot wartet und ob er sich dafür auf Discord meldet.
+
+Änderungen gelten ab dem nächsten Start des Bots. Bei Steam holt er nur Bezahlspiele, die gerade zu 100 % reduziert sind. Codes, zum Beispiel von Prime Gaming, stehen in der Liste und lassen sich als eingelöst abhaken.
+
+Captchas lassen sich im selben Browserfenster lösen. `DOCKER_TIMEZONE` muss zur Zeitzone des Internetanschlusses passen. Automatisiertes Abholen kann gegen die Nutzungsbedingungen der Stores verstoßen, das Risiko trägt der Account.
+
+## Admin-Bereich
+
+- **Alles prüfen** testet auf einen Klick Docker, Datenbank, Speicherplatz, Arbeitsspeicher, Internet, Backups, Passwort, Bots und Updates. Das läuft auch jede Nacht.
+- **Regeln** gelten für alle: Bots pro Nutzer, Arbeitsspeicher pro Bot, Such-Intervall, Anzahl der Backups. Sie stehen in der Datenbank, nicht mehr in der `.env`.
+- **Server** zeigt Backups, Speicherplatz, Besucher und das Log. Dort steht auch, welcher Admin was geändert hat.
+
+## Updates
+
+Jede Nacht um 5 Uhr (`UPDATE_CHECK_CRON`) prüft das Backend zwei Dinge:
+
+- **Bots:** Neuere Docker-Images werden heruntergeladen und nicht mehr benötigte Versionen gelöscht. Laufende Bots wechseln erst beim Neustart auf die neue Version, einzeln oder alle zusammen per Klick. Auf Wunsch geschieht das direkt nach der nächtlichen Prüfung (Regel „Bots selbst aktualisieren“).
+- **LootPanel selbst:** Unter „Updates“ stehen neue Commits auf GitHub. „Update installieren“ sichert die Datenbank und startet `install.sh` auf dem Server.
+
+Der Knopf braucht systemd. `install.sh` richtet dafür `lootpanel-update.path` ein: Es wartet auf eine Datei in `data/update`, die das Backend anlegt. Wer das nicht möchte, schaltet es mit `sudo systemctl disable --now lootpanel-update.path` ab. Das nächste `install.sh` schaltet es wieder ein.
+
+Mit `DOCKER_PULL_ON_START=false` bleiben auch bei der Prüfung alle Bot-Images, wie sie sind.
+
+## Backups und Umzug
+
+Jede Nacht landet eine Kopie der Datenbank in `data/backups`. Im Admin-Bereich unter „Server“ lassen sich Kopien auch sofort erstellen, herunterladen und zurückspielen. Sie enthalten Zugangsdaten wie Webhooks und Passwort-Hashes. Die Ordner der Bots mit ihren Logins (`data/instances`) gehören nicht dazu.
+
+**Auf einen neuen Server umziehen:** dort installieren, `data/instances` und eine Datei aus `data/backups` in dieselben Ordner kopieren und das Backup im Admin-Bereich zurückspielen.
+
+**Alles selbst sichern:** den Ordner `data` und die Datei `.env` an einen anderen Ort kopieren.
+
+## Passwort vergessen
+
+Ein Admin kann das Passwort anderer Nutzer in der Oberfläche zurücksetzen. Kommt auch der Admin nicht mehr hinein:
+
+1. In `.env` die Zeile `RESET_PASSWORD_FOR=admin` ergänzen (oder einen anderen Nutzernamen).
+2. `sudo docker compose up -d --wait` ausführen und das neue Passwort lesen: `sudo cat data/initial-password.txt`
+3. Die Zeile wieder löschen und `sudo docker compose up -d` ausführen. Sonst gibt es bei jedem Start ein neues Passwort.
+
+In derselben Datei steht nach der Installation das erste Passwort. Sie verschwindet, sobald es geändert wird.
+
+## Punkte-Miner austauschen
+
+LootPanel nutzt den Fork von mpforce1, weil das [Original](https://github.com/rdavydov/Twitch-Channel-Points-Miner-v2) seit Juli 2026 nicht mehr aktualisiert wurde und keine Drops mehr findet. Andere Forks mit derselben `run.py` gehen auch:
+
+1. In `.env` die Zeile `POINTS_DOCKER_IMAGE` ändern, zum Beispiel auf `rdavidoff/twitch-channel-points-miner-v2:latest` (Original) oder `ghcr.io/armi1014/twitch-channel-points-miner-v2:latest`.
+2. `sudo docker compose up -d` ausführen und die Bots neu starten.

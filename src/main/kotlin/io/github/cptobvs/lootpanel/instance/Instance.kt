@@ -1,0 +1,88 @@
+package io.github.cptobvs.lootpanel.instance
+
+import com.fasterxml.jackson.annotation.JsonValue
+import io.github.cptobvs.lootpanel.bot.GameStore
+import io.github.cptobvs.lootpanel.common.BadRequestException
+import io.github.cptobvs.lootpanel.common.BaseEntity
+import io.github.cptobvs.lootpanel.common.ConflictException
+import io.github.cptobvs.lootpanel.common.NamedValue
+import jakarta.persistence.Column
+import jakarta.persistence.Embedded
+import jakarta.persistence.Entity
+import jakarta.persistence.EnumType
+import jakarta.persistence.Enumerated
+import jakarta.persistence.Table
+import java.time.Instant
+
+enum class InstanceStatus(
+    @get:JsonValue override val value: String,
+) : NamedValue {
+    STOPPED("stopped"),
+    STARTING("starting"),
+    RUNNING("running"),
+    STOPPING("stopping"),
+}
+
+/** A bot of a user. */
+@Entity
+@Table(name = "miner_instances")
+class Instance(
+    var userId: String,
+    @Column(name = "miner_type") var type: String,
+    var name: String?,
+    var twitchUsername: String?,
+    var streamers: List<String>,
+    @Enumerated(EnumType.STRING) var stores: List<GameStore>,
+    /** Null for other types of bots, as are the claim settings. */
+    @Embedded var pointsSettings: PointsSettings?,
+    @Embedded var claimSettings: ClaimSettings?,
+    var createdAt: Instant,
+) : BaseEntity() {
+    @Enumerated(EnumType.STRING)
+    var status: InstanceStatus = InstanceStatus.STOPPED
+
+    /** Port of the web UI on this machine, while the bot is not stopped. */
+    var port: Int? = null
+    var lastError: String? = null
+    var lastStartedAt: Instant? = null
+    var lastStoppedAt: Instant? = null
+    var settingsChangedAt: Instant? = null
+
+    val containerName: String
+        get() = containerName(id)
+
+    /** Whether the running container still uses older settings. */
+    val restartRequired: Boolean
+        get() {
+            val startedAt = lastStartedAt ?: return false
+            return status != InstanceStatus.STOPPED && settingsChangedAt?.isAfter(startedAt) == true
+        }
+
+    fun markAsStarting(now: Instant, port: Int?) {
+        status = InstanceStatus.STARTING
+        this.port = port
+        lastError = null
+        lastStartedAt = now
+    }
+
+    fun markAsStopped(now: Instant, error: String? = null) {
+        status = InstanceStatus.STOPPED
+        port = null
+        lastError = error
+        lastStoppedAt = now
+    }
+
+    fun requireRunning() {
+        if (status != InstanceStatus.RUNNING) throw ConflictException("The bot is not running")
+    }
+
+    fun requireType(expected: String) {
+        if (type != expected) throw BadRequestException("Only available for bots of type $expected")
+    }
+
+    companion object {
+        const val CONTAINER_PREFIX = "miner-"
+
+        fun containerName(instanceId: String) = "$CONTAINER_PREFIX$instanceId"
+    }
+}

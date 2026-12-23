@@ -1,0 +1,25 @@
+package io.github.cptobvs.lootpanel.instance
+
+import jakarta.persistence.LockModeType
+import org.springframework.data.jpa.repository.JpaRepository
+import org.springframework.data.jpa.repository.Lock
+import org.springframework.data.jpa.repository.Query
+
+interface InstanceRepository : JpaRepository<Instance, String> {
+    /** Waits for other transactions that change this instance. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select i from Instance i where i.id = :id")
+    fun findLockedById(id: String): Instance?
+
+    fun findAllByOrderByCreatedAt(): List<Instance>
+
+    fun findByUserIdOrderByCreatedAt(userId: String): List<Instance>
+
+    fun findByStatus(status: InstanceStatus): List<Instance>
+
+    fun findByStatusNot(status: InstanceStatus): List<Instance>
+
+    fun countByStatus(status: InstanceStatus): Long
+
+    fun countByUserId(userId: String): Long
+}

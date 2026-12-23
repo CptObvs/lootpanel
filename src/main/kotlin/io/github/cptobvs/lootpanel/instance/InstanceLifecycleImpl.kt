@@ -1,0 +1,201 @@
+package io.github.cptobvs.lootpanel.instance
+
+import io.github.cptobvs.lootpanel.bot.Bot
+import io.github.cptobvs.lootpanel.bot.BotFiles
+import io.github.cptobvs.lootpanel.bot.Bots
+import io.github.cptobvs.lootpanel.common.BadGatewayException
+import io.github.cptobvs.lootpanel.common.ConflictException
+import io.github.cptobvs.lootpanel.config.AppProperties
+import io.github.cptobvs.lootpanel.docker.DockerClient
+import io.github.cptobvs.lootpanel.docker.DockerException
+import io.github.cptobvs.lootpanel.instance.InstanceStatus.RUNNING
+import io.github.cptobvs.lootpanel.instance.InstanceStatus.STARTING
+import io.github.cptobvs.lootpanel.instance.InstanceStatus.STOPPED
+import io.github.cptobvs.lootpanel.instance.InstanceStatus.STOPPING
+import io.github.cptobvs.lootpanel.notification.BotCrashed
+import io.github.cptobvs.lootpanel.notification.UserNotification
+import io.github.cptobvs.lootpanel.settings.SettingsService
+import org.slf4j.LoggerFactory
+import org.springframework.context.ApplicationEventPublisher
+import org.springframework.core.task.AsyncTaskExecutor
+import org.springframework.data.repository.findByIdOrNull
+import org.springframework.stereotype.Service
+import org.springframework.transaction.support.TransactionTemplate
+import org.springframework.util.unit.DataSize
+import java.time.Clock
+import java.util.concurrent.ConcurrentHashMap
+
+/**
+ * Each change of a state locks its row, so the state cannot change between check and update.
+ * Docker is never called within a transaction.
+ */
+@Service
+class InstanceLifecycleImpl(
+    private val instances: InstanceRepository,
+    private val bots: Bots,
+    private val files: BotFiles,
+    private val docker: DockerClient,
+    private val ports: PortAllocator,
+    private val outdatedBots: OutdatedBots,
+    private val transaction: TransactionTemplate,
+    private val events: ApplicationEventPublisher,
+    private val applicationTaskExecutor: AsyncTaskExecutor,
+    private val clock: Clock,
+    private val settings: SettingsService,
+    private val properties: AppProperties,
+) : InstanceLifecycle {
+    private val logger = LoggerFactory.getLogger(javaClass)
+
+    /** Instances with a task in the background. Others in a transitional state were interrupted. */
+    private val busy = ConcurrentHashMap.newKeySet<String>()
+
+    override fun start(id: String): Instance {
+        // One after the other, otherwise two bots could get the same port.
+        val instance = synchronized(ports) {
+            transition(id, STOPPED) { it.markAsStarting(clock.instant(), allocatePort(it)) }
+        }
+        inBackground(instance) { launch(instance) }
+        return instance
+    }
+
+    override fun stop(id: String): Instance {
+        val instance = transition(id, RUNNING) { it.status = STOPPING }
+        inBackground(instance) { if (halt(instance)) finishStop(id) }
+        return instance
+    }
+
+    override fun restart(id: String): Instance {
+        val instance = transition(id, RUNNING) { it.status = STOPPING }
+        inBackground(instance) {
+            if (halt(instance)) launch(transition(id, STOPPING) { it.markAsStarting(clock.instant(), it.port) })
+        }
+        return instance
+    }
+
+    override fun fail(observed: Instance, error: String) {
+        val stopping = changeIfUnchanged(observed) { it.status = STOPPING } ?: return
+        inBackground(stopping) {
+            if (halt(stopping)) {
+                finishStop(stopping.id, error)
+                events.publishEvent(UserNotification(stopping.userId, BotCrashed(bots.nameOf(stopping), error)))
+            }
+        }
+    }
+
+    override fun delete(id: String) {
+        val previous = instances.findByIdOrNull(id)?.status ?: return
+        // Keeps others from starting the bot meanwhile.
+        val instance = transition(id, STOPPED, RUNNING) { it.status = STOPPING }
+        busy += id
+        try {
+            docker.remove(instance.containerName)
+        } catch (e: DockerException) {
+            transition(id, STOPPING) { it.status = previous }
+            throw BadGatewayException("Docker could not remove the bot: ${e.message}")
+        } finally {
+            busy -= id
+        }
+        files.delete(id)
+        transaction.executeWithoutResult {
+            instances.deleteById(id)
+            events.publishEvent(InstanceDeleted(id, instance.userId))
+        }
+        logger.info("Deleted instance {}", id)
+    }
+
+    override fun reconcile(observed: Instance, isRunning: Boolean) {
+        if (observed.id in busy) return
+        changeIfUnchanged(observed) {
+            if (isRunning) it.status = RUNNING else it.markAsStopped(clock.instant(), INTERRUPTED)
+        }
+    }
+
+    private fun launch(instance: Instance) {
+        try {
+            val bot = bots[instance.type]
+            fetchImage(bot)
+            docker.run(bot.prepare(instance).copy(memoryLimit = memoryLimit()))
+            outdatedBots.refresh()
+        } catch (e: Exception) {
+            logger.warn("Could not start instance {}: {}", instance.id, e.message)
+            removeLeftovers(instance)
+            transition(instance.id, STARTING) { it.markAsStopped(clock.instant(), "Could not start: ${e.message}") }
+            return
+        }
+        transition(instance.id, STARTING) { it.status = RUNNING }
+        logger.info("Started {} instance {}", instance.type, instance.id)
+    }
+
+    private fun memoryLimit() = settings.get().botMemoryMegabytes?.let { DataSize.ofMegabytes(it.toLong()) }
+
+    /** After a timeout, Docker may still start the container, which nobody would notice. */
+    private fun removeLeftovers(instance: Instance) = try {
+        docker.remove(instance.containerName)
+    } catch (e: DockerException) {
+        logger.warn("Could not clean up after {}: {}", instance.id, e.message)
+    }
+
+    /** An outdated image is better than none when the registry is not reachable. */
+    private fun fetchImage(bot: Bot) {
+        val exists = docker.findImage(bot.image) != null
+        if (exists && !(bot.updatesOnStart && properties.bots.pullOnStart)) return
+        try {
+            docker.pull(bot.image)
+        } catch (e: DockerException) {
+            if (!exists) throw e
+            logger.warn("Could not update {}, using the existing image: {}", bot.image, e.message)
+        }
+    }
+
+    /** Stop the container. It stays until the next start, so that its output remains readable. */
+    private fun halt(instance: Instance): Boolean = try {
+        docker.stop(instance.containerName)
+        true
+    } catch (e: DockerException) {
+        logger.warn("Could not stop instance {}: {}", instance.id, e.message)
+        transition(instance.id, STOPPING) {
+            it.status = RUNNING
+            it.lastError = "Could not stop: ${e.message}"
+        }
+        false
+    }
+
+    private fun finishStop(id: String, error: String? = null) {
+        transition(id, STOPPING) { it.markAsStopped(clock.instant(), error) }
+        logger.info("Stopped instance {}", id)
+    }
+
+    private fun allocatePort(instance: Instance): Int? {
+        if (bots.find(instance.type)?.webUi == null) return null
+        return ports.findFreePort(reserved = instances.findByStatusNot(STOPPED).mapNotNull { it.port }.toSet())
+    }
+
+    private fun inBackground(instance: Instance, task: () -> Unit) {
+        busy += instance.id
+        applicationTaskExecutor.execute {
+            try {
+                task()
+            } finally {
+                busy -= instance.id
+            }
+        }
+    }
+
+    private fun transition(id: String, vararg from: InstanceStatus, change: (Instance) -> Unit): Instance =
+        transaction.execute {
+            val instance = instances.findLockedById(id) ?: throw NoSuchElementException()
+            if (instance.status !in from) throw ConflictException("The bot is ${instance.status.value}")
+            instance.also(change).also { events.publishEvent(InstanceChanged(it)) }
+        }
+
+    private fun changeIfUnchanged(observed: Instance, change: (Instance) -> Unit): Instance? = transaction.execute {
+        instances.findLockedById(observed.id)
+            ?.takeIf { it.status == observed.status && it.lastStartedAt == observed.lastStartedAt }
+            ?.also(change)
+            ?.also { events.publishEvent(InstanceChanged(it)) }
+    }
+
+    private companion object {
+        const val INTERRUPTED = "The server was restarted meanwhile. Start the bot again."
+    }
+}

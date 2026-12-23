@@ -1,0 +1,82 @@
+# LootPanel – Backend
+
+Für Menschen und Agents, die hier weiterarbeiten. Was das Programm kann und wie es installiert wird, steht in der [README](README.md).
+
+Das Projekt besteht aus zwei Repos, die nur in derselben Version zusammenpassen: diesem Backend und der Weboberfläche [lootpanel-web](https://github.com/CptObvs/lootpanel-web).
+
+## Befehle
+
+```bash
+./gradlew check                    # Tests und Codestil, braucht JDK 25 und laufendes Docker
+./gradlew test --tests '*InstanceTest'
+./gradlew ktlintFormat             # Codestil korrigieren
+./gradlew bootRun --args=--spring.profiles.active=local   # http://127.0.0.1:8000/api, Login admin/admin, ohne Datenbank
+```
+
+Vor jedem Commit muss `./gradlew check` durchlaufen. Warnungen des Compilers sind Fehler.
+
+Commits auf Englisch nach [Conventional Commits](https://www.conventionalcommits.org), zum Beispiel `feat: add store filter`.
+
+## Aufbau
+
+- Pakete nach Funktion, darin Controller → Service (Interface) → ServiceImpl → Repository. Die Liste der Pakete steht in [docs/entwicklung.md](docs/entwicklung.md).
+- `docs/media` enthält die Bilder der README. Gezeigt werden nur erfundene Streamer und Spiele.
+- Anfragen und Antworten sind eigene Datenklassen, keine Entities. Ausnahme: `PointsSettings` und `ClaimSettings` sind beides.
+- Die API spricht snake_case. Enums mit API-Namen implementieren `NamedValue`.
+- Was sich zur Laufzeit ändern lässt, gehört in `settings` (Admin → Regeln). In die `.env` gehört nur, was vor dem Start feststehen muss.
+- Nach Änderungen an einem Bot `InstanceChanged` veröffentlichen, sonst aktualisiert sich die Oberfläche nicht.
+- Fehlertexte sind Englisch. Übersetzt werden sie in der Oberfläche unter `server` in `i18n/de.ts`.
+
+## Häufige Aufgaben
+
+**Datenbank ändern:** eine neue Datei `src/main/resources/db/migration/V2__….sql` anlegen. `V1` nie ändern, sobald eine Installation damit läuft: Flyway startet sonst nicht mehr. SQL muss auch mit H2 laufen (`LocalProfileTest`).
+
+**Einstellung für einen Bot:** Feld in `PointsSettings` oder `ClaimSettings`, Spalte per Migration, Verwendung in der `prepare`-Kette des Bots (`bot/`), danach das Formular in der Oberfläche.
+
+**Neue Art Bot:** Konstante in `BotType` und eine Klasse in `bot/`, die `Bot` oder `BrowserBot` implementiert, dazu das Image in `AppProperties` und `application.yml`. In der Oberfläche kommt ein Eintrag in `miner-types.ts` und `i18n` dazu.
+
+**Anderer Punkte-Miner:** `POINTS_DOCKER_IMAGE` ändern. `twitch-points.py` muss mit dem Original und seinen Forks laufen, also nur nutzen, was alle kennen.
+
+**Neuer Store für den Games Claimer:** Konstante in `GameStore` mit dem Namen, den der Bot in `STORES` erwartet. In der Oberfläche ein Eintrag in `stores.ts`.
+
+**Neue Rolle (z. B. Support):** Zeile in `UserRole` mit ihren Rechten aus `Permission`. In der Oberfläche ihr Name unter `roles` in `i18n` und eine Auswahl in der Nutzerliste, die bisher nur zwischen Admin und Nutzer umschaltet. Der Code fragt immer nach Rechten (`user.can(…)`), nie nach Rollen.
+
+**Etwas aus einem laufenden Bot auswerten:** `InstanceWatcher` implementieren. Dateien der Bots nur über `BotFiles.readJson` lesen.
+
+**API geändert:** `/api/openapi.json` in die Weboberfläche übernehmen und dort `npm run gen-api` ausführen.
+
+## Sicherheit
+
+- Das Backend steuert Docker und hat damit volle Kontrolle über den Server.
+- Alles, was aus einem Bot kommt (Dateien, Ausgabe, Weboberfläche), ist nicht vertrauenswürdig. Keinen Links in seinen Ordnern folgen, Größen begrenzen.
+- Eingaben der Nutzer nur als JSON in `twitch-points.py` einsetzen.
+- Die Weboberfläche eines Bots darf nur sein Besitzer öffnen, auch kein Admin.
+- Keine Zugangsdaten loggen oder committen. `.env` und `data` sind in `.gitignore`.
+
+## Auf dem Server
+
+- `/opt/lootpanel` ist die laufende Installation. Dort nichts am Code ändern, sonst bricht das nächste Update ab. Zum Entwickeln beide Repos in einen anderen Ordner klonen.
+- Vor Eingriffen ein Backup machen (Admin → Server). `data` und das Volume `postgres-data` nie löschen.
+- Die Historie von `main` nicht umschreiben: Updates laufen mit `--ff-only`.
+
+```bash
+cd /opt/lootpanel
+sudo docker compose ps
+sudo docker compose logs -f api
+sudo docker compose exec db psql -U lootpanel    # Datenbank
+sudo docker ps --filter name=miner-              # die Bots
+sudo journalctl -u lootpanel-update              # Update per Knopf, Log: data/update/log
+sudo ./install.sh                                # installiert den Stand von main
+```
+
+## Noch nicht mit echten Konten getestet
+
+Beim ersten Einsatz auf dem Server prüfen:
+
+- [ ] Twitch-Login des Punkte-Miners, danach Punkte und „Live“ auf der Detailseite
+- [ ] Login im Drops-Miner und ein abgeholter Drop in der Liste
+- [ ] Logins bei den Stores des Games Claimers und ein abgeholtes Spiel
+- [ ] „Auch DLCs“ und „Auch Handyspiele“
+- [ ] Discord-Nachricht
+- [ ] HTTPS-Zertifikat mit eigener Domain
+- [ ] „Update installieren“ mit systemd

@@ -1,0 +1,44 @@
+package io.github.cptobvs.lootpanel.instance
+
+import io.github.cptobvs.lootpanel.bot.Bots
+import io.github.cptobvs.lootpanel.settings.SettingsService
+import org.springframework.stereotype.Component
+
+@Component
+class InstanceMapper(
+    private val bots: Bots,
+    private val activations: TwitchActivations,
+    private val outdatedBots: OutdatedBots,
+    private val crashingBots: CrashingBots,
+    private val settings: SettingsService,
+) {
+    fun toResponse(instance: Instance): InstanceResponse {
+        val isRunning = instance.status == InstanceStatus.RUNNING
+        val activation = activations[instance.id]?.takeIf { isRunning }
+        return InstanceResponse(
+            id = instance.id,
+            userId = instance.userId,
+            name = instance.name,
+            minerType = instance.type,
+            status = instance.status,
+            lastError = instance.lastError,
+            crashing = isRunning && instance.id in crashingBots,
+            uiUrl = bots.find(instance.type)?.webUi?.takeIf {
+                isRunning
+            }?.let { "/instances/${instance.id}/ui/${it.query}" },
+            twitchUsername = instance.twitchUsername,
+            activationCode = activation?.code,
+            activationUrl = activation?.url,
+            streamers = instance.streamers,
+            pointsSettings = instance.pointsSettings,
+            claimSettings = instance.claimSettings,
+            shortestIntervalHours = instance.claimSettings?.let { settings.get().gamesIntervalHours },
+            stores = instance.stores,
+            restartRequired = instance.restartRequired,
+            updateAvailable = isRunning && instance.id in outdatedBots,
+            createdAt = instance.createdAt,
+            lastStartedAt = instance.lastStartedAt,
+            lastStoppedAt = instance.lastStoppedAt,
+        )
+    }
+}

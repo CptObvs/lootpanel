@@ -1,0 +1,95 @@
+package io.github.cptobvs.lootpanel.results
+
+import io.github.cptobvs.lootpanel.bot.BotType
+import io.github.cptobvs.lootpanel.common.NotFoundException
+import io.github.cptobvs.lootpanel.config.AppProperties
+import io.github.cptobvs.lootpanel.cover.CoverRequest
+import io.github.cptobvs.lootpanel.cover.CoverService
+import io.github.cptobvs.lootpanel.instance.InstanceService
+import io.github.cptobvs.lootpanel.instance.InstanceStatus
+import io.github.cptobvs.lootpanel.user.CurrentUser
+import org.springframework.stereotype.Service
+import java.time.Clock
+import java.time.LocalDate
+
+@Service
+class ResultsServiceImpl(
+    private val instances: InstanceService,
+    private val covers: CoverService,
+    private val pointsReader: PointsReader,
+    private val pointsHistory: PointsHistoryRepository,
+    private val dropsReader: DropsReader,
+    private val redeemedCodes: RedeemedCodeRepository,
+    private val properties: AppProperties,
+    private val clock: Clock,
+    private val gamesReader: GamesReader,
+) : ResultsService {
+    override fun points(instanceId: String, user: CurrentUser): PointsResponse {
+        val instance = instances.require(instanceId, user)
+        instance.requireType(BotType.TWITCH_POINTS)
+        val isRunning = instance.status == InstanceStatus.RUNNING
+        val current = pointsReader.read(instanceId)
+
+        val today = LocalDate.now(clock.withZone(properties.bots.timezone))
+        val changes = pointsHistory.changesSince(instanceId, today.minusDays(CHART_DAYS - 1))
+        val byStreamer = changes.groupBy(PointsChange::streamer)
+        val byDay = changes.groupBy(PointsChange::day)
+        return PointsResponse(
+            streamers = instance.streamers.map { name ->
+                val now = current.streamers[name.lowercase()]
+                val changed = byStreamer[name.lowercase()].orEmpty()
+                StreamerPoints(
+                    name = name,
+                    online = isRunning && now?.online == true,
+                    points = now?.points?.takeIf { it > 0 },
+                    today = changed.filter { it.day == today }.sumOf(PointsChange::change),
+                    lastSevenDays = changed.filter { it.day > today.minusWeeks(1) }.sumOf(PointsChange::change),
+                )
+            },
+            days = (CHART_DAYS - 1 downTo 0).map(today::minusDays).map { day ->
+                DayPoints(day, byDay[day].orEmpty().sumOf(PointsChange::change))
+            },
+            earned = current.earned.filterValues { it != 0L }
+                .map { (source, points) -> EarnedPoints(source, points) }
+                .sortedByDescending(EarnedPoints::points),
+        )
+    }
+
+    override fun drops(instanceId: String, user: CurrentUser): List<ClaimedDrop> {
+        instances.require(instanceId, user).requireType(BotType.TWITCH_DROPS)
+        return dropsReader.read(instanceId)
+    }
+
+    override fun freeGames(instanceId: String, user: CurrentUser): FreeGamesResponse {
+        val result = readGames(instanceId, user)
+        val redeemed = redeemedCodes.findAll(instanceId)
+        return result.copy(
+            games = result.games.map { it.copy(coverUrl = coverUrl(it), redeemed = it.code in redeemed) },
+        )
+    }
+
+    override fun markCode(instanceId: String, request: RedeemedCodeRequest, user: CurrentUser) {
+        if (readGames(instanceId, user).games.none {
+                it.code == request.code
+            }
+        ) {
+            throw NotFoundException("Code not found")
+        }
+        if (request.redeemed) {
+            redeemedCodes.add(instanceId, request.code)
+        } else {
+            redeemedCodes.remove(instanceId, request.code)
+        }
+    }
+
+    private fun readGames(instanceId: String, user: CurrentUser): FreeGamesResponse {
+        instances.require(instanceId, user).requireType(BotType.GAMES)
+        return gamesReader.read(instanceId)
+    }
+
+    private fun coverUrl(game: FreeGame) = covers.pathFor(CoverRequest(game.store, game.title, game.url))
+
+    private companion object {
+        const val CHART_DAYS = 30L
+    }
+}

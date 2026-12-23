@@ -1,0 +1,77 @@
+package io.github.cptobvs.lootpanel.proxy
+
+import io.github.cptobvs.lootpanel.common.BadGatewayException
+import io.github.cptobvs.lootpanel.common.GatewayTimeoutException
+import org.springframework.beans.factory.DisposableBean
+import org.springframework.http.HttpHeaders
+import org.springframework.stereotype.Component
+import java.io.IOException
+import java.io.InputStream
+import java.net.URI
+import java.net.http.HttpClient
+import java.net.http.HttpRequest
+import java.net.http.HttpRequest.BodyPublisher
+import java.net.http.HttpResponse
+import java.net.http.HttpResponse.BodyHandlers
+import java.net.http.HttpTimeoutException
+import java.net.http.WebSocket
+import java.time.Duration
+import java.util.concurrent.ExecutionException
+import java.util.concurrent.Executors
+
+/** Connections to the bots on this machine. */
+@Component
+class BotUiClient : DisposableBean {
+    private val http: HttpClient = HttpClient.newBuilder()
+        .version(HttpClient.Version.HTTP_1_1)
+        .followRedirects(HttpClient.Redirect.NEVER)
+        // The bots are local, even if the panel reaches the internet through a proxy.
+        .proxy(HttpClient.Builder.NO_PROXY)
+        .connectTimeout(CONNECT_TIMEOUT)
+        // Allows listeners to block until a slow browser has taken their data.
+        .executor(Executors.newVirtualThreadPerTaskExecutor())
+        .build()
+
+    /** The timeout only covers the wait for the headers: a response may stream its body for hours. */
+    fun send(uri: URI, method: String, headers: HttpHeaders, body: BodyPublisher): HttpResponse<InputStream> {
+        val request = HttpRequest.newBuilder(uri).method(method, body).timeout(RESPONSE_TIMEOUT)
+        headers.forEach { name, values -> values.forEach { request.header(name, it) } }
+        return translateBotErrors { http.send(request.build(), BodyHandlers.ofInputStream()) }
+    }
+
+    fun openWebSocket(
+        uri: URI,
+        headers: HttpHeaders,
+        subprotocols: List<String>,
+        listener: WebSocket.Listener,
+    ): WebSocket {
+        val builder = http.newWebSocketBuilder().connectTimeout(RESPONSE_TIMEOUT)
+        headers.forEach { name, values -> values.forEach { builder.header(name, it) } }
+        if (subprotocols.isNotEmpty()) {
+            builder.subprotocols(subprotocols.first(), *subprotocols.drop(1).toTypedArray())
+        }
+        return translateBotErrors {
+            try {
+                builder.buildAsync(uri, listener).get()
+            } catch (e: ExecutionException) {
+                throw e.cause ?: e
+            }
+        }
+    }
+
+    /** Closing the client normally would wait for all open streams. */
+    override fun destroy() = http.shutdownNow()
+
+    private companion object {
+        val CONNECT_TIMEOUT: Duration = Duration.ofSeconds(5)
+        val RESPONSE_TIMEOUT: Duration = Duration.ofSeconds(30)
+    }
+}
+
+inline fun <T> translateBotErrors(action: () -> T): T = try {
+    action()
+} catch (_: HttpTimeoutException) {
+    throw GatewayTimeoutException("The bot did not answer in time")
+} catch (_: IOException) {
+    throw BadGatewayException("The bot's web interface is not reachable")
+}

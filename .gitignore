@@ -1,0 +1,13 @@
+# Build
+.gradle/
+.kotlin/
+build/
+
+# Data and secrets
+data/
+.env
+
+# IDEs
+.idea/
+.vscode/
+*.iml
