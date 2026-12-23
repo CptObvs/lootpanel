@@ -95,12 +95,12 @@ class GamesReader(private val files: BotFiles) {
         const val REDEEMED = "redeemed"
         val STORES = GameStore.entries.associateBy(GameStore::value)
 
-        /** Free-to-play games are only listed there to skip them. */
+        /** Free-to-play games and DLCs without their game are only listed there to skip them. */
         const val QUERY = """
             SELECT store, user, title, url, status, code, updated_at,
                 CASE WHEN json_valid(extra) THEN json_extract(extra, '$.external_store') END AS redeem_on
             FROM claimed_games
-            WHERE status NOT IN ('free_to_play', 'not_steam')
+            WHERE status NOT IN ('free_to_play', 'not_steam', 'failed:missing_base')
             ORDER BY updated_at DESC LIMIT 500"""
     }
 }

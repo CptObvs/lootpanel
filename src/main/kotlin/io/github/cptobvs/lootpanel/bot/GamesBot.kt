@@ -27,8 +27,13 @@ class GamesBot(
         val wanted = instance.claimSettings ?: ClaimSettings()
         put("STORES", instance.stores.joinToString(",", transform = GameStore::value))
         putAll(schedule(wanted))
-        for (name in DLC_SWITCHES) put(name, wanted.claimDlcs.toString())
-        put("EG_MOBILE", wanted.claimMobileGames.toString())
+        put("STEAM_CLAIM_DLC", wanted.steamDlcs.toString())
+        put("STEAM_SEARCH", wanted.steamSearch.toString())
+        put("EG_CLAIM_DLC", wanted.epicDlcs.toString())
+        put("MS_CLAIM_DLC", wanted.microsoftDlcs.toString())
+        val platforms = listOfNotNull("android".takeIf { wanted.epicAndroid }, "ios".takeIf { wanted.epicIos })
+        put("EG_MOBILE", platforms.isNotEmpty().toString())
+        if (platforms.isNotEmpty()) put("EG_MOBILE_PLATFORMS", platforms.joinToString(","))
         put("VNC_LOGIN_TIMEOUT", Duration.ofMinutes(wanted.loginMinutes.toLong()).toSeconds().toString())
         put("NOTIFY_LOGIN_REQUEST", wanted.loginMessages.toString())
         // LootPanel updates the image and reports claimed games itself.
@@ -58,8 +63,6 @@ class GamesBot(
     }
 
     private companion object {
-        val DLC_SWITCHES = listOf("STEAM_CLAIM_DLC", "EG_CLAIM_DLC", "MS_CLAIM_DLC")
-
         /** The options are those of the bot. With another password store it could not read the cookies. */
         val OPEN_BROWSER = listOf(
             "sh",

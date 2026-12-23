@@ -17,10 +17,15 @@ data class ClaimSettings(
     @field:JsonFormat(pattern = "HH:mm")
     @field:Schema(type = "string", example = "18:30")
     val dailyAt: LocalTime? = null,
-    /** On Steam, Epic Games and Microsoft. */
-    val claimDlcs: Boolean = false,
-    /** Those of Epic Games for Android and iOS. */
-    val claimMobileGames: Boolean = true,
+    /** The bot skips a DLC without its game, but adds the game first if that is free. */
+    val steamDlcs: Boolean = false,
+    /** Also look in Steam's own search, not only at the giveaways that GamerPower lists. */
+    val steamSearch: Boolean = true,
+    /** Epic Games only hands out a DLC to owners of its game. */
+    val epicDlcs: Boolean = false,
+    val epicAndroid: Boolean = true,
+    val epicIos: Boolean = true,
+    val microsoftDlcs: Boolean = false,
     /** How long the bot waits for a login before it goes on to the next store. */
     @field:Min(3) @field:Max(120) val loginMinutes: Int = 30,
     /** Tell the user on Discord when a login is needed. */

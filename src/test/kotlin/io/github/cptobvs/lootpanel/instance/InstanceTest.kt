@@ -163,7 +163,7 @@ class InstanceTest : IntegrationTest() {
         assertContains(changed, "percentage=10,")
         val invalid = """{"points_settings": ${pointsSettings(betPercent = 101)}}"""
         patch("/instances/${bot.id}", user, invalid).andExpect { status { isBadRequest() } }
-        patch("/instances/${bot.id}", user, """{"claim_settings": {"claim_dlcs": true}}""")
+        patch("/instances/${bot.id}", user, """{"claim_settings": {"steam_dlcs": true}}""")
             .andExpect { status { isBadRequest() } }
         patch("/instances/${bot.id}", user, """{"stores": ["gog"]}""").andExpect { status { isBadRequest() } }
         patch("/instances/${bot.id}", user, """{"streamers": ["not valid"]}""").andExpect { status { isBadRequest() } }
@@ -181,7 +181,9 @@ class InstanceTest : IntegrationTest() {
             "STORES" to "gog,steam",
             "SCHEDULER_HOURS" to "12",
             "STEAM_CLAIM_DLC" to "false",
+            "STEAM_SEARCH" to "true",
             "EG_MOBILE" to "true",
+            "EG_MOBILE_PLATFORMS" to "android,ios",
             "VNC_LOGIN_TIMEOUT" to "1800",
             "DISCORD_WEBHOOK" to webhook,
         )
@@ -189,8 +191,8 @@ class InstanceTest : IntegrationTest() {
         get("/instances/${bot.id}", user)
             .andExpect { jsonPath("$.ui_url") { value("/instances/${bot.id}/ui/?autoconnect=true&resize=scale") } }
 
-        val changes = """{"claim_settings": {"daily_at": "18:05", "claim_dlcs": true, "claim_mobile_games": false,
-            "login_minutes": 5, "login_messages": false}}"""
+        val changes = """{"claim_settings": {"daily_at": "18:05", "steam_dlcs": true, "steam_search": false,
+            "epic_dlcs": false, "epic_android": false, "epic_ios": true, "microsoft_dlcs": false, "login_minutes": 5, "login_messages": false}}"""
         patch("/instances/${bot.id}", user, changes).andExpect {
             jsonPath("$.claim_settings.daily_at") { value("18:05") }
             jsonPath("$.restart_required") { value(true) }
@@ -201,8 +203,11 @@ class InstanceTest : IntegrationTest() {
             "SCHEDULER_HOURS" to "0",
             "SCHEDULER_TIMEZONE" to "Europe/Berlin",
             "STEAM_CLAIM_DLC" to "true",
-            "EG_CLAIM_DLC" to "true",
-            "EG_MOBILE" to "false",
+            "STEAM_SEARCH" to "false",
+            "EG_CLAIM_DLC" to "false",
+            "MS_CLAIM_DLC" to "false",
+            "EG_MOBILE" to "true",
+            "EG_MOBILE_PLATFORMS" to "ios",
             "VNC_LOGIN_TIMEOUT" to "300",
             "NOTIFY_LOGIN_REQUEST" to "false",
         )
@@ -217,8 +222,9 @@ class InstanceTest : IntegrationTest() {
             patch(
                 "/instances/${bot.id}",
                 user,
-                """{"claim_settings": {$settings, "claim_dlcs": false,
-                "claim_mobile_games": true, "login_minutes": 30, "login_messages": true}}""",
+                """{"claim_settings": {$settings, "steam_dlcs": false, "steam_search": true,
+                "epic_dlcs": false, "epic_android": false, "epic_ios": false, "microsoft_dlcs": false,
+                "login_minutes": 30, "login_messages": true}}""",
             )
         choose(""""interval_hours": 11""").andExpect { status { isBadRequest() } }
         choose(""""interval_hours": 48""").andExpect {
@@ -467,6 +473,7 @@ class InstanceTest : IntegrationTest() {
             "'gog', 'me', 'Old Game', 'claimed', '2020-01-01 12:00:00', NULL, NULL, 'no json'",
             "'epic', 'unknown', 'Owned', 'existed', '2019-01-01 12:00:00', 'javascript:alert(1)', NULL, NULL",
             "'steam', 'me', 'Always free', 'free_to_play', '$now', NULL, NULL, NULL",
+            "'steam', 'me', 'DLC without its game', 'failed:missing_base', '$now', NULL, NULL, NULL",
             "'aliexpress', 'me', 'Coins', 'claimed', '$now', NULL, NULL, NULL",
         )
         repeat(2) { monitor.check() }
