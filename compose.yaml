@@ -1,4 +1,6 @@
-# Database, backend and web app for a server. install.sh creates .env and starts this.
+# LootPanel for a server. Needs a .env with SITE_ADDRESS, DATA_DIR and DB_PASSWORD, see README.md.
+#
+#   docker compose pull && docker compose up -d     starts it, and installs updates
 
 x-defaults: &defaults
   restart: unless-stopped
@@ -12,44 +14,95 @@ x-defaults: &defaults
     options: { max-size: 5m, max-file: "2" }
 
 services:
+  # Runs once at each start: hands files of earlier versions, which ran as root, over to the user of today.
+  # The folders of the bots are left to the guard, who does the same when a bot starts.
+  setup:
+    <<: *defaults
+    image: ghcr.io/cptobvs/lootpanel:latest
+    restart: "no"
+    network_mode: none
+    user: root
+    cap_add: [CHOWN, DAC_OVERRIDE]
+    healthcheck: { disable: true }
+    command:
+      - find
+      - ${DATA_DIR:?Set DATA_DIR in .env}
+      - /caddy/data
+      - /caddy/config
+      - -path
+      - ${DATA_DIR}/instances
+      - -prune
+      - -o
+      - -exec
+      - chown
+      - -h
+      - "10001:10001"
+      - "{}"
+      - +
+    volumes:
+      - ${DATA_DIR}:${DATA_DIR}
+      - caddy-data:/caddy/data
+      - caddy-config:/caddy/config
+
+  # The only part with access to Docker, which means full control over the server. It has no network and only
+  # does what the API needs for its bots.
+  guard:
+    <<: *defaults
+    image: ghcr.io/cptobvs/lootpanel:latest
+    network_mode: none
+    user: root
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER]
+    env_file: .env
+    environment: &guard
+      DATA_DIR: ${DATA_DIR}
+      GUARD_SOCKET: /run/guard/guard.sock
+    command: [java, -Xmx48m, "-XX:+UseSerialGC", "-XX:TieredStopAtLevel=1", "-XX:+ExitOnOutOfMemoryError", -jar, app.jar, guard]
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - guard:/run/guard
+      # Same path inside and outside, because the bots mount folders from here.
+      - ${DATA_DIR}:${DATA_DIR}
+    tmpfs: /tmp
+    healthcheck:
+      test: ["CMD", "test", "-S", "/run/guard/guard.sock"]
+      interval: 30s
+      start_period: 60s
+      start_interval: 1s
+    depends_on:
+      setup: { condition: service_completed_successfully }
+
   api:
     <<: *defaults
-    build:
-      context: .
-      pull: true
-      # Tells the admin area which version is installed. Set by install.sh.
-      labels: { org.opencontainers.image.revision: "${API_COMMIT:-}" }
-    image: lootpanel-api
+    image: ghcr.io/cptobvs/lootpanel:latest
     env_file: .env
     environment:
-      DATA_DIR: ${DATA_DIR:?Run install.sh or set DATA_DIR in .env}
+      <<: *guard
       # The web app is the only way in. Fixed, because an old .env may contain other values.
       API_HOST: 127.0.0.1
       API_PORT: 8000
     volumes:
-      # Starts and stops the bot containers. This gives the API full control over the server.
-      - /var/run/docker.sock:/var/run/docker.sock
-      # Same path inside and outside, because the bots mount folders from here.
+      - guard:/run/guard:ro
       - ${DATA_DIR}:${DATA_DIR}
+      - ${DATA_DIR}/instances:${DATA_DIR}/instances:ro
     tmpfs: /tmp
-    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER] # Bots write files as other users.
     depends_on:
       db: { condition: service_healthy }
+      guard: { condition: service_healthy }
 
   db:
     <<: *defaults
     image: postgres:18-alpine
     network_mode: bridge
+    user: postgres
     ports: ["127.0.0.1:${DB_PORT:-5433}:5432"]
     environment:
       POSTGRES_DB: lootpanel
       POSTGRES_USER: lootpanel
-      POSTGRES_PASSWORD: ${DB_PASSWORD:?Run install.sh or set DB_PASSWORD in .env}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
     volumes:
       - postgres-data:/var/lib/postgresql
-    tmpfs: [/tmp, /var/run/postgresql]
+    tmpfs: [/tmp, "/var/run/postgresql:mode=1777"]
     shm_size: 128m
-    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID] # To switch to its own user.
     healthcheck:
       # Over the network, because the first start runs a temporary server that only answers locally.
       test: ["CMD", "pg_isready", "--host=127.0.0.1", "--username=lootpanel", "--quiet"]
@@ -59,20 +112,23 @@ services:
 
   web:
     <<: *defaults
-    build:
-      context: ${FRONTEND_CONTEXT:-https://github.com/CptObvs/lootpanel-web.git#main}
-      pull: true
-      labels: { org.opencontainers.image.revision: "${WEB_COMMIT:-}" }
-    image: lootpanel-web
+    image: ghcr.io/cptobvs/lootpanel-web:latest
     environment:
       SITE_ADDRESS: ${SITE_ADDRESS:-:80}
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
     volumes:
       - caddy-data:/data
       - caddy-config:/config
+    # Caddy is not root and gets the right to use ports 80 and 443 from its file, which "no-new-privileges"
+    # would prevent. There is nothing else to gain, because all other capabilities are gone.
     cap_add: [NET_BIND_SERVICE]
-    depends_on: [api]
+    security_opt: []
+    depends_on:
+      setup: { condition: service_completed_successfully }
+      api: { condition: service_started }
 
 volumes:
+  guard:
   postgres-data:
   caddy-data:
   caddy-config:

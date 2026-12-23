@@ -49,7 +49,8 @@ Commits auf Englisch nach [Conventional Commits](https://www.conventionalcommits
 
 ## Sicherheit
 
-- Das Backend steuert Docker und hat damit volle Kontrolle über den Server.
+- Nur der Wächter (`GuardServer`, Container `guard`) hat den Docker-Socket. Was er erlaubt, steht in `DockerRules`, was fest ist, in `DockerRunArguments`. Beides nie lockern, um eine Funktion einfacher zu machen. Neue Docker-Aufrufe brauchen eine `GuardOperation` mit eigener Prüfung.
+- Bots und Backend laufen als Nutzer 10001. In die Ordner der Bots schreibt nur der Wächter (`BotFolders`).
 - Alles, was aus einem Bot kommt (Dateien, Ausgabe, Weboberfläche), ist nicht vertrauenswürdig. Keinen Links in seinen Ordnern folgen, Größen begrenzen.
 - Eingaben der Nutzer nur als JSON in `twitch-points.py` einsetzen.
 - Die Weboberfläche eines Bots darf nur sein Besitzer öffnen, auch kein Admin.
@@ -57,7 +58,7 @@ Commits auf Englisch nach [Conventional Commits](https://www.conventionalcommits
 
 ## Auf dem Server
 
-- `/opt/lootpanel` ist die laufende Installation. Dort nichts am Code ändern, sonst bricht das nächste Update ab. Zum Entwickeln beide Repos in einen anderen Ordner klonen.
+- `/opt/lootpanel` ist die laufende Installation mit fertigen Images. Jeder Push auf `main` baut neue und veröffentlicht sie (`.github/workflows/ci.yml`). Zum Entwickeln beide Repos in einen anderen Ordner klonen.
 - Vor Eingriffen ein Backup machen (Admin → Server). `data` und das Volume `postgres-data` nie löschen.
 - Die Historie von `main` nicht umschreiben: Updates laufen mit `--ff-only`.
 
@@ -67,8 +68,8 @@ sudo docker compose ps
 sudo docker compose logs -f api
 sudo docker compose exec db psql -U lootpanel    # Datenbank
 sudo docker ps --filter name=miner-              # die Bots
-sudo journalctl -u lootpanel-update              # Update per Knopf, Log: data/update/log
-sudo ./install.sh                                # installiert den Stand von main
+sudo docker compose logs guard                   # was der Wächter abgelehnt hat
+sudo docker compose pull && sudo docker compose up -d   # Update
 ```
 
 ## Noch nicht mit echten Konten getestet
@@ -82,4 +83,4 @@ Beim ersten Einsatz auf dem Server prüfen:
 - [ ] DLCs und Handyspiele im Games Claimer
 - [ ] Discord-Nachricht
 - [ ] HTTPS-Zertifikat mit eigener Domain
-- [ ] „Update installieren“ mit systemd
+- [ ] AMP neben LootPanel mit `amp/setup.sh`, Apache davor

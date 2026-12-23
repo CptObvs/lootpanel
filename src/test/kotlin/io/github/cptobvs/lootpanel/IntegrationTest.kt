@@ -101,7 +101,7 @@ abstract class IntegrationTest {
     class Fakes {
         @Bean
         @Primary
-        fun fakeDocker() = FakeDockerClient()
+        fun fakeDocker(properties: AppProperties) = FakeDockerClient(properties)
 
         @Bean
         @Primary

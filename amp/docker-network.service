@@ -1,0 +1,30 @@
+# Gives Docker a network of its own. The server, and with it AMP, then only sees the interface "lp0",
+# which always has the same MAC address. See docs/installation.md, "Neben AMP".
+# LootPanel is only reachable from the server itself, at 10.213.77.2. Apache passes visitors on to it.
+[Unit]
+Description=Separate network for Docker
+Before=containerd.service docker.service
+# Its rules only go away with a restart of the server.
+RefuseManualStop=yes
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=ip netns add docker
+ExecStart=ip link add lp0 address 02:4c:50:00:00:01 type veth peer name eth0 address 02:4c:50:00:00:02 netns docker
+ExecStart=ip address add 10.213.77.1/30 dev lp0
+ExecStart=ip link set lp0 up
+ExecStart=ip -n docker address add 10.213.77.2/30 dev eth0
+ExecStart=ip -n docker link set lo up
+ExecStart=ip -n docker link set eth0 up
+ExecStart=ip -n docker route add default via 10.213.77.1
+
+# From Docker to the internet. Nothing else is forwarded, which is what Docker sets up, too.
+ExecStart=iptables -P FORWARD DROP
+ExecStart=sysctl -qw net.ipv4.ip_forward=1
+ExecStart=iptables -I FORWARD -i lp0 -j ACCEPT
+ExecStart=iptables -I FORWARD -o lp0 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT
+ExecStart=iptables -t nat -A POSTROUTING -s 10.213.77.2 ! -o lp0 -j MASQUERADE
+
+[Install]
+WantedBy=multi-user.target

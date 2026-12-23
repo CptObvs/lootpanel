@@ -20,8 +20,21 @@ jobs:
           cache: gradle
       - run: ./gradlew check
 
-  docker:
+  image:
+    needs: check
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/cptobvs/lootpanel:latest
     steps:
       - uses: actions/checkout@v7
-      - run: docker build .
+      - run: docker build --label "org.opencontainers.image.revision=$GITHUB_SHA" --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" --tag "$IMAGE" .
+      # Servers get it with "docker compose pull".
+      - if: github.ref == 'refs/heads/main'
+        run: |
+          echo "$TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          docker push "$IMAGE"
+        env:
+          TOKEN: ${{ github.token }}

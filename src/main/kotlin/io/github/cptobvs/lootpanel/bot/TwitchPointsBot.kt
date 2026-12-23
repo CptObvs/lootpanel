@@ -1,19 +1,18 @@
 package io.github.cptobvs.lootpanel.bot
 
 import io.github.cptobvs.lootpanel.config.AppProperties
+import io.github.cptobvs.lootpanel.docker.BotFile
+import io.github.cptobvs.lootpanel.docker.BotFolder
 import io.github.cptobvs.lootpanel.docker.ContainerSpec
-import io.github.cptobvs.lootpanel.docker.Mount
 import io.github.cptobvs.lootpanel.instance.BetStrategy
 import io.github.cptobvs.lootpanel.instance.Instance
 import io.github.cptobvs.lootpanel.instance.PointsSettings
 import io.github.cptobvs.lootpanel.instance.StreamerPriority
 import org.springframework.stereotype.Component
 import tools.jackson.databind.json.JsonMapper
-import kotlin.io.path.writeText
 
 @Component
 class TwitchPointsBot(
-    private val files: BotFiles,
     private val json: JsonMapper,
     properties: AppProperties,
 ) : Bot {
@@ -23,23 +22,13 @@ class TwitchPointsBot(
     override val updatesOnStart = false
     override val webUi = null
 
-    override fun prepare(instance: Instance): ContainerSpec {
-        val cookies = files.createDirectory(instance.id, "cookies")
-        val data = files.createDirectory(instance.id, BotFiles.DATA_DIRECTORY)
-        val script = files.directory(instance.id).resolve("run.py")
-        script.writeText(renderScript(instance))
-        return ContainerSpec(
-            name = instance.containerName,
-            image = image,
-            user = OWNER_OF_FOLDERS,
-            environment = mapOf("PYTHONUNBUFFERED" to "1"),
-            mounts = listOf(
-                Mount(script, "$WORKING_DIRECTORY/run.py", readOnly = true),
-                Mount(cookies, "$WORKING_DIRECTORY/cookies"),
-                Mount(data, "$WORKING_DIRECTORY/data"),
-            ),
-        )
-    }
+    override fun prepare(instance: Instance) = ContainerSpec(
+        name = instance.containerName,
+        image = image,
+        environment = mapOf("PYTHONUNBUFFERED" to "1"),
+        folders = listOf("cookies", BotFiles.DATA_DIRECTORY).map { BotFolder(it, "$WORKING_DIRECTORY/$it") },
+        files = listOf(BotFile("run.py", "$WORKING_DIRECTORY/run.py", renderScript(instance))),
+    )
 
     /** User input is written as JSON, whose strings, lists and numbers are plain data in Python, too. */
     fun renderScript(instance: Instance): String {
@@ -77,9 +66,6 @@ class TwitchPointsBot(
 
     private companion object {
         const val WORKING_DIRECTORY = "/usr/src/app"
-
-        /** Root like the backend. Some images have their own user, who could not save the login. */
-        const val OWNER_OF_FOLDERS = "0:0"
         val TEMPLATE = readBotResource("twitch-points.py")
     }
 }

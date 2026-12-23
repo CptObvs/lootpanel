@@ -1,17 +1,19 @@
 package io.github.cptobvs.lootpanel.docker
 
 import io.github.cptobvs.lootpanel.config.AppProperties
+import java.nio.file.Path
 
 const val BOT_NETWORK = "miner-isolated"
 
-/** Builds the command line of `docker run`. Bots are third-party code, so they get few rights. */
+/** Builds the command line of `docker run`. Bots are third-party code, so they get no special rights at all. */
 object DockerRunArguments {
     private const val MAX_PROCESSES = 1024
 
-    /** Enough to switch to an unprivileged user and to handle files in mounted folders. */
-    private val CAPABILITIES = listOf("CHOWN", "DAC_OVERRIDE", "FOWNER", "SETGID", "SETUID")
-
-    fun of(spec: ContainerSpec, settings: AppProperties.Bots): List<String> = buildList {
+    /**
+     * @param folder where the folders and files of the bot are
+     * @param user numeric user and group, like `1000:1000`
+     */
+    fun of(spec: ContainerSpec, folder: Path, user: String, settings: AppProperties.Bots): List<String> = buildList {
         add("run")
         add("--detach")
         add("--init")
@@ -26,12 +28,13 @@ object DockerRunArguments {
         option("--security-opt", "no-new-privileges")
         option("--pids-limit", MAX_PROCESSES)
         option("--cap-drop", "ALL")
-        CAPABILITIES.forEach { option("--cap-add", it) }
-        spec.user?.let { option("--user", it) }
-        spec.memoryLimit?.let { option("--memory", it.toBytes()) }
-        spec.sharedMemory?.let { option("--shm-size", it.toBytes()) }
+        option("--user", user)
+        spec.memoryLimitBytes?.let { option("--memory", it) }
+        spec.sharedMemoryBytes?.let { option("--shm-size", it) }
         spec.environment.forEach { (name, value) -> option("--env", "$name=$value") }
-        spec.mounts.forEach { option("--volume", "${it.source}:${it.target}${if (it.readOnly) ":ro" else ""}") }
+        spec.folders.forEach { option("--volume", "${folder.resolve(it.name)}:${it.target}") }
+        spec.files.forEach { option("--volume", "${folder.resolve(it.name)}:${it.target}:ro") }
+        spec.temporaryFolders.forEach { option("--tmpfs", "$it:mode=1777") }
         spec.publishedPort?.let { option("--publish", "127.0.0.1:${it.hostPort}:${it.containerPort}") }
         add(spec.image)
         addAll(spec.command)

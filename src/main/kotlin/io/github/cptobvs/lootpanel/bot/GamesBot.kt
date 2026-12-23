@@ -12,11 +12,10 @@ import java.time.Duration
 /** Claims paid games while they are free to keep, with Free-Games-Claimer-Remaster. */
 @Component
 class GamesBot(
-    files: BotFiles,
     properties: AppProperties,
     private val users: UserRepository,
     private val panelSettings: SettingsService,
-) : BrowserBot(files, properties.bots) {
+) : BrowserBot(properties.bots) {
     override val type = BotType.GAMES
     override val displayName = "Games Claimer"
     override val image = settings.images.games

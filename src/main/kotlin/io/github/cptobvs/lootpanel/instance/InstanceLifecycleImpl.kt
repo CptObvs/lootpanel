@@ -1,7 +1,6 @@
 package io.github.cptobvs.lootpanel.instance
 
 import io.github.cptobvs.lootpanel.bot.Bot
-import io.github.cptobvs.lootpanel.bot.BotFiles
 import io.github.cptobvs.lootpanel.bot.Bots
 import io.github.cptobvs.lootpanel.bot.GameStore
 import io.github.cptobvs.lootpanel.common.BadGatewayException
@@ -34,7 +33,6 @@ import java.util.concurrent.ConcurrentHashMap
 class InstanceLifecycleImpl(
     private val instances: InstanceRepository,
     private val bots: Bots,
-    private val files: BotFiles,
     private val docker: DockerClient,
     private val ports: PortAllocator,
     private val outdatedBots: OutdatedBots,
@@ -99,13 +97,13 @@ class InstanceLifecycleImpl(
         busy += id
         try {
             docker.remove(instance.containerName)
+            docker.deleteFolder(instance.containerName)
         } catch (e: DockerException) {
             transition(id, STOPPING) { it.status = previous }
             throw BadGatewayException("Docker could not remove the bot: ${e.message}")
         } finally {
             busy -= id
         }
-        files.delete(id)
         transaction.executeWithoutResult {
             instances.deleteById(id)
             events.publishEvent(InstanceDeleted(id, instance.userId))
@@ -124,7 +122,7 @@ class InstanceLifecycleImpl(
         try {
             val bot = bots[instance.type]
             fetchImage(bot, mayUpdate = instance.loginStore == null)
-            docker.run(bot.prepare(instance).copy(memoryLimit = memoryLimit()))
+            docker.run(bot.prepare(instance).copy(memoryLimitBytes = memoryLimit()?.toBytes()))
             outdatedBots.refresh()
         } catch (e: Exception) {
             logger.warn("Could not start instance {}: {}", instance.id, e.message)

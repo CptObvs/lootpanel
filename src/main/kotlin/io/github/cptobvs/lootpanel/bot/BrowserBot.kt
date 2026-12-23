@@ -1,18 +1,19 @@
 package io.github.cptobvs.lootpanel.bot
 
 import io.github.cptobvs.lootpanel.config.AppProperties
+import io.github.cptobvs.lootpanel.docker.BotFolder
 import io.github.cptobvs.lootpanel.docker.ContainerSpec
-import io.github.cptobvs.lootpanel.docker.Mount
 import io.github.cptobvs.lootpanel.docker.PublishedPort
 import io.github.cptobvs.lootpanel.instance.Instance
 import org.springframework.util.unit.DataSize
 
 /** A bot with a web UI and a data folder. */
-abstract class BrowserBot(private val files: BotFiles, protected val settings: AppProperties.Bots) : Bot {
+abstract class BrowserBot(protected val settings: AppProperties.Bots) : Bot {
     final override val updatesOnStart = true
     abstract override val webUi: WebUi
 
     protected abstract val dataPath: String
+    protected open val temporaryFolders: List<String> = emptyList()
 
     protected open fun environment(instance: Instance): Map<String, String> = emptyMap()
 
@@ -24,9 +25,10 @@ abstract class BrowserBot(private val files: BotFiles, protected val settings: A
         image = image,
         command = command(instance),
         environment = mapOf("TZ" to settings.timezone.id) + environment(instance),
-        mounts = listOf(Mount(files.createDirectory(instance.id, BotFiles.DATA_DIRECTORY), dataPath)),
+        folders = listOf(BotFolder(BotFiles.DATA_DIRECTORY, dataPath)),
+        temporaryFolders = temporaryFolders,
         publishedPort = PublishedPort(checkNotNull(instance.port), webUi.containerPort),
-        sharedMemory = SHARED_MEMORY,
+        sharedMemoryBytes = SHARED_MEMORY.toBytes(),
     )
 
     companion object {

@@ -3,6 +3,8 @@ app:
   data-dir: ${DATA_DIR:data}
   # User whose password is reset at startup, see docs/betrieb.md
   reset-password-for: ${RESET_PASSWORD_FOR:}
+  # Where the guard listens, which uses Docker on behalf of the backend. Empty: use Docker directly.
+  guard-socket: ${GUARD_SOCKET:}
   database:
     host: 127.0.0.1
     port: ${DB_PORT:5433}

@@ -37,7 +37,7 @@ class StorageServiceImpl(
         val leftovers = findLeftovers()
         leftovers.forEach {
             docker.remove(Instance.containerName(it))
-            files.delete(it)
+            docker.deleteFolder(Instance.containerName(it))
         }
         docker.deleteBuildCache()
         logger.info("Cleaned up after {} old bots", leftovers.size)
@@ -48,7 +48,7 @@ class StorageServiceImpl(
      * a leftover. Other folders and containers are none of our business, even if their name looks similar.
      */
     private fun findLeftovers(): Set<String> {
-        val containers = docker.containerNames(Instance.CONTAINER_PREFIX)
+        val containers = docker.containerNames()
             .map { it.removePrefix(Instance.CONTAINER_PREFIX) }
         val candidates = (files.instanceIds() + containers).filter(BOT_ID::matches)
         return candidates.toSet() - instances.findAll().map(Instance::getId).toSet()

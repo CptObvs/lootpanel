@@ -4,7 +4,7 @@ import java.time.Instant
 
 data class NewCommit(val sha: String, val message: String, val committedAt: Instant, val url: String)
 
-/** @property commit the installed version, null if it was not installed with install.sh */
+/** @property commit the installed version, null for an image that was built by hand */
 data class ComponentStatus(
     val name: String,
     val commit: String?,

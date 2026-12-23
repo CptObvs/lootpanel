@@ -1,5 +1,7 @@
 package io.github.cptobvs.lootpanel
 
+import io.github.cptobvs.lootpanel.config.AppProperties
+import io.github.cptobvs.lootpanel.docker.BotFolders
 import io.github.cptobvs.lootpanel.docker.ContainerLog
 import io.github.cptobvs.lootpanel.docker.ContainerPhase
 import io.github.cptobvs.lootpanel.docker.ContainerSpec
@@ -7,13 +9,16 @@ import io.github.cptobvs.lootpanel.docker.ContainerState
 import io.github.cptobvs.lootpanel.docker.ContainerStats
 import io.github.cptobvs.lootpanel.docker.DockerClient
 import io.github.cptobvs.lootpanel.docker.DockerException
+import io.github.cptobvs.lootpanel.docker.DockerRules
 import io.github.cptobvs.lootpanel.docker.LocalImage
 import java.time.Instant
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 
-/** Keeps containers in memory. */
-class FakeDockerClient : DockerClient {
+/** Keeps containers in memory, but uses real folders. */
+class FakeDockerClient(properties: AppProperties) : DockerClient {
+    private val rules = DockerRules(properties.bots)
+    private val folders = BotFolders(properties.instancesDir)
     val states = ConcurrentHashMap<String, ContainerState>()
     val specs = ConcurrentHashMap<String, ContainerSpec>()
     val output = ConcurrentHashMap<String, List<String>>()
@@ -45,7 +50,7 @@ class FakeDockerClient : DockerClient {
 
     override fun version() = daemonError?.let { throw DockerException(it) } ?: "29.0"
 
-    override fun containerNames(prefix: String) = states.keys.filterTo(mutableSetOf()) { it.startsWith(prefix) }
+    override fun containerNames() = states.keys.toSet()
 
     override fun buildCacheBytes() = 5L
 
@@ -60,6 +65,8 @@ class FakeDockerClient : DockerClient {
     }
 
     override fun run(spec: ContainerSpec) {
+        rules.checkSpec(spec)
+        folders.prepare(spec)
         specs[spec.name] = spec
         states[spec.name] = ContainerState(spec.name, ContainerPhase.RUNNING, 0, 0, images.getValue(spec.image).id)
     }
@@ -72,6 +79,10 @@ class FakeDockerClient : DockerClient {
     override fun remove(name: String) {
         daemonError?.let { throw DockerException(it) }
         states -= name
+    }
+
+    override fun deleteFolder(name: String) {
+        folders.delete(name)
     }
 
     override fun inspect(names: Collection<String>): Map<String, ContainerState> {

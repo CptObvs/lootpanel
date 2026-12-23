@@ -5,14 +5,17 @@ import io.github.cptobvs.lootpanel.common.CommandResult
 import io.github.cptobvs.lootpanel.common.runCommand
 import io.github.cptobvs.lootpanel.common.startCommand
 import io.github.cptobvs.lootpanel.config.AppProperties
-import org.springframework.stereotype.Component
+import io.github.cptobvs.lootpanel.instance.Instance
 import tools.jackson.databind.json.JsonMapper
 import java.time.Duration
 
 /** Uses the `docker` command, which is easier to follow and to debug than the HTTP API. */
-@Component
 class CliDockerClient(private val properties: AppProperties, private val json: JsonMapper) : DockerClient {
+    private val rules = DockerRules(properties.bots)
+    private val folders = BotFolders(properties.instancesDir)
+
     override fun findImage(image: String): LocalImage? {
+        rules.checkKnownImage(image)
         val result = execute(listOf("image", "inspect", "--format", "{{json .}}", image))
         if (!result.successful && !result.isNotFound) throw DockerException(result.errors)
         return if (result.successful) DockerOutput.parseImage(json.readTree(result.output)) else null
@@ -20,10 +23,10 @@ class CliDockerClient(private val properties: AppProperties, private val json: J
 
     override fun version() = docker("version", "--format", "{{.Server.Version}}")
 
-    override fun containerNames(prefix: String): Set<String> =
-        docker("ps", "--all", "--filter", "name=^$prefix", "--format", "{{.Names}}")
+    override fun containerNames(): Set<String> =
+        docker("ps", "--all", "--filter", "name=^${Instance.CONTAINER_PREFIX}", "--format", "{{.Names}}")
             .lines()
-            .filterTo(mutableSetOf()) { it.startsWith(prefix) }
+            .filterTo(mutableSetOf()) { it.startsWith(Instance.CONTAINER_PREFIX) }
 
     override fun buildCacheBytes(): Long =
         DockerOutput.parseBuildCache(docker("system", "df", "--format", DockerOutput.DISK_USAGE_FORMAT))
@@ -33,18 +36,24 @@ class CliDockerClient(private val properties: AppProperties, private val json: J
     }
 
     override fun pull(image: String) {
+        rules.checkBotImage(image)
         val previous = findImage(image)?.id
         docker("pull", "--quiet", image, timeout = properties.bots.pullTimeout)
         previous?.let(::removeIfReplaced)
     }
 
     override fun run(spec: ContainerSpec) {
+        rules.checkSpec(spec)
         ensureNetwork()
         remove(spec.name)
-        docker(*DockerRunArguments.of(spec, properties.bots).toTypedArray(), timeout = RUN_TIMEOUT)
+        folders.prepare(spec)
+        val arguments =
+            DockerRunArguments.of(spec, folders.of(spec.name), folders.user().toString(), properties.bots)
+        docker(*arguments.toTypedArray(), timeout = RUN_TIMEOUT)
     }
 
     override fun stop(name: String) {
+        rules.checkContainer(name)
         val timeout = properties.bots.stopTimeout
         val arguments = listOf("stop", "--time", timeout.toSeconds().toString(), name)
         val result = execute(arguments, timeout + COMMAND_TIMEOUT)
@@ -57,6 +66,11 @@ class CliDockerClient(private val properties: AppProperties, private val json: J
         image?.let(::removeIfReplaced)
     }
 
+    override fun deleteFolder(name: String) {
+        rules.checkContainer(name)
+        folders.delete(name)
+    }
+
     /** An image without a tag is an old version. Docker refuses to delete it while a container uses it. */
     private fun removeIfReplaced(imageId: String) {
         val tags = execute(listOf("image", "inspect", "--format", "{{len .RepoTags}}", imageId))
@@ -65,6 +79,7 @@ class CliDockerClient(private val properties: AppProperties, private val json: J
 
     override fun inspect(names: Collection<String>): Map<String, ContainerState> {
         if (names.isEmpty()) return emptyMap()
+        names.forEach(rules::checkContainer)
         val result = execute(listOf("inspect", "--type", "container", "--format", DockerOutput.STATE_FORMAT) + names)
         // Missing containers are reported as errors, next to the states of the others.
         if (!result.successful && !result.isNotFound) throw DockerException(result.errors)
@@ -76,6 +91,7 @@ class CliDockerClient(private val properties: AppProperties, private val json: J
 
     override fun stats(names: Collection<String>): Map<String, ContainerStats> {
         if (names.isEmpty()) return emptyMap()
+        names.forEach(rules::checkContainer)
         val output = docker("stats", "--no-stream", "--format", DockerOutput.STATS_FORMAT, *names.toTypedArray())
         return output.lines().map(DockerOutput::parseStats).associateBy { it.name }
     }

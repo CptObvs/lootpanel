@@ -12,8 +12,8 @@ interface DockerClient {
     /** Version of the Docker daemon. */
     fun version(): String
 
-    /** Names of all containers that start with [prefix], running or not. */
-    fun containerNames(prefix: String): Set<String>
+    /** Names of the containers of all bots, running or not, including those that do not exist any more. */
+    fun containerNames(): Set<String>
 
     /** What building LootPanel has left behind to speed up the next build. */
     fun buildCacheBytes(): Long
@@ -26,7 +26,7 @@ interface DockerClient {
     /** Download the newest version. */
     fun pull(image: String)
 
-    /** Start a container in the background, replacing one with the same name. */
+    /** Write the files of a bot and start its container in the background, replacing one with the same name. */
     fun run(spec: ContainerSpec)
 
     /** Stop a container but keep it, so that its output stays readable. */
@@ -34,6 +34,9 @@ interface DockerClient {
 
     /** Kill and delete a container, if there is one. */
     fun remove(name: String)
+
+    /** Delete everything that the bot with this container has stored. */
+    fun deleteFolder(name: String)
 
     /** The states of those containers that exist, by name. */
     fun inspect(names: Collection<String>): Map<String, ContainerState>

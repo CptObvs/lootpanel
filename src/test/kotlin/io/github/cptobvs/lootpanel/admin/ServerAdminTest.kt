@@ -15,7 +15,6 @@ import org.springframework.beans.factory.annotation.Autowired
 import java.util.UUID
 import kotlin.io.path.ExperimentalPathApi
 import kotlin.io.path.createDirectories
-import kotlin.io.path.deleteIfExists
 import kotlin.io.path.deleteRecursively
 import kotlin.io.path.exists
 import kotlin.io.path.listDirectoryEntries
@@ -31,13 +30,12 @@ class ServerAdminTest : IntegrationTest() {
 
     private lateinit var admin: User
     private val backups get() = properties.dataDir.resolve("backups")
-    private val update get() = properties.dataDir.resolve("update")
 
     @OptIn(ExperimentalPathApi::class)
     @BeforeEach
     fun prepare() {
         admin = createUser("boss", UserRole.ADMIN)
-        listOf(backups, update, properties.instancesDir).forEach { it.deleteRecursively() }
+        listOf(backups, properties.instancesDir).forEach { it.deleteRecursively() }
     }
 
     private fun createBots(count: Int): List<Instance> {
@@ -53,7 +51,7 @@ class ServerAdminTest : IntegrationTest() {
     @Test
     fun `is closed to users`() {
         val user = createUser("alice")
-        listOf("settings", "backups", "storage", "checks", "log", "updates/installation").forEach {
+        listOf("settings", "backups", "storage", "checks", "log").forEach {
             get("/admin/$it", user).andExpect { status { isForbidden() } }
         }
     }
@@ -74,7 +72,7 @@ class ServerAdminTest : IntegrationTest() {
         eventually {
             val container = docker.specs.getValue(bot.containerName)
             assertEquals("3", container.environment["SCHEDULER_HOURS"])
-            assertEquals(1024, container.memoryLimit?.toMegabytes())
+            assertEquals(1024, container.memoryLimitBytes?.div(1024 * 1024))
         }
     }
 
@@ -153,26 +151,6 @@ class ServerAdminTest : IntegrationTest() {
         get("/admin/checks", admin).andExpect {
             jsonPath("$[0].id") { value("docker") }
             jsonPath("$[0].error") { value("Docker is gone") }
-        }
-    }
-
-    @Test
-    fun `asks the server to install the newest version`() {
-        get("/admin/updates/installation", admin).andExpect { jsonPath("$.state") { value("unavailable") } }
-        post("/admin/updates/installation", admin).andExpect { status { isConflict() } }
-
-        update.createDirectories().resolve("state").writeText("ready\n")
-        post("/admin/updates/installation", admin).andExpect { status { isAccepted() } }
-        assertTrue(backups.listDirectoryEntries().isNotEmpty())
-        get("/admin/updates/installation", admin).andExpect { jsonPath("$.state") { value("requested") } }
-        post("/admin/updates/installation", admin).andExpect { status { isConflict() } }
-
-        update.resolve("request").deleteIfExists()
-        update.resolve("state").writeText("failed\n")
-        update.resolve("log").writeText("\u001b[1;31mError:\u001b[0m no space\n")
-        get("/admin/updates/installation", admin).andExpect {
-            jsonPath("$.state") { value("failed") }
-            jsonPath("$.log[0]") { value("Error: no space") }
         }
     }
 

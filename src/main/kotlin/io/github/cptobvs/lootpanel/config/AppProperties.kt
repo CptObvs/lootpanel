@@ -14,6 +14,8 @@ import java.time.ZoneId
 data class AppProperties(
     val dataDir: Path,
     val resetPasswordFor: String,
+    /** Empty to use Docker directly. */
+    val guardSocket: String,
     val security: Security,
     val bots: Bots,
     @field:Valid val ipGuard: IpGuard,

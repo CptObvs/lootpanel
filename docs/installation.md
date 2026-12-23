@@ -4,17 +4,10 @@
 
 Der normale Weg mit Docker Compose steht in der [README](../README.md#installation).
 
-- [Mit Script](#mit-script)
 - [Eigener Webserver](#eigener-webserver)
+- [Neben AMP](#neben-amp)
+- [Umstieg von einer Installation mit `install.sh`](#umstieg-von-einer-installation-mit-installsh)
 - [Umstieg von der Python-Version](#umstieg-von-der-python-version)
-
-## Mit Script
-
-Für Debian und Ubuntu mit systemd. Das Script installiert bei Bedarf Docker, legt die `.env` an, startet dieselbe `compose.yaml` und schaltet den Update-Knopf im Admin-Bereich frei:
-
-```bash
-curl -fsSL https://raw.githubusercontent.com/CptObvs/lootpanel/main/install.sh | sudo bash
-```
 
 ## Eigener Webserver
 
@@ -27,6 +20,8 @@ ProxyPreserveHost On
 RequestHeader set X-Forwarded-Proto https
 ProxyPass / http://127.0.0.1:8080/ upgrade=websocket flushpackets=on
 ```
+
+Läuft der Webserver nicht auf `127.0.0.1`, gehört seine Adresse als `TRUSTED_PROXIES` in die `.env`. Sonst haben für LootPanel alle Besucher dieselbe Adresse, und eine Sperre trifft alle.
 
 **Nginx**, im `server`-Block für Port 443:
 
@@ -43,6 +38,53 @@ location / {
 }
 ```
 
+## Neben AMP
+
+AMP erkennt den Server unter anderem an seinen Netzwerkkarten. Docker legt für jeden Container eine neue mit zufälliger MAC-Adresse an, und AMP meldet dann `NoMatchingMachineId`. Ein eigenes Netz für Docker verhindert das: Der Server sieht danach nur noch eine Karte, die immer gleich bleibt (`lp0`). Apache behält die Ports 80 und 443 und reicht LootPanel weiter.
+
+Dafür braucht es neben der `compose.yaml` den Ordner [`amp`](../amp), am einfachsten mit `git clone`. LootPanel zuerst normal installieren, dann einmalig:
+
+```bash
+sudo ./amp/setup.sh     # trägt auch SITE_ADDRESS=:8090 und TRUSTED_PROXIES=10.213.77.1 in die .env ein
+sudo reboot
+sudo docker compose up -d
+```
+
+Im `<VirtualHost *:443>` von Apache (Module wie unter [Eigener Webserver](#eigener-webserver)):
+
+```apache
+ProxyPreserveHost On
+RequestHeader set X-Forwarded-Proto https
+ProxyPass / http://10.213.77.2:8090/ upgrade=websocket flushpackets=on
+```
+
+Meldet AMP danach noch den Lizenzfehler: `sudo -u amp ampinstmgr reactivateall`.
+
+- Das eigene Netz gilt für alles, was auf dem Server mit Docker läuft. AMP sollte seine Spiele deshalb nicht in Docker starten.
+- In `/etc/resolv.conf` muss ein DNS-Server stehen, der nicht auf dem Server selbst läuft (nicht `127.…`).
+- LootPanel ist nur vom Server selbst aus erreichbar, von außen nur über Apache.
+
+Rückgängig machen: `sudo ./amp/setup.sh --undo`, die `.env` anpassen und den Server neu starten.
+
+## Umstieg von einer Installation mit `install.sh`
+
+LootPanel wird nicht mehr auf dem Server gebaut, sondern als fertiges Image geladen. Den Update-Knopf und sein Script, das als root lief, gibt es nicht mehr. Die Daten bleiben, wo sie sind, und gehören danach nicht mehr root.
+
+Im Ordner von LootPanel:
+
+```bash
+# Vorher im Admin-Bereich unter „Server“ ein Backup machen
+sudo systemctl disable --now lootpanel-update.path
+sudo rm -f /etc/systemd/system/lootpanel-update.path /etc/systemd/system/lootpanel-update.service
+sudo systemctl daemon-reload
+
+sudo git pull --ff-only
+sudo docker compose pull
+sudo docker compose up -d
+```
+
+Laufende Bots einmal neu starten, erst dann laufen auch sie ohne root.
+
 ## Umstieg von der Python-Version
 
 Version 3 ist in Kotlin neu geschrieben und speichert in PostgreSQL. Beim ersten Start übernimmt sie **nur die Nutzer** mit Passwort, Rolle und Einladungslimit. Bots, Einladungscodes und Sperren werden neu angelegt.
@@ -50,7 +92,7 @@ Version 3 ist in Kotlin neu geschrieben und speichert in PostgreSQL. Beim ersten
 - **Zuerst den Ordner `data` und die `.env` sichern.**
 - Die Container der alten Bots werden entfernt. Ihre Ordner bleiben, bis jemand im Admin-Bereich unter „Server“ aufräumt.
 - Die alte Datenbank bleibt als `data/app.db.imported` liegen.
-- Backend und Weboberfläche passen nur zusammen in derselben Version. `install.sh` aktualisiert beide.
+- Backend und Weboberfläche passen nur zusammen in derselben Version. `docker compose pull` lädt beide.
 - Alle müssen sich neu anmelden, wenn in `.env` noch das Beispiel-`JWT_SECRET` stand. Es ist öffentlich bekannt und wird durch ein zufälliges ersetzt.
 - Alte Zeilen wie `CORS_ORIGINS`, `KEEP_MINERS_RUNNING`, `DATABASE_URL`, `MAX_INSTANCES_PER_USER`, `DOCKER_IMAGE` oder `V2_DOCKER_IMAGE` haben keine Wirkung mehr und können weg.
 
@@ -64,15 +106,16 @@ sudo systemctl disable --now dein-dienst
 sudo git clone https://github.com/CptObvs/lootpanel.git /opt/lootpanel
 sudo cp -a /alter/ordner/data /opt/lootpanel/data
 sudo cp /alter/ordner/.env /opt/lootpanel/.env
-sudo nano /opt/lootpanel/.env                   # die zwei Zeilen unten eintragen oder ändern
+sudo nano /opt/lootpanel/.env                   # die drei Zeilen unten eintragen oder ändern
 
-# 3. Installieren
-sudo /opt/lootpanel/install.sh
+# 3. Starten
+cd /opt/lootpanel && sudo docker compose up -d
 ```
 
 ```bash
 SITE_ADDRESS=:8080
 DATA_DIR=/opt/lootpanel/data
+DB_PASSWORD=ein-langes-zufälliges-passwort
 ```
 
 `SITE_ADDRESS` ist die Domain oder, hinter einem [eigenen Webserver](#eigener-webserver), ein freier Port. Lag die Datenbank woanders (`DATABASE_URL` in der alten `.env`), gehört sie nach `data/app.db`.

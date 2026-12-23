@@ -1,5 +1,6 @@
 package io.github.cptobvs.lootpanel
 
+import io.github.cptobvs.lootpanel.docker.runGuard
 import org.springframework.boot.autoconfigure.SpringBootApplication
 import org.springframework.boot.context.properties.ConfigurationPropertiesScan
 import org.springframework.boot.runApplication
@@ -13,5 +14,5 @@ import org.springframework.scheduling.annotation.EnableScheduling
 class LootPanelApplication
 
 fun main(args: Array<String>) {
-    runApplication<LootPanelApplication>(*args)
+    if ("guard" in args) runGuard() else runApplication<LootPanelApplication>(*args)
 }

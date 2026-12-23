@@ -15,23 +15,17 @@ import java.nio.file.Path
 import java.nio.file.SimpleFileVisitor
 import java.nio.file.StandardOpenOption.READ
 import java.nio.file.attribute.BasicFileAttributes
-import kotlin.io.path.ExperimentalPathApi
-import kotlin.io.path.createDirectories
-import kotlin.io.path.deleteRecursively
 import kotlin.io.path.exists
 import kotlin.io.path.isDirectory
 import kotlin.io.path.listDirectoryEntries
 import kotlin.io.path.name
 
-/** The folders that bots keep their data in. */
+/** Reads the folders that bots keep their data in. Only the guard may change them. */
 @Component
 class BotFiles(private val properties: AppProperties, private val json: JsonMapper) {
     private val logger = LoggerFactory.getLogger(javaClass)
 
     fun directory(instanceId: String): Path = properties.instancesDir.resolve(instanceId)
-
-    fun createDirectory(instanceId: String, name: String): Path =
-        directory(instanceId).resolve(name).createDirectories()
 
     /**
      * A file from the folder that the bot keeps its data in, or null if there is none that can be read.
@@ -76,10 +70,6 @@ class BotFiles(private val properties: AppProperties, private val json: JsonMapp
         )
         return bytes
     }
-
-    /** Does not follow links that a bot may have created. */
-    @OptIn(ExperimentalPathApi::class)
-    fun delete(instanceId: String) = directory(instanceId).deleteRecursively()
 
     companion object {
         /** Name of the folder below the one of the bot. */

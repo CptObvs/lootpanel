@@ -1,24 +1,29 @@
 package io.github.cptobvs.lootpanel.docker
 
-import org.springframework.util.unit.DataSize
-import java.nio.file.Path
-
-/** What `docker run` needs to know about a container. */
+/**
+ * What a bot may choose about its container. Everything else is fixed in [DockerRunArguments], so a request
+ * to the guard cannot ask for more rights, other networks or folders outside of the bot's own.
+ */
 data class ContainerSpec(
     val name: String,
     val image: String,
     val command: List<String> = emptyList(),
-    /** Null for the one from the image. */
-    val user: String? = null,
     val environment: Map<String, String> = emptyMap(),
-    val mounts: List<Mount> = emptyList(),
+    val folders: List<BotFolder> = emptyList(),
+    val files: List<BotFile> = emptyList(),
+    /** Folders of the image that the bot has to write to, although nothing in them is worth keeping. */
+    val temporaryFolders: List<String> = emptyList(),
     val publishedPort: PublishedPort? = null,
     /** Browsers crash with Docker's small default. */
-    val sharedMemory: DataSize? = null,
-    val memoryLimit: DataSize? = null,
+    val sharedMemoryBytes: Long? = null,
+    val memoryLimitBytes: Long? = null,
 )
 
-data class Mount(val source: Path, val target: String, val readOnly: Boolean = false)
+/** Something that the bot keeps, by its name within the folder of the bot. */
+data class BotFolder(val name: String, val target: String)
+
+/** A file that the bot can only read. */
+data class BotFile(val name: String, val target: String, val content: String)
 
 /** A port that is reachable from this machine only. */
 data class PublishedPort(val hostPort: Int, val containerPort: Int)

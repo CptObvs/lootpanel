@@ -11,7 +11,7 @@ import org.springframework.web.bind.annotation.RestController
 @Tag(name = "Admin")
 @RestController
 @RequestMapping("/admin/updates")
-class UpdateController(private val updates: UpdateService, private val installation: InstallationService) {
+class UpdateController(private val updates: UpdateService) {
     @GetMapping
     fun getUpdates() = updates.status()
 
@@ -22,13 +22,4 @@ class UpdateController(private val updates: UpdateService, private val installat
     @PostMapping("/restart-bots")
     @ResponseStatus(HttpStatus.ACCEPTED)
     fun restartOutdatedBots() = updates.restartOutdatedBots()
-
-    /** State and output of the last or current installation. */
-    @GetMapping("/installation")
-    fun getInstallation() = installation.status()
-
-    /** Install the newest version of LootPanel. It restarts at the end, the bots keep running. */
-    @PostMapping("/installation")
-    @ResponseStatus(HttpStatus.ACCEPTED)
-    fun install() = installation.start()
 }

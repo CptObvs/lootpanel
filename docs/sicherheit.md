@@ -7,10 +7,13 @@
 ## Absicherung
 
 - Die Weboberfläche eines Bots kann nur sein Besitzer öffnen, auch Admins nicht: Ihr Inhalt könnte sonst deren Login stehlen.
-- Bots laufen ohne Root-Rechte-Ausweitung, mit minimalen Capabilities, RAM- und Prozesslimit und in einem Netz, in dem sie sich gegenseitig nicht erreichen.
+- Bots, Backend, Weboberfläche und Datenbank laufen nicht als root und ohne Capabilities. Nur Caddy darf zusätzlich Ports unter 1024 öffnen.
+- Bots haben ein RAM- und Prozesslimit und laufen in einem Netz, in dem sie sich gegenseitig nicht erreichen.
 - Die Oberflächen der Bots hängen nur an `127.0.0.1` und sind ausschließlich über den angemeldeten Proxy erreichbar.
 - Die Datenbank ist nur auf dem Server selbst erreichbar und hat ein zufälliges Passwort.
-- Das Backend steuert Docker und hat damit volle Kontrolle über den Server.
+- **Zugriff auf Docker hat nur ein kleiner Wächter** (`guard` in der `compose.yaml`). Er läuft als root, hat kein Netzwerk und nimmt nur Aufträge des Backends an: Bots starten, stoppen, löschen und ihre Ausgabe lesen. Image, Name, Ordner und Port prüft er, Netz, Nutzer und Rechte legt er selbst fest. Ein übernommenes Backend kann so keine anderen Container starten und keine fremden Ordner einbinden.
+- In die Ordner der Bots schreibt nur der Wächter. Das Backend kann sie lesen.
+- Beim Start läuft einmal `setup` als root, ohne Netzwerk. Es gibt Dateien älterer Versionen an den neuen Nutzer weiter.
 - Fünf Aufrufe unbekannter Pfade in 60 Sekunden sperren eine IP für eine Stunde. Typische Scanner-Pfade wie `/.env` sperren sofort (`IP_BAN_*`).
 
 ## Was gespeichert wird

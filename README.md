@@ -42,15 +42,15 @@
 - **Alles im Browser:** Bots starten und einstellen, mit Live-Konsole und Statistik
 - **Für mehrere Leute:** Nutzer kommen per Einladungscode dazu, jeder hat seine eigenen Bots
 - **Meldet sich:** Discord-Nachricht bei neuen Spielen, Abstürzen und nötigen Logins
-- **Pflegt sich fast selbst:** tägliche Backups, Prüfungen und Updates per Klick
+- **Pflegt sich fast selbst:** tägliche Backups, Prüfungen und Hinweise auf Updates
 
 ## Installation
 
 Nötig sind ein Linux-Server mit [Docker](https://docs.docker.com/engine/install/), etwa 2 GB RAM und 12 GB freier Speicher.
 
 ```bash
-sudo git clone https://github.com/CptObvs/lootpanel.git /opt/lootpanel
-cd /opt/lootpanel
+sudo mkdir -p /opt/lootpanel && cd /opt/lootpanel
+sudo curl -fsSLO https://raw.githubusercontent.com/CptObvs/lootpanel/main/compose.yaml
 
 # Einstellungen: SITE_ADDRESS ist deine Domain oder ein Port wie :80
 sudo tee .env > /dev/null <<EOF
@@ -60,21 +60,18 @@ DB_PASSWORD=$(openssl rand -hex 24)
 EOF
 sudo chmod 600 .env
 
-# Einzeln bauen, damit 2 GB RAM reichen, dann starten
-sudo docker compose build api
-sudo docker compose up -d --build --wait
+sudo docker compose up -d
 
-# Passwort für den Nutzer admin
+# Passwort für den Nutzer admin, nach etwa einer halben Minute
 sudo cat data/initial-password.txt
 ```
-
-Auf Debian und Ubuntu nimmt dir [`install.sh`](docs/installation.md#mit-script) diese Schritte ab, wenn du möchtest.
 
 | Du hast … | Dann |
 |---|---|
 | eine Domain, die auf den Server zeigt | gibt es HTTPS automatisch. Die Ports 80 und 443 müssen erreichbar sein. |
 | keine Domain | läuft die Seite unverschlüsselt. Das passt nur fürs Heimnetz. |
 | schon einen Webserver | siehe [Eigener Webserver](docs/installation.md#eigener-webserver) |
+| AMP auf demselben Server | siehe [Neben AMP](docs/installation.md#neben-amp) |
 | die alte Python-Version | siehe [Umstieg](docs/installation.md#umstieg-von-der-python-version) |
 
 Weitere Nutzer lädst du links unten über „Einladen“ ein, auf dem Handy unter „Einstellungen“.
@@ -91,7 +88,7 @@ Weitere Nutzer lädst du links unten über „Einladen“ ein, auf dem Handy unt
 
 | Aufgabe | In `/opt/lootpanel` |
 |---|---|
-| Aktualisieren | Admin → Updates oder [von Hand](docs/betrieb.md#updates) |
+| [Aktualisieren](docs/betrieb.md#updates) | `sudo docker compose pull && sudo docker compose up -d` |
 | `.env` geändert ([alle Optionen](.env.example)) | `sudo docker compose up -d` |
 | Logs ansehen | `sudo docker compose logs -f api` |
 

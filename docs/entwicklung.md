@@ -20,6 +20,16 @@ docker run -d --name lootpanel-db -p 127.0.0.1:5433:5432 \
 ./gradlew ktlintFormat # Codestil korrigieren
 ```
 
+Wie auf dem Server, mit Wächter und eigenem Stand:
+
+```bash
+docker build -t ghcr.io/cptobvs/lootpanel:latest .
+docker build -t ghcr.io/cptobvs/lootpanel-web:latest ../lootpanel-web
+docker compose up -d      # braucht eine .env, siehe README
+```
+
+Bots laufen als der Besitzer des Datenordners, auf dem Server also als Nutzer 10001.
+
 Die API-Doku liegt unter `/api/docs`, abschaltbar mit `ENABLE_SWAGGER=false`. Eine `.env` ist nicht nötig, wird aber gelesen, wenn sie da ist.
 
 ## Aufbau
@@ -34,7 +44,7 @@ Der Code unter `src/main/kotlin` ist nach Funktionen aufgeteilt. Innerhalb eines
 | `bot` | Was sich zwischen den Bot-Arten unterscheidet |
 | `console`, `results` | Konsole, Kanalpunkte und abgeholte Spiele |
 | `kick` | Login, Spiele und Drops des Kick-Miners |
-| `docker` | Steuerung der Container |
+| `docker` | Steuerung der Container. Auf dem Server übernimmt das der Wächter (`GuardServer`), lokal das Backend selbst |
 | `proxy` | Weiterleitung zu den Oberflächen der Bots |
 | `event` | Live-Updates für die Weboberfläche (SSE) |
 | `notification` | Discord-Nachrichten |

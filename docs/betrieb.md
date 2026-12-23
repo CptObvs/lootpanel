@@ -43,25 +43,19 @@ Captchas lassen sich im selben Browserfenster lösen. `DOCKER_TIMEZONE` muss zur
 Jede Nacht um 5 Uhr (`UPDATE_CHECK_CRON`) prüft das Backend zwei Dinge:
 
 - **Bots:** Neuere Docker-Images werden heruntergeladen und nicht mehr benötigte Versionen gelöscht. Laufende Bots wechseln erst beim Neustart auf die neue Version, einzeln oder alle zusammen per Klick. Auf Wunsch geschieht das direkt nach der nächtlichen Prüfung (Regel „Bots selbst aktualisieren“).
-- **LootPanel selbst:** Unter „Updates“ stehen neue Commits auf GitHub. „Update installieren“ sichert die Datenbank und startet `install.sh` auf dem Server.
+- **LootPanel selbst:** Unter „Updates“ stehen neue Commits auf GitHub.
 
-Von Hand geht es im Ordner der Installation so. `update.sh` lädt auch die Bots neu und richtet den Knopf ein:
-
-```bash
-cd /opt/lootpanel
-sudo ./update.sh
-```
-
-Oder nur mit Docker Compose:
+LootPanel aktualisierst du auf dem Server. Bots laufen dabei weiter:
 
 ```bash
 cd /opt/lootpanel
-sudo git pull --ff-only
-sudo docker compose build api
-sudo docker compose up -d --build --wait
+sudo docker compose pull
+sudo docker compose up -d
 ```
 
-Den Knopf gibt es nur nach einer Installation [mit Script](installation.md#mit-script). `install.sh` richtet dafür `lootpanel-update.path` ein: Es wartet auf eine Datei in `data/update`, die das Backend anlegt. Wer das nicht möchte, schaltet es mit `sudo systemctl disable --now lootpanel-update.path` ab. Das nächste `install.sh` schaltet es wieder ein.
+Selten ändert sich auch die `compose.yaml`. Vorher neu laden schadet nie: mit `sudo git pull --ff-only` in einem geklonten Ordner, sonst mit dem `curl` aus der [Installation](../README.md#installation).
+
+Alte Images von LootPanel löscht `sudo docker image prune`.
 
 Mit `DOCKER_PULL_ON_START=false` bleiben auch bei der Prüfung alle Bot-Images, wie sie sind.
 

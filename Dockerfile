@@ -17,11 +17,14 @@ RUN jar xf build/libs/app.jar BOOT-INF/lib \
 FROM eclipse-temurin:25-jre-alpine
 COPY --from=docker-cli /usr/local/bin/docker /usr/local/bin/docker
 # Saves and restores the database. Must not be older than the server in compose.yaml.
-RUN apk add --no-cache postgresql18-client
+RUN apk add --no-cache postgresql18-client \
+    && adduser -D -H -u 10001 lootpanel
 WORKDIR /app
 COPY --from=build /build/sqlite sqlite
 COPY --from=build /build/layers/dependencies/ /build/layers/spring-boot-loader/ ./
 COPY --from=build /build/layers/snapshot-dependencies/ /build/layers/application/ ./
+
+USER lootpanel
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=90s --start-interval=2s \
     CMD ["wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8000/api/health"]
