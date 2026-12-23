@@ -46,7 +46,27 @@ location / {
 
 ## Neben AMP
 
-Docker legt für jeden Container eine Netzwerkschnittstelle an. AMP bindet seine Lizenz an den Server und kann deshalb `NoMatchingMachineId` melden, vor allem auf OpenVZ-Servern. LootPanel kann das nicht verhindern. Am einfachsten laufen beide auf getrennten Servern.
+AMP erkennt den Server unter anderem an seiner Netzwerkkarte. Docker legt für jeden Container eine neue mit zufälliger MAC-Adresse an, und AMP meldet dann `NoMatchingMachineId`. Diese drei systemd-Dateien aus [`amp`](../amp) geben Docker ein eigenes Netz. Der Server sieht danach nur noch eine Karte, die immer gleich bleibt (`lp0`).
+
+LootPanel zuerst normal installieren, dann einmalig:
+
+```bash
+cd /opt/lootpanel
+sudo install -Dm644 amp/docker-network.service -t /etc/systemd/system
+sudo install -Dm644 amp/containerd.conf -t /etc/systemd/system/containerd.service.d
+sudo install -Dm644 amp/docker.conf -t /etc/systemd/system/docker.service.d
+sudo systemctl enable docker-network
+sudo reboot
+```
+
+Nach dem Neustart AMP installieren oder die Lizenz neu aktivieren: `sudo -u amp ampinstmgr reactivateall`.
+
+- LootPanel ist über die Ports 80 und 443 erreichbar. AMP darf sie nicht belegen, also dort kein HTTPS einrichten lassen. Ein anderer Port aus `SITE_ADDRESS` gehört auch in `docker-network.service`.
+- Das gilt für alles, was auf dem Server mit Docker läuft. AMP sollte seine Spiele deshalb nicht in Docker starten.
+- Die Domain braucht einen A-Eintrag, aber keinen für IPv6 (AAAA).
+- In `/etc/resolv.conf` muss ein DNS-Server stehen, der nicht auf dem Server selbst läuft (nicht `127.…`).
+
+Rückgängig machen: `sudo systemctl disable docker-network`, die drei Dateien löschen und den Server neu starten.
 
 ## Umstieg von der Python-Version
 

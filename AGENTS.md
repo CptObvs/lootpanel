@@ -75,6 +75,7 @@ Beim ersten Einsatz auf dem Server prüfen:
 
 - [ ] Twitch-Login des Punkte-Miners, danach Punkte und „Live“ auf der Detailseite
 - [ ] Login im Drops-Miner und ein abgeholter Drop in der Liste
+- [ ] AMP neben LootPanel mit den Dateien aus `amp`
 - [ ] Logins bei den Stores des Games Claimers und ein abgeholtes Spiel
 - [ ] „Auch DLCs“ und „Auch Handyspiele“
 - [ ] Discord-Nachricht
