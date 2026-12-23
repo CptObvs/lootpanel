@@ -5,7 +5,7 @@
 Der normale Weg mit Docker Compose steht in der [README](../README.md#installation).
 
 - [Eigener Webserver](#eigener-webserver)
-- [Neben AMP](#neben-amp)
+- [Eigenes Netz für Docker](#eigenes-netz-für-docker)
 - [Umstieg von einer Installation mit `install.sh`](#umstieg-von-einer-installation-mit-installsh)
 - [Umstieg von der Python-Version](#umstieg-von-der-python-version)
 
@@ -38,17 +38,22 @@ location / {
 }
 ```
 
-## Neben AMP
+## Eigenes Netz für Docker
 
-AMP erkennt den Server unter anderem an seinen Netzwerkkarten. Docker legt für jeden Container eine neue mit zufälliger MAC-Adresse an, und AMP meldet dann `NoMatchingMachineId`. Ein eigenes Netz für Docker verhindert das: Der Server sieht danach nur noch eine Karte, die immer gleich bleibt (`lp0`). Apache behält die Ports 80 und 443 und reicht LootPanel weiter.
+Docker legt für jeden Container eine Netzwerkkarte mit zufälliger MAC-Adresse an. Programme, die ihre Lizenz an die Netzwerkkarten binden, halten den Server dann für einen anderen. Mit einem eigenen Netz für Docker sieht der Server nur noch eine Karte, die immer gleich bleibt (`lp0`). Ein vorhandener Webserver behält die Ports 80 und 443 und reicht LootPanel weiter.
 
-Dafür braucht es neben der `compose.yaml` den Ordner [`amp`](../amp), am einfachsten mit `git clone`. LootPanel zuerst normal installieren, dann einmalig:
+Dafür braucht es neben der `compose.yaml` den Ordner [`docker-network`](../docker-network), am einfachsten mit `git clone`. LootPanel zuerst normal installieren, dann einmalig:
 
 ```bash
-sudo ./amp/setup.sh     # trägt auch SITE_ADDRESS=:8090 und TRUSTED_PROXIES=10.213.77.1 in die .env ein
+sudo ./docker-network/setup.sh     # trägt auch SITE_ADDRESS und TRUSTED_PROXIES in die .env ein
 sudo reboot
-sudo docker compose up -d
+sudo docker compose up -d          # danach, wieder im Ordner von LootPanel
 ```
+
+| Adresse | Was |
+|---|---|
+| `10.213.77.1` | der Server, steht als `TRUSTED_PROXIES` in der `.env` |
+| `10.213.77.2:8090` | LootPanel, nur vom Server selbst aus erreichbar |
 
 Im `<VirtualHost *:443>` von Apache (Module wie unter [Eigener Webserver](#eigener-webserver)):
 
@@ -58,13 +63,11 @@ RequestHeader set X-Forwarded-Proto https
 ProxyPass / http://10.213.77.2:8090/ upgrade=websocket flushpackets=on
 ```
 
-Meldet AMP danach noch den Lizenzfehler: `sudo -u amp ampinstmgr reactivateall`.
-
-- Das eigene Netz gilt für alles, was auf dem Server mit Docker läuft. AMP sollte seine Spiele deshalb nicht in Docker starten.
+- Das eigene Netz gilt für alles, was auf dem Server mit Docker läuft. Ports anderer Container sind von außen nicht mehr erreichbar.
 - In `/etc/resolv.conf` muss ein DNS-Server stehen, der nicht auf dem Server selbst läuft (nicht `127.…`).
-- LootPanel ist nur vom Server selbst aus erreichbar, von außen nur über Apache.
+- Das Script überschreibt eine vorhandene `docker-network.service` und stellt `iptables` so ein, dass der Server sonst nichts weiterleitet (`FORWARD DROP`).
 
-Rückgängig machen: `sudo ./amp/setup.sh --undo`, die `.env` anpassen und den Server neu starten.
+Rückgängig machen: `sudo ./docker-network/setup.sh --undo`, die `.env` anpassen und den Server neu starten.
 
 ## Umstieg von einer Installation mit `install.sh`
 

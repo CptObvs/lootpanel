@@ -83,4 +83,4 @@ Beim ersten Einsatz auf dem Server prüfen:
 - [ ] DLCs und Handyspiele im Games Claimer
 - [ ] Discord-Nachricht
 - [ ] HTTPS-Zertifikat mit eigener Domain
-- [ ] AMP neben LootPanel mit `amp/setup.sh`, Apache davor
+- [ ] Eigenes Netz mit `docker-network/setup.sh`, Webserver davor

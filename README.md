@@ -71,7 +71,7 @@ sudo cat data/initial-password.txt
 | eine Domain, die auf den Server zeigt | gibt es HTTPS automatisch. Die Ports 80 und 443 müssen erreichbar sein. |
 | keine Domain | läuft die Seite unverschlüsselt. Das passt nur fürs Heimnetz. |
 | schon einen Webserver | siehe [Eigener Webserver](docs/installation.md#eigener-webserver) |
-| AMP auf demselben Server | siehe [Neben AMP](docs/installation.md#neben-amp) |
+| Programme, die sich an Dockers Netzwerkkarten stören | siehe [Eigenes Netz für Docker](docs/installation.md#eigenes-netz-für-docker) |
 | die alte Python-Version | siehe [Umstieg](docs/installation.md#umstieg-von-der-python-version) |
 
 Weitere Nutzer lädst du links unten über „Einladen“ ein, auf dem Handy unter „Einstellungen“.

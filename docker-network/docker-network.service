@@ -1,5 +1,5 @@
-# Gives Docker a network of its own. The server, and with it AMP, then only sees the interface "lp0",
-# which always has the same MAC address. See docs/installation.md, "Neben AMP".
+# Gives Docker a network of its own. The server then only sees the interface "lp0",
+# which always has the same MAC address. See docs/installation.md, "Eigenes Netz für Docker".
 # LootPanel is only reachable from the server itself, at 10.213.77.2. Apache passes visitors on to it.
 [Unit]
 Description=Separate network for Docker

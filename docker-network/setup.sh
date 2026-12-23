@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# Lets Docker run next to AMP, with Apache in front of LootPanel. See docs/installation.md, "Neben AMP".
+# Gives Docker a network of its own, with a web server in front of LootPanel.
+# See docs/installation.md, "Eigenes Netz für Docker".
 #
-#   sudo ./amp/setup.sh           sets it up, takes effect after a restart of the server
-#   sudo ./amp/setup.sh --undo    removes it again
+#   sudo ./docker-network/setup.sh           sets it up, takes effect after a restart of the server
+#   sudo ./docker-network/setup.sh --undo    removes it again
 set -euo pipefail
 
 SOURCE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -48,4 +49,4 @@ systemctl enable docker-network.service
 set_variable SITE_ADDRESS :8090
 set_variable TRUSTED_PROXIES 10.213.77.1
 
-echo "Done. Restart the server, then let Apache pass visitors on to http://10.213.77.2:8090/"
+echo "Done. Restart the server, then let your web server pass visitors on to http://10.213.77.2:8090/"
