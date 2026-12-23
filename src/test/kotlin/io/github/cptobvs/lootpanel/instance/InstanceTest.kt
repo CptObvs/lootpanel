@@ -180,7 +180,7 @@ class InstanceTest : IntegrationTest() {
         val expected = mapOf(
             "STORES" to "gog,steam",
             "SCHEDULER_HOURS" to "0",
-            "SCHEDULER_FIXED_TIMES" to "18:00",
+            "SCHEDULER_FIXED_TIMES" to "19:30",
             "RUN_ON_STARTUP" to "true",
             "STEAM_CLAIM_DLC" to "false",
             "STEAM_SEARCH" to "true",
@@ -215,6 +215,11 @@ class InstanceTest : IntegrationTest() {
             "NOTIFY_LOGIN_REQUEST" to "false",
         )
         assertEquals(changed, environment().filterKeys { it in changed })
+
+        patch("/instances/${bot.id}", user, """{"claim_settings": {"search_on_start": true}}""")
+        post("/instances/${bot.id}/restart", user)
+        eventually { assertEquals("true", environment()["RUN_ON_STARTUP"]) }
+        assertEquals("12", environment()["SCHEDULER_HOURS"])
     }
 
     @Test

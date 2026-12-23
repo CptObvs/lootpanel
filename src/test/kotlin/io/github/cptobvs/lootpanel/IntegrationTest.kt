@@ -140,7 +140,7 @@ abstract class IntegrationTest {
         const val PASSWORD = "correct horse"
         private const val DEFAULT_SETTINGS = """
             UPDATE panel_settings SET max_bots_per_user = 5, bot_memory_megabytes = 2048, games_interval_hours = 12,
-                restart_outdated_bots = false,
+                games_daily_at = '19:30', restart_outdated_bots = false,
                 backups_to_keep = 7, country_lookup = false"""
 
         /** One for all tests, because it takes seconds to start. Testcontainers removes it at the end. */

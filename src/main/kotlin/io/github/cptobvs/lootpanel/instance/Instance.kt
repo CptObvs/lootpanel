@@ -63,9 +63,9 @@ class Instance(
     @Enumerated(EnumType.STRING)
     var signedInStores: List<GameStore> = emptyList()
 
-    /** Whether a bot with a fixed time looks for games at once: on its first start and after a login. */
+    /** Whether a bot looks for games at once, whatever its settings: on its first start and after a login. */
     @field:Transient
-    var searchesOnStart: Boolean = true
+    var mustSearchOnStart: Boolean = true
 
     val containerName: String
         get() = containerName(id)
@@ -78,7 +78,7 @@ class Instance(
         }
 
     fun markAsStarting(now: Instant, port: Int?, loginStore: GameStore? = null) {
-        searchesOnStart = lastStartedAt == null || this.loginStore != null
+        mustSearchOnStart = lastStartedAt == null || this.loginStore != null
         status = InstanceStatus.STARTING
         this.port = port
         this.loginStore = loginStore

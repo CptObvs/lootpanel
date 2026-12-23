@@ -58,7 +58,7 @@ class ServerAdminTest : IntegrationTest() {
 
     @Test
     fun `changes the settings and uses them`() {
-        val settings = """{"max_bots_per_user": 1, "bot_memory_megabytes": %s, "games_interval_hours": 3,
+        val settings = """{"max_bots_per_user": 1, "bot_memory_megabytes": %s, "games_interval_hours": 3, "games_daily_at": null,
             "restart_outdated_bots": true, "backups_to_keep": 2, "country_lookup": false}"""
         put("/admin/settings", admin, settings.format(100)).andExpect { status { isBadRequest() } }
         put("/admin/settings", admin, settings.format(1024)).andExpect { status { isOk() } }
@@ -71,7 +71,7 @@ class ServerAdminTest : IntegrationTest() {
         post("/instances/${bot.id}/start", user)
         eventually {
             val container = docker.specs.getValue(bot.containerName)
-            assertEquals("18:00", container.environment["SCHEDULER_FIXED_TIMES"])
+            assertEquals("3", container.environment["SCHEDULER_HOURS"])
             assertEquals(1024, container.memoryLimitBytes?.div(1024 * 1024))
         }
     }

@@ -1,7 +1,10 @@
 package io.github.cptobvs.lootpanel.settings
 
+import com.fasterxml.jackson.annotation.JsonFormat
+import io.swagger.v3.oas.annotations.media.Schema
 import jakarta.validation.constraints.Max
 import jakarta.validation.constraints.Min
+import java.time.LocalTime
 
 const val HOURS_PER_WEEK = 168L
 
@@ -14,6 +17,10 @@ data class SettingsDto(
     /** Null for no limit. */
     @field:Min(MIN_MEMORY_MEGABYTES) @field:Max(65_536) val botMemoryMegabytes: Int?,
     @field:Min(1) @field:Max(HOURS_PER_WEEK) val gamesIntervalHours: Int,
+    /** When new bots look for games each day. Null for the interval, which also applies if it is longer than a day. */
+    @field:JsonFormat(pattern = "HH:mm")
+    @field:Schema(type = "string", example = "18:00")
+    val gamesDailyAt: LocalTime?,
     val restartOutdatedBots: Boolean,
     @field:Min(1) @field:Max(365) val backupsToKeep: Int,
     val countryLookup: Boolean,

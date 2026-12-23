@@ -4,6 +4,7 @@ import jakarta.persistence.Entity
 import jakarta.persistence.Id
 import jakarta.persistence.Table
 import org.springframework.data.jpa.repository.JpaRepository
+import java.time.LocalTime
 
 /** The only row of its table. */
 @Entity
@@ -13,6 +14,8 @@ class PanelSettings(
     /** Null for no limit. */
     var botMemoryMegabytes: Int?,
     var gamesIntervalHours: Int,
+    /** When new bots look for games. Null for the interval. */
+    var gamesDailyAt: LocalTime?,
     /** Restart bots by themselves when the nightly check has downloaded a newer image. */
     var restartOutdatedBots: Boolean,
     var backupsToKeep: Int,

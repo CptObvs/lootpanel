@@ -17,6 +17,8 @@ data class ClaimSettings(
     @field:JsonFormat(pattern = "HH:mm")
     @field:Schema(type = "string", example = "18:30")
     val dailyAt: LocalTime? = null,
+    /** Also look at each start. The bot always does on its first one and after a login. */
+    val searchOnStart: Boolean = false,
     /** The bot skips a DLC without its game, but adds the game first if that is free. */
     val steamDlcs: Boolean = false,
     /** Also look in Steam's own search, not only at the giveaways that GamerPower lists. */
