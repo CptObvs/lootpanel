@@ -14,6 +14,7 @@ class SettingsServiceImpl(private val repository: PanelSettingsRepository) : Set
     private fun PanelSettings.toDto() = SettingsDto(
         maxBotsPerUser = maxBotsPerUser,
         botMemoryMegabytes = botMemoryMegabytes,
+        botRuntimeDays = botRuntimeDays,
         gamesIntervalHours = gamesIntervalHours,
         gamesDailyAt = gamesDailyAt,
         restartOutdatedBots = restartOutdatedBots,
@@ -24,6 +25,7 @@ class SettingsServiceImpl(private val repository: PanelSettingsRepository) : Set
     private fun SettingsDto.toEntity() = PanelSettings(
         maxBotsPerUser = maxBotsPerUser,
         botMemoryMegabytes = botMemoryMegabytes,
+        botRuntimeDays = botRuntimeDays,
         gamesIntervalHours = gamesIntervalHours,
         gamesDailyAt = gamesDailyAt,
         restartOutdatedBots = restartOutdatedBots,

@@ -20,9 +20,11 @@ import org.springframework.jdbc.datasource.DriverManagerDataSource
 import org.springframework.test.web.servlet.get
 import tools.jackson.databind.json.JsonMapper
 import java.net.URI
+import java.time.Duration
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneOffset
+import java.time.temporal.ChronoUnit
 import java.util.UUID
 import kotlin.io.path.createDirectories
 import kotlin.io.path.createSymbolicLinkPointingTo
@@ -414,6 +416,38 @@ class InstanceTest : IntegrationTest() {
         eventually { assertEquals(InstanceStatus.STOPPED, reload(bot).status) }
         assertContains(reload(bot).lastError!!, "crashed too often")
         eventually { assertContains(discord.messages.single(), "Drops miner is no longer running") }
+    }
+
+    @Test
+    fun `stops a bot when its time is over, unless its owner extends it`() {
+        enableDiscord()
+        val bot = start(createDropsBot())
+        val month = Duration.ofDays(30)
+        assertEquals(month, Duration.between(bot.lastStartedAt, bot.expiresAt).truncatedTo(ChronoUnit.MINUTES))
+
+        jdbc.sql("UPDATE miner_instances SET expires_at = now() - interval '1 minute'").update()
+        post("/instances/${bot.id}/extend", createUser("bob")).andExpect { status { isNotFound() } }
+        post("/instances/${bot.id}/extend", user).andExpect { status { isOk() } }
+        monitor.check()
+        assertEquals(InstanceStatus.RUNNING, reload(bot).status)
+        assertTrue(reload(bot).expiresAt!! >= bot.expiresAt)
+
+        val extended = reload(bot).expiresAt
+        post("/instances/${bot.id}/restart", user).andExpect { status { isAccepted() } }
+        eventually {
+            assertEquals(InstanceStatus.RUNNING, reload(bot).status)
+            assertTrue(reload(bot).lastStartedAt!! > bot.lastStartedAt)
+        }
+        assertEquals(extended, reload(bot).expiresAt)
+
+        jdbc.sql("UPDATE miner_instances SET expires_at = now() - interval '1 minute'").update()
+        monitor.check()
+        eventually { assertEquals(InstanceStatus.STOPPED, reload(bot).status) }
+        eventually { assertContains(discord.messages.single(), "runtime is over") }
+        assertNull(reload(bot).lastError)
+        assertTrue(reload(bot).expiresAt!! <= reload(bot).lastStoppedAt)
+        post("/instances/${bot.id}/extend", user).andExpect { status { isConflict() } }
+        assertTrue(start(bot).expiresAt!! > Instant.now())
     }
 
     @Test

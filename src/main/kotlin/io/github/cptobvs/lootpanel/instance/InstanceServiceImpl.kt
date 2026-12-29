@@ -144,6 +144,15 @@ class InstanceServiceImpl(
 
     override fun restart(id: String, user: CurrentUser) = change(id, user, lifecycle::restart)
 
+    @Transactional
+    override fun extend(id: String, user: CurrentUser): InstanceResponse {
+        val instance = instances.findLockedById(id)?.takeIf { user.canAccessBotsOf(it.userId) }
+            ?: throw NotFoundException(NOT_FOUND)
+        instance.requireRunning()
+        instance.expiresAt = settings.get().expiryFrom(clock.instant())
+        return changed(instance)
+    }
+
     override fun openLogin(id: String, user: CurrentUser, store: GameStore): InstanceResponse {
         val instance = require(id, user)
         instance.requireType(BotType.GAMES)

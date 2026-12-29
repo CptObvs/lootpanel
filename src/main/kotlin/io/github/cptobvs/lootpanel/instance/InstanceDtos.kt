@@ -86,6 +86,8 @@ data class InstanceResponse(
     val createdAt: Instant,
     val lastStartedAt: Instant?,
     val lastStoppedAt: Instant?,
+    /** When the bot stops by itself. Null for never. Not later than [lastStoppedAt] if it has done so. */
+    val expiresAt: Instant?,
 )
 
 /** @property count bots that are changing their state now */

@@ -35,7 +35,8 @@ Captchas lassen sich im selben Browserfenster lösen. `DOCKER_TIMEZONE` muss zur
 ## Admin-Bereich
 
 - **Alles prüfen** testet auf einen Klick Docker, Datenbank, Speicherplatz, Arbeitsspeicher, Internet, Backups, Passwort, Bots und Updates. Das läuft auch jede Nacht.
-- **Regeln** gelten für alle: Bots pro Nutzer, Arbeitsspeicher pro Bot, Such-Intervall, Anzahl der Backups. Sie stehen in der Datenbank, nicht mehr in der `.env`.
+- **Laufzeit:** Ein Bot läuft 30 Tage und stoppt dann von selbst, damit vergessene Bots den Server nicht belasten. Sein Besitzer kann ihn vorher verlängern oder danach neu starten, Logins und Daten bleiben. Ein Neustart verlängert nicht. Die Dauer steht unter „Regeln“, leer heißt unbegrenzt.
+- **Regeln** gelten für alle: Bots pro Nutzer, Arbeitsspeicher pro Bot, Laufzeit, Such-Intervall, Anzahl der Backups. Sie stehen in der Datenbank, nicht mehr in der `.env`.
 - **Server** zeigt Backups, Speicherplatz, Besucher und das Log. Dort steht auch, welcher Admin was geändert hat.
 - **Aufräumen** entfernt die Container von Bots, die es nicht mehr gibt. Ihre Ordner mit den Logins landen in `data/instances/.removed` und werden erst nach 30 Tagen gelöscht. Taucht der Bot vorher durch ein Backup wieder auf, bekommt er beim nächsten Start seinen Ordner zurück.
 

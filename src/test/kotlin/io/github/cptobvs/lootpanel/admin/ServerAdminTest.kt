@@ -61,8 +61,8 @@ class ServerAdminTest : IntegrationTest() {
 
     @Test
     fun `changes the settings and uses them`() {
-        val settings = """{"max_bots_per_user": 1, "bot_memory_megabytes": %s, "games_interval_hours": 3, "games_daily_at": null,
-            "restart_outdated_bots": true, "backups_to_keep": 2, "country_lookup": false}"""
+        val settings = """{"max_bots_per_user": 1, "bot_memory_megabytes": %s, "bot_runtime_days": 7,
+            "games_interval_hours": 3, "games_daily_at": null, "restart_outdated_bots": true, "backups_to_keep": 2, "country_lookup": false}"""
         put("/admin/settings", admin, settings.format(100)).andExpect { status { isBadRequest() } }
         put("/admin/settings", admin, settings.format(1024)).andExpect { status { isOk() } }
         get("/admin/settings", admin).andExpect { jsonPath("$.games_interval_hours") { value(3) } }

@@ -13,6 +13,8 @@ import io.github.cptobvs.lootpanel.instance.InstanceStatus.STARTING
 import io.github.cptobvs.lootpanel.instance.InstanceStatus.STOPPED
 import io.github.cptobvs.lootpanel.instance.InstanceStatus.STOPPING
 import io.github.cptobvs.lootpanel.notification.BotCrashed
+import io.github.cptobvs.lootpanel.notification.BotExpired
+import io.github.cptobvs.lootpanel.notification.Notification
 import io.github.cptobvs.lootpanel.notification.UserNotification
 import io.github.cptobvs.lootpanel.settings.SettingsService
 import io.github.cptobvs.lootpanel.user.UserRepository
@@ -55,7 +57,10 @@ class InstanceLifecycleImpl(
     private fun start(id: String, loginStore: GameStore?): Instance {
         // One after the other, otherwise two bots could get the same port.
         val instance = synchronized(ports) {
-            transition(id, STOPPED) { it.markAsStarting(clock.instant(), allocatePort(it), loginStore) }
+            transition(id, STOPPED) {
+                it.markAsStarting(clock.instant(), allocatePort(it), loginStore)
+                it.expiresAt = settings.get().expiryFrom(clock.instant())
+            }
         }
         inBackground(instance) { launch(instance) }
         return instance
@@ -73,7 +78,12 @@ class InstanceLifecycleImpl(
         val instance = transition(id, RUNNING) { it.status = STOPPING }
         inBackground(instance) {
             if (halt(instance)) {
-                launch(transition(id, STOPPING) { it.markAsStarting(clock.instant(), it.port, loginStore) })
+                val starting = transition(id, STOPPING) {
+                    it.markAsStarting(clock.instant(), it.port, loginStore)
+                    // Bots also restart by themselves, so only their owner extends the time.
+                    if (it.expiresAt == null) it.expiresAt = settings.get().expiryFrom(clock.instant())
+                }
+                launch(starting)
             }
         }
         return instance
@@ -82,12 +92,17 @@ class InstanceLifecycleImpl(
     override fun openLogin(id: String, store: GameStore) =
         if (instances.findByIdOrNull(id)?.status == STOPPED) start(id, store) else restart(id, store)
 
-    override fun fail(observed: Instance, error: String) {
+    override fun fail(observed: Instance, error: String) =
+        stopAndTell(observed, error, BotCrashed(bots.nameOf(observed), error))
+
+    override fun expire(observed: Instance) = stopAndTell(observed, null, BotExpired(bots.nameOf(observed)))
+
+    private fun stopAndTell(observed: Instance, error: String?, notification: Notification) {
         val stopping = changeIfUnchanged(observed) { it.status = STOPPING } ?: return
         inBackground(stopping) {
             if (halt(stopping)) {
                 finishStop(stopping.id, error)
-                events.publishEvent(UserNotification(stopping.userId, BotCrashed(bots.nameOf(stopping), error)))
+                events.publishEvent(UserNotification(stopping.userId, notification))
             }
         }
     }
@@ -211,7 +226,11 @@ class InstanceLifecycleImpl(
 
     private fun changeIfUnchanged(observed: Instance, change: (Instance) -> Unit): Instance? = transaction.execute {
         instances.findLockedById(observed.id)
-            ?.takeIf { it.status == observed.status && it.lastStartedAt == observed.lastStartedAt }
+            ?.takeIf {
+                it.status == observed.status &&
+                    it.lastStartedAt == observed.lastStartedAt &&
+                    it.expiresAt == observed.expiresAt
+            }
             ?.also(change)
             ?.also { events.publishEvent(InstanceChanged(it)) }
     }

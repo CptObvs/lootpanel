@@ -43,6 +43,7 @@ class InstanceMapper(
             createdAt = instance.createdAt,
             lastStartedAt = instance.lastStartedAt,
             lastStoppedAt = instance.lastStoppedAt,
+            expiresAt = instance.expiresAt,
         )
     }
 }

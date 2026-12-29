@@ -13,6 +13,10 @@ data class BotCrashed(val bot: String, val reason: String) : Notification {
     override val text get() = "⚠️ $bot is no longer running. $reason"
 }
 
+data class BotExpired(val bot: String) : Notification {
+    override val text get() = "⏱️ $bot has stopped because its runtime is over. Start it again to continue."
+}
+
 data class TwitchLoginNeeded(val bot: String, val code: String, val url: String) : Notification {
     override val text get() = "🔑 $bot needs a Twitch login: enter the code $code on $url"
 }

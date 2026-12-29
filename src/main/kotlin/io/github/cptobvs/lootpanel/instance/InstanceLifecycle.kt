@@ -16,6 +16,9 @@ interface InstanceLifecycle {
     /** Stop the bot because of an error and tell the user. Does nothing if it was started anew or stopped since [observed]. */
     fun fail(observed: Instance, error: String)
 
+    /** Stop the bot because its time is over, under the same conditions, and tell the user. */
+    fun expire(observed: Instance)
+
     /** Remove the container, the files and the database entry. */
     fun delete(id: String)
 

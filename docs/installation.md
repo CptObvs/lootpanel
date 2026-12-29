@@ -6,6 +6,7 @@ Der normale Weg mit Docker Compose steht in der [README](../README.md#installati
 
 - [Eigener Webserver](#eigener-webserver)
 - [Eigenes Netz für Docker](#eigenes-netz-für-docker)
+- [Eigener Nutzer auf dem Server](#eigener-nutzer-auf-dem-server)
 - [Umstieg auf den Port für die Bot-Oberflächen](#umstieg-auf-den-port-für-die-bot-oberflächen)
 - [Umstieg von einer Installation mit `install.sh`](#umstieg-von-einer-installation-mit-installsh)
 - [Umstieg von der Python-Version](#umstieg-von-der-python-version)
@@ -78,6 +79,19 @@ ProxyPass / http://10.213.77.2:8090/ upgrade=websocket flushpackets=on
 - Das Script überschreibt eine vorhandene `docker-network.service` und stellt `iptables` so ein, dass der Server sonst nichts weiterleitet (`FORWARD DROP`).
 
 Rückgängig machen: `sudo ./docker-network/setup.sh --undo`, die `.env` anpassen und den Server neu starten.
+
+## Eigener Nutzer auf dem Server
+
+Backend, Weboberfläche und Bots laufen als Nutzer 10001. Hat ein Nutzer auf dem Server genau diese Nummer, gehören ihm alle Dateien und er kann sie ohne `sudo` lesen und ändern:
+
+```bash
+sudo useradd --create-home --uid 10001 --shell /bin/bash tooling
+sudo -u tooling git clone https://github.com/CptObvs/lootpanel.git /home/tooling/lootpanel
+```
+
+- Hat ein vorhandener Nutzer eine andere Nummer, vorher LootPanel und seine Programme stoppen, dann `sudo groupmod -g 10001 tooling && sudo usermod -u 10001 -g 10001 tooling`. Dateien außerhalb seines Home-Ordners danach mit `chown` übergeben.
+- In die Gruppe `docker` gehört er nicht: Wer Docker steuert, ist praktisch root. Container startet nur der Wächter, `docker compose` läuft mit `sudo`.
+- Die Ordner der Drops-Miner gehören root, sonst startet deren Login-Browser nicht.
 
 ## Umstieg auf den Port für die Bot-Oberflächen
 

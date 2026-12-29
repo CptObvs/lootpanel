@@ -13,6 +13,8 @@ class PanelSettings(
     var maxBotsPerUser: Int,
     /** Null for no limit. */
     var botMemoryMegabytes: Int?,
+    /** After how many days a bot stops by itself. Null for never. */
+    var botRuntimeDays: Int?,
     var gamesIntervalHours: Int,
     /** When new bots look for games. Null for the interval. */
     var gamesDailyAt: LocalTime?,

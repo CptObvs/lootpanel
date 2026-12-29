@@ -18,7 +18,7 @@ class InstanceMonitor(
     private val watchers: List<InstanceWatcher>,
     private val crashingBots: CrashingBots,
     private val updates: InstanceUpdates,
-    clock: Clock,
+    private val clock: Clock,
 ) {
     private val logger = LoggerFactory.getLogger(javaClass)
     private val crashes = CrashDetector(clock)
@@ -53,10 +53,10 @@ class InstanceMonitor(
         if (crashingBots.update(instance.id, error == null && crashLevel == CrashLevel.REPEATED)) {
             updates.publish(instance)
         }
-        if (error != null) {
-            lifecycle.fail(instance, error)
-        } else {
-            watch(instance)
+        when {
+            error != null -> lifecycle.fail(instance, error)
+            instance.expiresAt?.isBefore(clock.instant()) == true -> lifecycle.expire(instance)
+            else -> watch(instance)
         }
     }
 

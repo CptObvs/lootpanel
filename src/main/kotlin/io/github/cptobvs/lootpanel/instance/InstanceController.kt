@@ -77,6 +77,13 @@ class InstanceController(private val instances: InstanceService) {
     ) =
         instances.restart(id, user)
 
+    /** Let a running bot run for the full time again, counted from now. */
+    @PostMapping("/{id}/extend")
+    fun extendInstance(
+        @PathVariable id: String,
+        @AuthenticationPrincipal user: CurrentUser,
+    ) = instances.extend(id, user)
+
     /** Open the login page of a store in the bot's browser. The bot itself continues with the next start or restart. */
     @PostMapping("/{id}/login")
     @ResponseStatus(HttpStatus.ACCEPTED)

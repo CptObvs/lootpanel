@@ -140,7 +140,7 @@ abstract class IntegrationTest {
         const val PASSWORD = "correct horse"
         const val UI_PORT = 8443
         private const val DEFAULT_SETTINGS = """
-            UPDATE panel_settings SET max_bots_per_user = 5, bot_memory_megabytes = 2048, games_interval_hours = 12,
+            UPDATE panel_settings SET max_bots_per_user = 5, bot_memory_megabytes = 2048, bot_runtime_days = 30, games_interval_hours = 12,
                 games_daily_at = '19:30', restart_outdated_bots = false,
                 backups_to_keep = 7, country_lookup = false"""
 

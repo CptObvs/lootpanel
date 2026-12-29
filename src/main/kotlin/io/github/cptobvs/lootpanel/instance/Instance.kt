@@ -55,6 +55,9 @@ class Instance(
     var lastStoppedAt: Instant? = null
     var settingsChangedAt: Instant? = null
 
+    /** When the bot stops by itself, or has done so. Null for never. */
+    var expiresAt: Instant? = null
+
     /** The store whose login page is open instead of the bot. */
     @Enumerated(EnumType.STRING)
     var loginStore: GameStore? = null

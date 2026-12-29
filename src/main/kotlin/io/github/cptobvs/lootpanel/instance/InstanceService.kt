@@ -39,6 +39,9 @@ interface InstanceService {
 
     fun restart(id: String, user: CurrentUser): InstanceResponse
 
+    /** Let a running bot run for the full time again, counted from now. */
+    fun extend(id: String, user: CurrentUser): InstanceResponse
+
     /** Open the login page of a store in the bot's browser. */
     fun openLogin(id: String, user: CurrentUser, store: GameStore): InstanceResponse
 
