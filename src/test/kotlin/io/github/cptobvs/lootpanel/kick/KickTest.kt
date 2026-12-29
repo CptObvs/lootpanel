@@ -195,7 +195,7 @@ class KickTest : IntegrationTest() {
         schedule.apply(listOf(campaign("Chess", "a")))
         assertStaysRunning()
         schedule.apply(listOf(campaign("Rust", "hat")))
-        eventually { assertTrue(reload(bot).waitsForDrops) }
+        awaitPause()
     }
 
     private fun campaign(game: String, reward: String, end: Duration = Duration.ofDays(1)) = PublicCampaign(
@@ -214,10 +214,16 @@ class KickTest : IntegrationTest() {
         monitor.check()
     }
 
+    /** It already waits for drops while it is still being stopped. */
+    private fun awaitPause() = eventually {
+        assertEquals(InstanceStatus.STOPPED, reload(bot).status)
+        assertTrue(reload(bot).waitsForDrops)
+    }
+
     private fun pause() {
         settle()
         schedule.apply(emptyList())
-        eventually { assertTrue(reload(bot).waitsForDrops) }
+        awaitPause()
     }
 
     @Test
@@ -240,7 +246,7 @@ class KickTest : IntegrationTest() {
                 campaign("Rust", "b", Duration.ofDays(1).negated()),
             ),
         )
-        eventually { assertTrue(reload(bot).waitsForDrops) }
+        awaitPause()
         get("/instances/${bot.id}", user).andExpect {
             jsonPath("$.status") { value("stopped") }
             jsonPath("$.waits_for_drops") { value(true) }
@@ -291,8 +297,11 @@ class KickTest : IntegrationTest() {
         docker.stopError = null
         pause()
         jdbc.sql("UPDATE miner_instances SET status = 'STOPPING'").update()
-        monitor.check()
-        eventually { assertEquals(InstanceStatus.STOPPED, reload(bot).status) }
+        // The task that has stopped it may not be over yet. Until then the monitor leaves the bot alone.
+        eventually {
+            monitor.check()
+            assertEquals(InstanceStatus.STOPPED, reload(bot).status)
+        }
         assertTrue(reload(bot).waitsForDrops)
         assertEquals(null, reload(bot).lastError)
     }
