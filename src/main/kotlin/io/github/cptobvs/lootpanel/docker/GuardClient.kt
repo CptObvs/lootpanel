@@ -23,6 +23,10 @@ class GuardClient(private val socket: Path, private val json: JsonMapper) : Dock
         ask(GuardOperation.DELETE_BUILD_CACHE)
     }
 
+    override fun deleteOldPanelImages() {
+        ask(GuardOperation.DELETE_OLD_PANEL_IMAGES)
+    }
+
     override fun findImage(image: String): LocalImage? =
         ask(GuardRequest(GuardOperation.FIND_IMAGE, image = image))?.let { json.convertValue(it) }
 

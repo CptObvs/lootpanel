@@ -11,7 +11,7 @@ interface StorageService {
     fun cleanUp()
 
     /** Delete the folders that were set aside long ago. */
-    fun deleteOldFolders()
+    fun deleteOld()
 }
 
 data class StorageResponse(

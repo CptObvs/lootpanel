@@ -25,7 +25,15 @@ class User(
     var tokenVersion: Int = 0
     var discordWebhook: String? = null
 
+    /** Null for users who have not come back since it is recorded. */
+    var lastSeenAt: Instant? = null
+
     fun can(permission: Permission) = permission in role.permissions
+
+    fun rename(name: String) {
+        username = name
+        usernameKey = name.lowercase()
+    }
 
     /** Set a new password and log the user out everywhere. */
     fun changePassword(hash: String) {

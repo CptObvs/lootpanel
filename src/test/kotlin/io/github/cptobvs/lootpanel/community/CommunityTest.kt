@@ -1,0 +1,165 @@
+package io.github.cptobvs.lootpanel.community
+
+import com.jayway.jsonpath.JsonPath
+import io.github.cptobvs.lootpanel.IntegrationTest
+import io.github.cptobvs.lootpanel.chat.ChatService
+import io.github.cptobvs.lootpanel.leaderboard.Experience
+import io.github.cptobvs.lootpanel.leaderboard.Level
+import io.github.cptobvs.lootpanel.leaderboard.OpenedChest
+import io.github.cptobvs.lootpanel.leaderboard.currentStreak
+import io.github.cptobvs.lootpanel.leaderboard.longestStreak
+import io.github.cptobvs.lootpanel.results.PointsChange
+import io.github.cptobvs.lootpanel.user.UserRole
+import org.junit.jupiter.api.Test
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.http.MediaType
+import org.springframework.test.web.servlet.get
+import org.springframework.test.web.servlet.post
+import java.time.LocalDate
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+
+class CommunityTest : IntegrationTest() {
+    @Autowired private lateinit var chat: ChatService
+
+    private val today = LocalDate.of(2026, 1, 10)
+
+    @Test
+    fun `more streamers and more drops do not give more experience`() {
+        val points = (1..100).map { PointsChange("streamer$it", today, 1_000) }
+        assertEquals(20, Experience.of(0, emptyList(), points, emptyList()))
+        assertEquals(20, Experience.of(0, emptyList(), points.take(2), emptyList()))
+        val spent = PointsChange("streamer", today, -5_000)
+        assertEquals(20, Experience.of(0, emptyList(), points + spent, emptyList()))
+        assertEquals(40, Experience.of(0, List(50) { today }, emptyList(), emptyList()))
+        val yesterday = today.minusDays(1)
+        assertEquals(60, Experience.of(0, listOf(today, today, yesterday), emptyList(), emptyList()))
+        assertEquals(130, Experience.of(2, emptyList(), emptyList(), listOf(OpenedChest(today, 30))))
+    }
+
+    @Test
+    fun `levels take longer and longer`() {
+        assertEquals(Level(1, 0, 100), Experience.level(0))
+        assertEquals(Level(1, 0, 100), Experience.level(99))
+        assertEquals(Level(2, 100, 300), Experience.level(100))
+        assertEquals(Level(4, 600, 1000), Experience.level(999))
+    }
+
+    @Test
+    fun `counts days in a row`() {
+        val days = setOf(1L, 2L, 5L, 6L, 7L).map(today::minusDays).toSet()
+        assertEquals(2, currentStreak(days, today))
+        assertEquals(3, currentStreak(days + today, today))
+        assertEquals(0, currentStreak(days, today.plusDays(1)))
+        assertEquals(3, longestStreak(days))
+        assertEquals(0, longestStreak(emptySet()))
+    }
+
+    @Test
+    fun `opens one chest a day`() {
+        val alice = createUser("alice")
+        get("/leaderboard/chest", alice).andExpect {
+            jsonPath("$.xp") { value(null) }
+            jsonPath("$.streak") { value(0) }
+        }
+
+        fun open(): Int = JsonPath.read(
+            post("/leaderboard/chest", alice).andExpect { status { isOk() } }.andReturn().response.contentAsString,
+            "$.xp",
+        )
+        val xp = open()
+        repeat(5) { assertEquals(xp, open()) }
+        get("/leaderboard", alice).andExpect {
+            jsonPath("$[0].username") { value("alice") }
+            jsonPath("$[0].total.xp") { value(xp) }
+            jsonPath("$[0].longest_streak") { value(1) }
+        }
+        get("/leaderboard/chest", createUser("bob")).andExpect { jsonPath("$.xp") { value(null) } }
+    }
+
+    @Test
+    fun `everyone can write, but only delete their own messages`() {
+        val alice = createUser("alice")
+        val bob = createUser("bob")
+        get("/chat", null).andExpect { status { isUnauthorized() } }
+        post("/chat", alice, """{"message": "  <b>Hi</b> "}""").andExpect { status { isCreated() } }
+        post("/chat", bob, """{"message": "Hello"}""").andExpect { status { isCreated() } }
+        post("/chat", bob, """{"message": "  "}""").andExpect { status { isBadRequest() } }
+        post("/chat", bob, """{"message": "${"a".repeat(301)}"}""").andExpect { status { isBadRequest() } }
+
+        val messages = get("/chat", bob).andExpect {
+            jsonPath("$[0].username") { value("alice") }
+            jsonPath("$[0].message") { value("<b>Hi</b>") }
+            jsonPath("$[1].message") { value("Hello") }
+        }.andReturn().response.contentAsString
+        val (first, second) = JsonPath.read<List<String>>(messages, "$[*].id")
+        delete("/chat/$first", bob).andExpect { status { isForbidden() } }
+        delete("/chat/$second", bob).andExpect { status { isNoContent() } }
+        delete("/chat/$second", bob).andExpect { status { isNotFound() } }
+        delete("/chat/$first", createUser("admin", UserRole.ADMIN)).andExpect { status { isNoContent() } }
+        get("/chat", bob).andExpect { jsonPath("$.length()") { value(0) } }
+    }
+
+    @Test
+    fun `forgets old messages`() {
+        val alice = createUser("alice")
+        repeat(2) { post("/chat", alice, """{"message": "$it"}""").andExpect { status { isCreated() } } }
+        jdbc.sql("UPDATE chat_messages SET sent_at = '2020-01-01 00:00:00+00' WHERE message = '0'").update()
+        chat.deleteOld()
+        get("/chat", alice).andExpect {
+            jsonPath("$.length()") { value(1) }
+            jsonPath("$[0].message") { value("1") }
+            jsonPath("$[0].user_id") { value(alice.id) }
+        }
+    }
+
+    @Test
+    fun `slows down whoever floods the chat`() {
+        val alice = createUser("alice")
+        repeat(10) { post("/chat", alice, """{"message": "$it"}""").andExpect { status { isCreated() } } }
+        post("/chat", alice, """{"message": "11"}""").andExpect { status { isTooManyRequests() } }
+        post("/chat", createUser("bob"), """{"message": "Hi"}""").andExpect { status { isCreated() } }
+    }
+
+    @Test
+    fun `users can change their name`() {
+        val alice = createUser("alice")
+        val _ = createUser("bob")
+
+        fun rename(name: String) = post("/auth/change-username", alice, """{"username": "$name"}""")
+        rename("BOB").andExpect { status { isConflict() } }
+        rename("a b").andExpect { status { isBadRequest() } }
+        rename("Alice").andExpect { status { isOk() } }
+        rename("carol").andExpect {
+            status { isOk() }
+            jsonPath("$.username") { value("carol") }
+        }
+
+        fun login(name: String) = mvc.post("/auth/token") {
+            contentType = MediaType.APPLICATION_FORM_URLENCODED
+            param("username", name)
+            param("password", PASSWORD)
+        }
+        login("alice").andExpect { status { isUnauthorized() } }
+        login("carol").andExpect { status { isOk() } }
+        // The old name is free again.
+        post("/admin/users", createUser("admin", UserRole.ADMIN), """{"username": "ALICE"}""")
+            .andExpect { status { isCreated() } }
+    }
+
+    @Test
+    fun `admins see when and from where users were there`() {
+        val alice = createUser("alice")
+        val admin = createUser("admin", UserRole.ADMIN)
+        get("/admin/users", admin).andExpect { jsonPath("$[0].last_seen_at") { value(null) } }
+        val token = tokens.createAccessToken(alice)
+        mvc.get("/auth/me") {
+            with { it.apply { remoteAddr = "192.0.2.77" } }
+            headers { setBearerAuth(token) }
+        }.andExpect { status { isOk() } }
+        assertNotNull(users.findById(alice.id).orElseThrow().lastSeenAt)
+        get("/admin/connected-ips", admin).andExpect {
+            jsonPath("$[?(@.ip_address == '192.0.2.77')].username") { value("alice") }
+        }
+    }
+}

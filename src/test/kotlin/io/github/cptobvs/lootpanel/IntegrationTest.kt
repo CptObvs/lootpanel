@@ -69,7 +69,14 @@ abstract class IntegrationTest {
 
     @BeforeEach
     fun cleanUp() {
-        listOf("claimed_games", "miner_instances", "registration_codes", "banned_ips", "users").forEach {
+        listOf(
+            "account_requests",
+            "claimed_games",
+            "miner_instances",
+            "registration_codes",
+            "banned_ips",
+            "users",
+        ).forEach {
             jdbc.sql("DELETE FROM $it").update()
         }
         jdbc.sql(DEFAULT_SETTINGS).update()

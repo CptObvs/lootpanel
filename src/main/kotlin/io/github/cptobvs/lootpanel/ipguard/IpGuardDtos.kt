@@ -24,4 +24,6 @@ data class ConnectedIpResponse(
     val firstSeen: Instant,
     val lastSeen: Instant,
     val requestCount: Int,
+    /** Who was logged in there last. */
+    val username: String? = null,
 )

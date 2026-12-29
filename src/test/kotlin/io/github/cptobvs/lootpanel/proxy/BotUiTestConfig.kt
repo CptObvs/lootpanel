@@ -4,7 +4,9 @@ import io.github.cptobvs.lootpanel.common.NotFoundException
 import io.github.cptobvs.lootpanel.security.TokenService
 import io.github.cptobvs.lootpanel.user.CurrentUser
 import io.github.cptobvs.lootpanel.user.User
+import io.github.cptobvs.lootpanel.user.UserActivity
 import io.github.cptobvs.lootpanel.user.UserRole
+import org.mockito.Mockito.mock
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration
 import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.boot.data.jpa.autoconfigure.DataJpaRepositoriesAutoConfiguration
@@ -36,6 +38,9 @@ class BotUiTestConfig {
 
     @Bean
     fun tokenService(): TokenService = FakeTokenService()
+
+    @Bean
+    fun userActivity(): UserActivity = mock(UserActivity::class.java)
 
     @Bean
     fun botWebSocket() = BotWebSocket()

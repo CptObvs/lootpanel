@@ -40,6 +40,7 @@ Fragt ein Store beim Abholen nach einem Captcha, zeigt das Panel „Captcha lös
 - **Laufzeit:** Ein Bot läuft 30 Tage und stoppt dann von selbst, damit vergessene Bots den Server nicht belasten. Sein Besitzer kann ihn vorher verlängern oder danach neu starten, Logins und Daten bleiben. Ein Neustart verlängert nicht. Die Dauer steht unter „Regeln“, leer heißt unbegrenzt.
 - **Regeln** gelten für alle: Bots pro Nutzer, Arbeitsspeicher pro Bot, Laufzeit, Such-Intervall, Anzahl der Backups. Sie stehen in der Datenbank, nicht mehr in der `.env`.
 - **Server** zeigt Backups, Speicherplatz, Besucher und das Log. Dort steht auch, welcher Admin was geändert hat.
+- **Speicherplatz:** Bots derselben Art teilen sich ein Programm, es liegt nur einmal auf der Platte. Alte Versionen verschwinden von selbst. Beim Stoppen leert LootPanel den Cache der Browser, die Logins bleiben.
 - **Aufräumen** entfernt die Container von Bots, die es nicht mehr gibt. Ihre Ordner mit den Logins landen in `data/instances/.removed` und werden erst nach 30 Tagen gelöscht. Taucht der Bot vorher durch ein Backup wieder auf, bekommt er beim nächsten Start seinen Ordner zurück.
 
 ## Updates
@@ -59,7 +60,7 @@ sudo docker compose up -d
 
 Selten ändert sich auch die `compose.yaml`. Vorher neu laden schadet nie: mit `sudo git pull --ff-only` in einem geklonten Ordner, sonst mit dem `curl` aus der [Installation](../README.md#installation).
 
-Alte Images von LootPanel löscht `sudo docker image prune`.
+Alte Images von LootPanel löscht es selbst, spätestens einen Tag nach dem Update.
 
 Mit `DOCKER_PULL_ON_START=false` bleiben auch bei der Prüfung alle Bot-Images, wie sie sind.
 
@@ -75,7 +76,9 @@ Jede Nacht landet eine Kopie der Datenbank in `data/backups`. Im Admin-Bereich u
 
 ## Passwort vergessen
 
-Ein Admin kann das Passwort anderer Nutzer in der Oberfläche zurücksetzen. Kommt auch der Admin nicht mehr hinein:
+Auf der Login-Seite kann man ein neues Passwort anfragen und dabei angeben, wohin es soll, etwa eine Mail-Adresse. Die Anfrage steht unter Admin → Nutzer. LootPanel verschickt nichts selbst: Der Admin setzt das Passwort zurück und schickt es von Hand. **Vorher prüfen, ob die Adresse wirklich zu dem Nutzer gehört,** denn anfragen kann jeder.
+
+Kommt auch der Admin nicht mehr hinein:
 
 1. In `.env` die Zeile `RESET_PASSWORD_FOR=admin` ergänzen (oder einen anderen Nutzernamen).
 2. `sudo docker compose up -d --wait` ausführen und das neue Passwort lesen: `sudo cat data/initial-password.txt`

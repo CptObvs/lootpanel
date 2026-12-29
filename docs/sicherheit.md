@@ -17,12 +17,14 @@
 - **Zugriff auf Docker hat nur ein kleiner Wächter** (`guard` in der `compose.yaml`). Er läuft als root, hat kein Netzwerk und nimmt nur Aufträge des Backends an: Bots starten, stoppen, löschen und ihre Ausgabe lesen. Image, Name, Ordner und Port prüft er, Netz, Nutzer und Rechte legt er selbst fest. Ein übernommenes Backend kann so keine anderen Container starten und keine fremden Ordner einbinden.
 - In die Ordner der Bots schreibt nur der Wächter. Das Backend kann sie lesen, bis auf die der Twitch-Drops-Miner. Aus denen gibt ihm der Wächter nur die Liste der Drops und die Größe.
 - Beim Start läuft einmal `setup` als root, ohne Netzwerk. Es gibt Dateien älterer Versionen an den neuen Nutzer weiter.
+- **Ohne Einladungscode** lässt sich nur ein Zugang anfragen. Er gilt erst, wenn ein Admin ihn freischaltet. Pro Netz sind zehn Anfragen am Tag möglich, insgesamt höchstens 50 offene für Zugänge und 50 für Passwörter. Dabei verrät LootPanel, ob ein Name schon vergeben ist, bei vergessenen Passwörtern nicht.
 - Fünf Aufrufe unbekannter Pfade in 60 Sekunden sperren eine IP für eine Stunde. Typische Scanner-Pfade wie `/.env` sperren sofort (`IP_BAN_*`).
 
 ## Was gespeichert wird
 
-- Die Datenbank enthält nur Nutzer samt Discord-Webhook, Einladungscodes, Bots samt Kick-Token, IP-Sperren, Regeln, eingelöste Codes und die Kanalpunkte: eine Zeile pro Streamer und Tag.
-- Besucher-IPs für den Admin-Bereich liegen nur im Arbeitsspeicher (höchstens 1.000). Mit der Regel „Länder der Besucher anzeigen“ fragt das Backend ihr Land bei ipwho.is ab; ohne sie nicht.
+- Die Datenbank enthält nur Nutzer samt Discord-Webhook und letztem Besuch, Einladungscodes, Bots samt Kick-Token, IP-Sperren, Regeln, eingelöste Codes und die Kanalpunkte: eine Zeile pro Streamer und Tag. Dazu kommen offene Anfragen nach Zugang oder Passwort (höchstens 30 Tage), die geöffneten Truhen und der Chat, dessen Nachrichten nach 30 Tagen gelöscht werden.
+- In der Rangliste und im Chat sehen alle Nutzer den Namen, das Level und die Beute der anderen, aber nicht deren Bots.
+- Besucher-IPs für den Admin-Bereich und der Name, der sich von dort zuletzt angemeldet hat, liegen nur im Arbeitsspeicher (höchstens 1.000). Mit der Regel „Länder der Besucher anzeigen“ fragt das Backend ihr Land bei ipwho.is ab; ohne sie nicht.
 - Für die Update-Prüfung fragt das Backend GitHub und die Docker-Registries ab. `UPDATE_CHECK_CRON=-` schaltet sie ab.
 - Bilder der Spiele holt das Backend bei Epic Games, GOG und Steam, einmal je Spiel, und speichert sie in `data/covers`. Der Browser fragt nur den eigenen Server. Die Listen der Gratisspiele bei Epic und der Kampagnen bei Kick ruft das Backend ohne Angaben zu Nutzern ab.
 - Geloggt werden nur Änderungen von Admins, keine anderen API-Aufrufe.

@@ -8,11 +8,26 @@ import io.github.cptobvs.lootpanel.user.toCurrentUser
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.mock.web.MockHttpServletResponse
+import java.time.Duration
 import kotlin.test.assertContains
 import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 class LiveEventTest : IntegrationTest() {
     @Autowired private lateinit var events: LiveEventService
+
+    @Test
+    fun `stops telling users who are blocked`() {
+        val alice = createUser("alice")
+        val admin = createUser("admin", UserRole.ADMIN)
+        val stream = events.subscribe(alice.toCurrentUser())
+        val received = MockHttpServletResponse()
+        val listener = Thread.ofVirtual().start { stream.writeTo(received) }
+        patch("/admin/users/${alice.id}/blocked", admin, """{"blocked": true}""").andExpect { status { isOk() } }
+        assertTrue(listener.join(Duration.ofSeconds(5)))
+        post("/chat", admin, """{"message": "Hi"}""").andExpect { status { isCreated() } }
+        assertFalse("event:" in received.contentAsString)
+    }
 
     private fun listen(user: User): MockHttpServletResponse {
         val received = MockHttpServletResponse()
@@ -39,5 +54,8 @@ class LiveEventTest : IntegrationTest() {
             assertContains(received.contentAsString, "event: instance\ndata: {\"id\":\"${bot.id}\"")
         }
         assertFalse("event:" in strangerEvents.contentAsString)
+
+        post("/chat", owner, """{"message": "Hi"}""").andExpect { status { isCreated() } }
+        eventually { assertContains(strangerEvents.contentAsString, "event: chat_message\ndata: {") }
     }
 }

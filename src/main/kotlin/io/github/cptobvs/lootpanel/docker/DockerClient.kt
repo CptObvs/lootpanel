@@ -20,6 +20,9 @@ interface DockerClient {
 
     fun deleteBuildCache()
 
+    /** Delete the versions of LootPanel that an update has replaced. */
+    fun deleteOldPanelImages()
+
     /** The downloaded version of an image, null if there is none. */
     fun findImage(image: String): LocalImage?
 
@@ -29,7 +32,7 @@ interface DockerClient {
     /** Write the files of a bot and start its container in the background, replacing one with the same name. */
     fun run(spec: ContainerSpec)
 
-    /** Stop a container but keep it, so that its output stays readable. */
+    /** Stop a container but keep it, so that its output stays readable. Empties the cache of its browsers. */
     fun stop(name: String)
 
     /** Kill and delete a container, if there is one. */

@@ -64,6 +64,8 @@ class FakeDockerClient(properties: AppProperties) : DockerClient {
 
     override fun deleteBuildCache() = Unit
 
+    override fun deleteOldPanelImages() = Unit
+
     override fun findImage(image: String) = images[image]
 
     override fun pull(image: String) {

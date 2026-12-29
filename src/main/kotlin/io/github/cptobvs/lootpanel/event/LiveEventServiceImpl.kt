@@ -1,10 +1,13 @@
 package io.github.cptobvs.lootpanel.event
 
+import io.github.cptobvs.lootpanel.chat.ChatMessageDeleted
+import io.github.cptobvs.lootpanel.chat.ChatMessageSent
 import io.github.cptobvs.lootpanel.common.EventStream
 import io.github.cptobvs.lootpanel.common.ServerSentEvent
 import io.github.cptobvs.lootpanel.instance.InstanceChanged
 import io.github.cptobvs.lootpanel.instance.InstanceDeleted
 import io.github.cptobvs.lootpanel.instance.InstanceMapper
+import io.github.cptobvs.lootpanel.user.AccessChanged
 import io.github.cptobvs.lootpanel.user.CurrentUser
 import org.springframework.stereotype.Service
 import org.springframework.transaction.event.TransactionalEventListener
@@ -30,13 +33,33 @@ class LiveEventServiceImpl(private val mapper: InstanceMapper, private val json:
     fun onDeleted(event: InstanceDeleted) =
         publish(event.userId, EventType.INSTANCE_DELETED, mapOf("id" to event.instanceId))
 
-    private fun publish(ownerId: String, type: EventType, data: Any) {
+    @TransactionalEventListener
+    fun onSent(event: ChatMessageSent) = publish(null, EventType.CHAT_MESSAGE, event.message)
+
+    @TransactionalEventListener
+    fun onDeleted(event: ChatMessageDeleted) = publish(null, EventType.CHAT_MESSAGE_DELETED, event)
+
+    /** Browsers connect again if they are still allowed to. */
+    @TransactionalEventListener(fallbackExecution = true)
+    fun onAccessChanged(event: AccessChanged) {
+        subscribers.filterValues { it.id == event.userId }.keys.forEach {
+            subscribers -= it
+            it.close()
+        }
+    }
+
+    /** Without an owner, it is for everyone. */
+    private fun publish(ownerId: String?, type: EventType, data: Any) {
         val event = ServerSentEvent(json.writeValueAsString(data), type.value)
-        subscribers.forEach { (stream, user) -> if (user.canAccessBotsOf(ownerId)) stream.offer(event) }
+        subscribers.forEach { (stream, user) ->
+            if (ownerId == null || user.canAccessBotsOf(ownerId)) stream.offer(event)
+        }
     }
 
     private enum class EventType(val value: String) {
         INSTANCE("instance"),
         INSTANCE_DELETED("instance_deleted"),
+        CHAT_MESSAGE("chat_message"),
+        CHAT_MESSAGE_DELETED("chat_message_deleted"),
     }
 }

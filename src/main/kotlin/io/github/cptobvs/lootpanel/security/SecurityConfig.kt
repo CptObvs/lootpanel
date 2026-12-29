@@ -2,6 +2,7 @@ package io.github.cptobvs.lootpanel.security
 
 import io.github.cptobvs.lootpanel.common.ProblemWriter
 import io.github.cptobvs.lootpanel.user.Permission
+import io.github.cptobvs.lootpanel.user.UserActivity
 import jakarta.servlet.DispatcherType
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
@@ -42,6 +43,7 @@ class SecurityConfig {
     fun apiSecurity(
         http: HttpSecurity,
         tokens: TokenService,
+        activity: UserActivity,
         problems: ProblemWriter,
     ): SecurityFilterChain {
         http {
@@ -52,6 +54,8 @@ class SecurityConfig {
                 authorize(HttpMethod.GET, "/covers/*", permitAll)
                 authorize(HttpMethod.POST, "/auth/token", permitAll)
                 authorize(HttpMethod.POST, "/auth/register", permitAll)
+                authorize(HttpMethod.POST, "/auth/request-access", permitAll)
+                authorize(HttpMethod.POST, "/auth/request-password", permitAll)
                 // Spring answers them like GET, which would start streams that nobody reads.
                 authorize(HttpMethod.HEAD, "/**", denyAll)
                 authorize("/admin/users/**", hasAuthority(Permission.MANAGE_USERS.name))
@@ -59,7 +63,7 @@ class SecurityConfig {
                 authorize("/admin/**", hasAuthority(Permission.MANAGE_SERVER.name))
                 authorize(anyRequest, authenticated)
             }
-            addFilterBefore<UsernamePasswordAuthenticationFilter>(TokenAuthenticationFilter(tokens))
+            addFilterBefore<UsernamePasswordAuthenticationFilter>(TokenAuthenticationFilter(tokens, activity))
             // Tokens are sent in a header, which other sites cannot do.
             csrf { disable() }
             formLogin { disable() }

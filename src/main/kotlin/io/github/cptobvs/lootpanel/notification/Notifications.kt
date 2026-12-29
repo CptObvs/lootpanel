@@ -48,6 +48,16 @@ data class ServerProblems(val names: List<String>) : Notification {
     override val german get() = "🚨 Der Server hat Probleme: ${names.joinToString()}. Mehr steht im Admin-Bereich."
 }
 
+data class AccessRequested(val username: String) : Notification {
+    override val text get() = "🙋 $username would like to have an account. The admin area shows the request."
+    override val german get() = "🙋 $username möchte einen Zugang. Die Anfrage steht im Admin-Bereich."
+}
+
+data class PasswordRequested(val username: String) : Notification {
+    override val text get() = "🔑 $username has forgotten the password. The admin area shows the request."
+    override val german get() = "🔑 $username hat das Passwort vergessen. Die Anfrage steht im Admin-Bereich."
+}
+
 data object TestNotification : Notification {
     override val text = "✅ LootPanel notifications work."
     override val german = "✅ Die Benachrichtigungen funktionieren."

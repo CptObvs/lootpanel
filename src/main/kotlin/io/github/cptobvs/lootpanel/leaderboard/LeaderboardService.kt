@@ -1,6 +1,11 @@
 package io.github.cptobvs.lootpanel.leaderboard
 
 interface LeaderboardService {
-    /** Everyone whose bots have collected something. */
+    /** Everyone who has collected something. */
     fun entries(): List<LeaderboardEntry>
+
+    fun chest(userId: String): ChestResponse
+
+    /** Opens today's chest. Opening it again changes nothing. */
+    fun openChest(userId: String): ChestResponse
 }

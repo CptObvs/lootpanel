@@ -7,6 +7,7 @@ import io.github.cptobvs.lootpanel.instance.InstanceService
 import io.github.cptobvs.lootpanel.notification.PushSubscriptionRepository
 import io.github.cptobvs.lootpanel.settings.SettingsService
 import org.slf4j.LoggerFactory
+import org.springframework.context.ApplicationEventPublisher
 import org.springframework.security.crypto.password.PasswordEncoder
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -22,6 +23,7 @@ class UserServiceImpl(
     private val settings: SettingsService,
     private val clock: Clock,
     private val pushSubscriptions: PushSubscriptionRepository,
+    private val events: ApplicationEventPublisher,
 ) : UserService {
     private val logger = LoggerFactory.getLogger(javaClass)
 
@@ -41,6 +43,7 @@ class UserServiceImpl(
     @Transactional
     override fun updateRole(userId: String, role: UserRole): UserResponse {
         if (role != UserRole.ADMIN) requireOtherAdmin(userId)
+        events.publishEvent(AccessChanged(userId))
         return change(userId) { it.role = role }
     }
 
@@ -56,7 +59,10 @@ class UserServiceImpl(
             if (blocked) requireOtherAdmin(userId)
             change(userId) { it.blocked = blocked }
         }
-        if (blocked) instances.stopAllOf(userId)
+        if (blocked) {
+            events.publishEvent(AccessChanged(userId))
+            instances.stopAllOf(userId)
+        }
         return user
     }
 
@@ -65,6 +71,7 @@ class UserServiceImpl(
         val password = PasswordGenerator.generate()
         change(userId) { it.changePassword(passwordEncoder.encode(password)!!) }
         pushSubscriptions.deleteAll(userId)
+        events.publishEvent(AccessChanged(userId))
         return password
     }
 
@@ -75,6 +82,7 @@ class UserServiceImpl(
         // Not in one transaction: stopping containers takes too long to block the database.
         instances.deleteAllOf(userId)
         users.deleteById(userId)
+        events.publishEvent(AccessChanged(userId))
         logger.info("Deleted user {}", userId)
     }
 

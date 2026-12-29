@@ -85,6 +85,7 @@ class GuardTest : IntegrationTest() {
         guard.remove(name)
         guard.setFolderAside(name)
         guard.deleteOldFolders()
+        guard.deleteOldPanelImages()
         assertFalse(folder.exists())
         assertEquals(5, guard.setAsideBytes())
         guard.run(spec)
@@ -121,6 +122,27 @@ class GuardTest : IntegrationTest() {
             assertContains(Channels.newInputStream(it).readLimitedLine().decodeToString(), "invalid")
         }
         assertEquals("29.0", guard.version())
+    }
+
+    @Test
+    fun `empties browser caches but keeps logins and never follows links`() {
+        val folders = BotFolders(properties.instancesDir)
+        val browser = folders.of(name).resolve("data/browser")
+        val outside = Files.createTempDirectory("outside")
+        val other = outside.resolve("Cache/file").apply { parent.createDirectories() }.apply { writeText("x") }
+        val cached = listOf("epic/Default/Cache/a", "epic/Default/Code Cache/js/b", "epic/component_crx_cache/c")
+            .map(browser::resolve)
+        val login = browser.resolve("epic/Default/Cookies")
+        cached.plusElement(login).forEach { it.apply { parent.createDirectories() }.writeText("x") }
+        browser.resolve("gog").createDirectories().resolve("Default").createSymbolicLinkPointingTo(outside)
+        browser.resolve("steam").createSymbolicLinkPointingTo(outside)
+        folders.deleteCaches(name)
+        assertTrue(cached.none { it.exists() })
+        assertTrue(login.exists())
+        assertTrue(other.exists())
+
+        folders.delete(name)
+        folders.deleteCaches(name)
     }
 
     @Test

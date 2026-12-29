@@ -3,6 +3,7 @@ package io.github.cptobvs.lootpanel.ipguard
 import io.github.cptobvs.lootpanel.common.BoundedMap
 import io.github.cptobvs.lootpanel.common.isPublicIp
 import io.github.cptobvs.lootpanel.settings.SettingsService
+import io.github.cptobvs.lootpanel.user.UserRepository
 import org.springframework.core.task.AsyncTaskExecutor
 import org.springframework.stereotype.Service
 import java.time.Clock
@@ -14,8 +15,10 @@ class VisitorServiceImpl(
     private val applicationTaskExecutor: AsyncTaskExecutor,
     private val clock: Clock,
     private val settings: SettingsService,
+    private val users: UserRepository,
 ) : VisitorService {
     private val visitors = BoundedMap<String, ConnectedIpResponse>(MAX_VISITORS)
+    private val userIds = BoundedMap<String, String>(MAX_VISITORS)
 
     override fun record(ipAddress: String) {
         val isNew = synchronized(visitors) {
@@ -30,7 +33,15 @@ class VisitorServiceImpl(
         }
     }
 
-    override fun list() = synchronized(visitors) { visitors.values.toList() }.sortedByDescending { it.lastSeen }
+    override fun recordUser(ipAddress: String, userId: String) {
+        synchronized(visitors) { userIds[ipAddress] = userId }
+    }
+
+    override fun list(): List<ConnectedIpResponse> {
+        val (known, userIds) = synchronized(visitors) { visitors.values.toList() to userIds.toMap() }
+        val names = users.findAllById(userIds.values.toSet()).associate { it.id to it.username }
+        return known.map { it.copy(username = names[userIds[it.ipAddress]]) }.sortedByDescending { it.lastSeen }
+    }
 
     private fun lookUpCountry(ipAddress: String) {
         val country = countries.find(ipAddress) ?: return

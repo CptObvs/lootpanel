@@ -47,10 +47,11 @@ class StorageServiceImpl(
     }
 
     @Scheduled(initialDelay = 1, fixedDelay = DAY, timeUnit = TimeUnit.HOURS)
-    override fun deleteOldFolders() = try {
+    override fun deleteOld() = try {
         docker.deleteOldFolders()
+        docker.deleteOldPanelImages()
     } catch (e: DockerException) {
-        logger.warn("Could not delete old folders: {}", e.message)
+        logger.warn("Could not delete old folders and images: {}", e.message)
     }
 
     private fun sizeOf(instanceId: String) = docker.folderSize(Instance.containerName(instanceId))

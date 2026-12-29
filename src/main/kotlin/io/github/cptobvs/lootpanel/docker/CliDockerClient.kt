@@ -6,6 +6,7 @@ import io.github.cptobvs.lootpanel.common.runCommand
 import io.github.cptobvs.lootpanel.common.startCommand
 import io.github.cptobvs.lootpanel.config.AppProperties
 import io.github.cptobvs.lootpanel.instance.Instance
+import io.github.cptobvs.lootpanel.update.PanelComponent
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
 import tools.jackson.databind.json.JsonMapper
@@ -44,6 +45,12 @@ class CliDockerClient(private val properties: AppProperties, private val json: J
         docker("builder", "prune", "--all", "--force", timeout = PRUNE_TIMEOUT)
     }
 
+    /** Without `--all`, Docker only deletes images that have neither a tag nor a container. */
+    override fun deleteOldPanelImages() = PanelComponent.entries.forEach {
+        val repository = "https://github.com/${it.repository.owner}/${it.repository.name}"
+        docker("image", "prune", "--force", "--filter", "label=$SOURCE_LABEL=$repository", timeout = PRUNE_TIMEOUT)
+    }
+
     override fun pull(image: String) {
         rules.checkBotImage(image)
         val previous = findImage(image)?.id
@@ -67,6 +74,11 @@ class CliDockerClient(private val properties: AppProperties, private val json: J
         val arguments = listOf("stop", "--time", timeout.toSeconds().toString(), name)
         val result = execute(arguments, timeout + COMMAND_TIMEOUT)
         if (!result.successful && !result.isNotFound) throw DockerException(result.errors)
+        try {
+            folders.deleteCaches(name)
+        } catch (e: DockerException) {
+            logger.warn("{}: {}", name, e.message) // The bot has stopped nevertheless.
+        }
     }
 
     override fun remove(name: String) {
@@ -100,10 +112,12 @@ class CliDockerClient(private val properties: AppProperties, private val json: J
         return folders.readDropHistory(name)
     }
 
-    /** An image without a tag is an old version. Docker refuses to delete it while a container uses it. */
+    /**
+     * The image of a bot is an old version if the configuration does not lead to it any more. It still has a tag
+     * if the configuration has changed. Docker refuses to delete it while a container uses it.
+     */
     private fun removeIfReplaced(imageId: String) {
-        val tags = execute(listOf("image", "inspect", "--format", "{{len .RepoTags}}", imageId))
-        if (tags.output == "0") execute(listOf("rmi", imageId))
+        if (rules.botImages.none { findImage(it)?.id == imageId }) execute(listOf("rmi", imageId))
     }
 
     override fun inspect(names: Collection<String>): Map<String, ContainerState> {
@@ -189,6 +203,7 @@ class CliDockerClient(private val properties: AppProperties, private val json: J
         val COMMAND_TIMEOUT: Duration = Duration.ofSeconds(30)
         val RUN_TIMEOUT: Duration = Duration.ofMinutes(1)
         val PRUNE_TIMEOUT: Duration = Duration.ofMinutes(5)
+        const val SOURCE_LABEL = "org.opencontainers.image.source"
         const val NO_SUCH = "no such"
         const val SOCKET = "/var/run/docker.sock"
         const val MAX_ANSWER_BYTES = 256 * 1024

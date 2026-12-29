@@ -7,6 +7,7 @@ import org.springframework.stereotype.Service
 import org.springframework.web.client.RestClient
 import org.springframework.web.client.RestClientException
 import java.net.URI
+import java.nio.file.StandardCopyOption.ATOMIC_MOVE
 import java.security.MessageDigest
 import java.time.Clock
 import java.time.Duration
@@ -68,7 +69,7 @@ class CoverServiceImpl(
             val content = sources.firstNotNullOfOrNull { it.find(game) }?.let(::fetch) ?: ByteArray(0)
             folder.createDirectories()
             // Each request has its own, as several may look for the same picture.
-            createTempFile(folder, id, ".unfinished").apply { writeBytes(content) }.moveTo(file, overwrite = true)
+            createTempFile(folder, id, ".unfinished").apply { writeBytes(content) }.moveTo(file, ATOMIC_MOVE)
             return content
         } catch (e: RestClientException) {
             logger.debug("No picture for {}: {}", game.title, e.message)

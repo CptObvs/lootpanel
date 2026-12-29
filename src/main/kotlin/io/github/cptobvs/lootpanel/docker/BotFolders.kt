@@ -1,6 +1,7 @@
 package io.github.cptobvs.lootpanel.docker
 
 import io.github.cptobvs.lootpanel.bot.BotFiles
+import io.github.cptobvs.lootpanel.bot.GameStore
 import io.github.cptobvs.lootpanel.instance.Instance
 import java.io.IOException
 import java.nio.file.FileVisitResult
@@ -65,6 +66,31 @@ class BotFolders(private val instancesDir: Path) {
             folder.resolve(file.name).also(Path::deleteIfExists).writeText(file.content)
         }
     }
+
+    /**
+     * Whatever browsers load again when they need it. Logins and settings stay. Only while the bot is not running,
+     * and never through a link.
+     */
+    fun deleteCaches(containerName: String) = translateErrors("empty the browser cache of the bot") {
+        val browsers = of(containerName).resolve(BotFiles.DATA_DIRECTORY).resolve("browser")
+        if (browsers.isRealFolder() && browsers.parent.isRealFolder()) {
+            // Not a list of the folder, as the bot decides how much is in there.
+            val profiles = GameStore.entries.map { browsers.resolve(it.browserProfile) }
+            profiles.filter { it.isRealFolder() }.forEach { profile ->
+                val caches = PROFILE_CACHES.map(profile::resolve) +
+                    PAGE_CACHES.map(profile.resolve("Default")::resolve)
+                caches.filter { it.isRealFolder() && it.parent.isRealFolder() }.forEach(::deleteCache)
+            }
+        }
+    }
+
+    private fun deleteCache(folder: Path) = try {
+        folder.deleteRecursively()
+    } catch (_: StackOverflowError) {
+        throw DockerException("The browser cache $folder is nested too deeply")
+    }
+
+    private fun Path.isRealFolder() = isDirectory(NOFOLLOW_LINKS)
 
     fun delete(containerName: String) = translateErrors("delete the folder of the bot") {
         of(containerName).deleteRecursively()
@@ -145,6 +171,10 @@ class BotFolders(private val instancesDir: Path) {
     }
 
     private companion object {
+        /** Models and add-ons that Chromium downloads for itself. */
+        val PROFILE_CACHES =
+            listOf("optimization_guide_model_store", "component_crx_cache", "WasmTtsEngine", "OnDeviceHeadSuggestModel")
+        val PAGE_CACHES = listOf("Cache", "Code Cache")
         const val DROP_HISTORY = "drop_history.json"
         val KEEP_REMOVED: Duration = Duration.ofDays(30)
         val OWNER_ONLY = PosixFilePermissions.fromString("rwx------")

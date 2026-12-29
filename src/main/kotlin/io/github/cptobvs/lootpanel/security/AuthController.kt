@@ -50,4 +50,11 @@ class AuthController(private val authService: AuthService) {
         @Valid @RequestBody body: ChangePasswordRequest,
     ) =
         authService.changePassword(user.id, body)
+
+    @PostMapping("/change-username")
+    fun changeUsername(
+        @AuthenticationPrincipal user: CurrentUser,
+        @Valid @RequestBody body: ChangeUsernameRequest,
+    ) =
+        authService.changeUsername(user.id, body.username)
 }

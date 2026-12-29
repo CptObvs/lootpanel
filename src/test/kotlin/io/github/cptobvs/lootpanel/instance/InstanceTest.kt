@@ -743,6 +743,9 @@ class InstanceTest : IntegrationTest() {
         )
             .params(points.id, points.id).update()
 
+        // Makes the server forget the leaderboard of other tests.
+        post("/leaderboard/chest", createUser("carol"))
+        jdbc.sql("DELETE FROM opened_chests").update()
         get("/leaderboard", null).andExpect { status { isUnauthorized() } }
         get("/leaderboard", user).andExpect {
             jsonPath("$.length()") { value(1) }
@@ -751,6 +754,10 @@ class InstanceTest : IntegrationTest() {
             jsonPath("$[0].total.points") { value(300) }
             jsonPath("$[0].last_thirty_days.games") { value(1) }
             jsonPath("$[0].last_thirty_days.points") { value(50) }
+            // Two games, and 2 for the 250 points of 2020. The 50 of today are not enough.
+            jsonPath("$[0].total.xp") { value(102) }
+            jsonPath("$[0].level.number") { value(2) }
+            jsonPath("$[0].stores") { value(1) }
         }
     }
 

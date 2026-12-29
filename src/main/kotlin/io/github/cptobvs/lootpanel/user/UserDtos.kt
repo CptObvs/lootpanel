@@ -22,6 +22,8 @@ data class UserResponse(
     val maxBots: Int?,
     /** Limit for this user only. Null if the limit from the settings applies. */
     val ownMaxBots: Int?,
+    /** To within a few minutes. */
+    val lastSeenAt: Instant?,
 )
 
 data class CreateUserRequest(
@@ -58,4 +60,5 @@ fun User.toResponse(settings: SettingsDto) = UserResponse(
     notificationsEnabled = discordWebhook != null,
     maxBots = maxBots(settings),
     ownMaxBots = maxBots,
+    lastSeenAt = lastSeenAt,
 )

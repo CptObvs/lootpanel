@@ -71,6 +71,7 @@ class GuardServer(private val socket: Path, private val docker: DockerClient, pr
         GuardOperation.CONTAINER_NAMES -> docker.containerNames()
         GuardOperation.BUILD_CACHE_BYTES -> docker.buildCacheBytes()
         GuardOperation.DELETE_BUILD_CACHE -> docker.deleteBuildCache().let { null }
+        GuardOperation.DELETE_OLD_PANEL_IMAGES -> docker.deleteOldPanelImages().let { null }
         GuardOperation.FIND_IMAGE -> docker.findImage(requireNotNull(request.image))
         GuardOperation.PULL -> docker.pull(requireNotNull(request.image)).let { null }
         GuardOperation.RUN -> docker.run(requireNotNull(request.spec)).let { null }

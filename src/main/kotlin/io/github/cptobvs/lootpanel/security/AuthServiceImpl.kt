@@ -1,5 +1,7 @@
 package io.github.cptobvs.lootpanel.security
 
+import io.github.cptobvs.lootpanel.accountrequest.AccountRequestRepository
+import io.github.cptobvs.lootpanel.accountrequest.AccountRequestType
 import io.github.cptobvs.lootpanel.common.BadRequestException
 import io.github.cptobvs.lootpanel.common.ForbiddenException
 import io.github.cptobvs.lootpanel.common.PasswordGenerator
@@ -10,11 +12,15 @@ import io.github.cptobvs.lootpanel.common.visitorNetwork
 import io.github.cptobvs.lootpanel.invite.InviteCodeService
 import io.github.cptobvs.lootpanel.notification.PushSubscriptionRepository
 import io.github.cptobvs.lootpanel.settings.SettingsService
+import io.github.cptobvs.lootpanel.user.AccessChanged
 import io.github.cptobvs.lootpanel.user.InitialPasswordFile
 import io.github.cptobvs.lootpanel.user.User
 import io.github.cptobvs.lootpanel.user.UserRepository
+import io.github.cptobvs.lootpanel.user.UserResponse
 import io.github.cptobvs.lootpanel.user.add
+import io.github.cptobvs.lootpanel.user.rename
 import io.github.cptobvs.lootpanel.user.toResponse
+import org.springframework.context.ApplicationEventPublisher
 import org.springframework.security.crypto.password.PasswordEncoder
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -33,6 +39,8 @@ class AuthServiceImpl(
     private val clock: Clock,
     private val settings: SettingsService,
     private val pushSubscriptions: PushSubscriptionRepository,
+    private val events: ApplicationEventPublisher,
+    private val accountRequests: AccountRequestRepository,
 ) : AuthService {
     private val attempts = SlidingWindow(ATTEMPT_WINDOW, clock)
 
@@ -43,7 +51,14 @@ class AuthServiceImpl(
     override fun login(username: String, password: String, ipAddress: String): TokenResponse {
         limitAttempts(visitorNetwork(ipAddress))
         val user = users.findByUsername(username)
-        val matches = passwordEncoder.matches(password, user?.passwordHash ?: unknownUserHash)
+        val pending = if (user == null) {
+            accountRequests.findFirstByTypeAndUsernameIgnoreCase(AccountRequestType.ACCESS, username)
+        } else {
+            null
+        }
+        val hash = user?.passwordHash ?: pending?.passwordHash ?: unknownUserHash
+        val matches = passwordEncoder.matches(password, hash)
+        if (pending != null && matches) throw ForbiddenException("An admin still has to approve your account")
         if (user == null || !matches) throw UnauthorizedException("Invalid username or password")
         if (user.blocked) throw ForbiddenException("This account is blocked")
         return TokenResponse(tokens.createAccessToken(user), user)
@@ -71,7 +86,14 @@ class AuthServiceImpl(
             users.findLockedById(userId)!!.apply { changePassword(newHash) }
         }
         initialPassword.deleteIfContains(request.currentPassword)
+        events.publishEvent(AccessChanged(userId))
         return TokenResponse(tokens.createAccessToken(user), user)
+    }
+
+    @Transactional
+    override fun changeUsername(userId: String, username: String): UserResponse {
+        limitAttempts(userId)
+        return users.rename(users.findLockedById(userId)!!, username).toResponse(settings.get())
     }
 
     @Transactional(readOnly = true)

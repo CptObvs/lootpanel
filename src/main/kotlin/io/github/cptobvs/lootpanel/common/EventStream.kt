@@ -38,6 +38,12 @@ class EventStream(private val onClose: () -> Unit = {}) {
         while (!closed && !queue.offer(Message.End, 1, TimeUnit.SECONDS)) continue
     }
 
+    /** End the response at once. */
+    fun close() {
+        closed = true
+        queue.offer(Message.End) // Wakes up the one who waits for events.
+    }
+
     /** Write the events until the stream ends or the browser disconnects. Blocks, which is cheap for virtual threads. */
     fun writeTo(response: HttpServletResponse) {
         response.contentType = MediaType.TEXT_EVENT_STREAM_VALUE

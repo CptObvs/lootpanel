@@ -27,6 +27,7 @@ enum class GuardOperation {
     CONTAINER_NAMES,
     BUILD_CACHE_BYTES,
     DELETE_BUILD_CACHE,
+    DELETE_OLD_PANEL_IMAGES,
     FIND_IMAGE,
     PULL,
     RUN,

@@ -39,6 +39,10 @@ data class ChangePasswordRequest(
     @field:NewPassword val newPassword: String,
 )
 
+data class ChangeUsernameRequest(
+    @field:Pattern(regexp = USERNAME_PATTERN, message = USERNAME_MESSAGE) val username: String,
+)
+
 data class TokenResponse(val accessToken: String, val tokenType: String, val userId: String, val username: String) {
     constructor(token: String, user: User) : this(token, BEARER, user.id, user.username)
 

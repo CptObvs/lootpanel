@@ -10,5 +10,8 @@ interface AuthService {
     /** Change the password and log out everywhere. The returned token replaces the current one. */
     fun changePassword(userId: String, request: ChangePasswordRequest): TokenResponse
 
+    /** The user stays logged in, but needs the new name for the next login. */
+    fun changeUsername(userId: String, username: String): UserResponse
+
     fun profile(userId: String): UserResponse
 }
