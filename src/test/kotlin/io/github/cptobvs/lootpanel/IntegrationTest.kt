@@ -6,6 +6,9 @@ import io.github.cptobvs.lootpanel.config.AppProperties
 import io.github.cptobvs.lootpanel.instance.Instance
 import io.github.cptobvs.lootpanel.instance.InstanceRepository
 import io.github.cptobvs.lootpanel.notification.DiscordClient
+import io.github.cptobvs.lootpanel.notification.PushClient
+import io.github.cptobvs.lootpanel.notification.PushResult
+import io.github.cptobvs.lootpanel.notification.PushSubscription
 import io.github.cptobvs.lootpanel.security.TokenService
 import io.github.cptobvs.lootpanel.user.User
 import io.github.cptobvs.lootpanel.user.UserRepository
@@ -48,6 +51,8 @@ abstract class IntegrationTest {
 
     @Autowired lateinit var discord: FakeDiscordClient
 
+    @Autowired lateinit var push: FakePushClient
+
     @Autowired lateinit var dump: FakeDump
 
     @Autowired lateinit var users: UserRepository
@@ -71,6 +76,7 @@ abstract class IntegrationTest {
         docker.reset()
         dump.restored.clear()
         discord.messages.clear()
+        push.reset()
     }
 
     protected fun createUser(name: String, role: UserRole = UserRole.USER): User =
@@ -109,6 +115,10 @@ abstract class IntegrationTest {
 
         @Bean
         @Primary
+        fun fakePush() = FakePushClient()
+
+        @Bean
+        @Primary
         fun fakeDump() = FakeDump()
     }
 
@@ -134,6 +144,22 @@ abstract class IntegrationTest {
         val messages = CopyOnWriteArrayList<String>()
 
         override fun send(webhookUrl: String, text: String) = messages.add(text)
+    }
+
+    class FakePushClient : PushClient {
+        val messages = CopyOnWriteArrayList<String>()
+
+        @Volatile var result = PushResult.SENT
+
+        fun reset() {
+            messages.clear()
+            result = PushResult.SENT
+        }
+
+        override fun send(subscription: PushSubscription, message: ByteArray): PushResult {
+            messages += message.decodeToString()
+            return result
+        }
     }
 
     companion object {

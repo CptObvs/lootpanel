@@ -32,6 +32,9 @@ class FakeDockerClient(properties: AppProperties) : DockerClient {
 
     @Volatile var stopError: String? = null
 
+    /** Called while a container stops. */
+    @Volatile var onStop: () -> Unit = {}
+
     /** Called while a container starts. */
     @Volatile var onRun: () -> Unit = {}
 
@@ -43,6 +46,7 @@ class FakeDockerClient(properties: AppProperties) : DockerClient {
         pullError = null
         stopError = null
         onRun = {}
+        onStop = {}
         daemonError = null
     }
 
@@ -77,6 +81,7 @@ class FakeDockerClient(properties: AppProperties) : DockerClient {
     }
 
     override fun stop(name: String) {
+        onStop()
         stopError?.let { throw DockerException(it) }
         states.computeIfPresent(name) { _, state -> state.copy(phase = ContainerPhase.STOPPED) }
     }

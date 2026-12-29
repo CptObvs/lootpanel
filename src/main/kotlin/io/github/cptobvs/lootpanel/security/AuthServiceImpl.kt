@@ -8,6 +8,7 @@ import io.github.cptobvs.lootpanel.common.TooManyRequestsException
 import io.github.cptobvs.lootpanel.common.UnauthorizedException
 import io.github.cptobvs.lootpanel.common.visitorNetwork
 import io.github.cptobvs.lootpanel.invite.InviteCodeService
+import io.github.cptobvs.lootpanel.notification.PushSubscriptionRepository
 import io.github.cptobvs.lootpanel.settings.SettingsService
 import io.github.cptobvs.lootpanel.user.InitialPasswordFile
 import io.github.cptobvs.lootpanel.user.User
@@ -31,6 +32,7 @@ class AuthServiceImpl(
     private val transaction: TransactionTemplate,
     private val clock: Clock,
     private val settings: SettingsService,
+    private val pushSubscriptions: PushSubscriptionRepository,
 ) : AuthService {
     private val attempts = SlidingWindow(ATTEMPT_WINDOW, clock)
 
@@ -64,7 +66,10 @@ class AuthServiceImpl(
             throw BadRequestException("Current password is incorrect")
         }
         val newHash = passwordEncoder.encode(request.newPassword)!!
-        val user = transaction.execute { users.findLockedById(userId)!!.apply { changePassword(newHash) } }
+        val user = transaction.execute {
+            pushSubscriptions.deleteAll(userId)
+            users.findLockedById(userId)!!.apply { changePassword(newHash) }
+        }
         initialPassword.deleteIfContains(request.currentPassword)
         return TokenResponse(tokens.createAccessToken(user), user)
     }

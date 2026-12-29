@@ -35,6 +35,7 @@ class InstanceMapper(
             games = instance.games,
             dropsOnly = instance.dropsOnly.takeIf { instance.type == BotType.KICK_DROPS },
             waitsForDrops = instance.status == InstanceStatus.STOPPED && instance.waitsForDrops,
+            retryAt = instance.retryAt.takeIf { instance.status == InstanceStatus.STOPPED },
             pointsSettings = instance.pointsSettings,
             claimSettings = instance.claimSettings,
             shortestIntervalHours = instance.claimSettings?.let { settings.get().gamesIntervalHours },

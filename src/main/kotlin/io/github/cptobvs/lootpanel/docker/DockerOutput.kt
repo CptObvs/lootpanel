@@ -15,7 +15,7 @@ object DockerOutput {
 
     const val STATE_FORMAT =
         "{{.Name}}$SEPARATOR{{.State.Status}}$SEPARATOR{{.State.ExitCode}}$SEPARATOR{{.RestartCount}}" +
-            "$SEPARATOR{{.Image}}"
+            "$SEPARATOR{{.Image}}$SEPARATOR{{if .State.Health}}{{.State.Health.Status}}{{end}}"
     const val STATS_FORMAT = "{{.Name}}$SEPARATOR{{.CPUPerc}}$SEPARATOR{{.MemUsage}}"
 
     const val DISK_USAGE_FORMAT = "{{.Type}}$SEPARATOR{{.Size}}"
@@ -26,13 +26,19 @@ object DockerOutput {
         lines.lines().firstOrNull { it.startsWith(BUILD_CACHE) }?.let(SIZE::find)?.let(::parseSize) ?: 0
 
     fun parseState(line: String): ContainerState {
-        val (name, status, exitCode, restartCount, imageId) = line.split(SEPARATOR)
+        val fields = line.split(SEPARATOR)
+        val (name, status, exitCode, restartCount, imageId) = fields
         val phase = when (status) {
             "running" -> ContainerPhase.RUNNING
             "restarting" -> ContainerPhase.RESTARTING
             else -> ContainerPhase.STOPPED
         }
-        return ContainerState(name.removePrefix("/"), phase, exitCode.toInt(), restartCount.toInt(), imageId)
+        val healthy = when (fields.last()) {
+            "healthy" -> true
+            "unhealthy" -> false
+            else -> null
+        }
+        return ContainerState(name.removePrefix("/"), phase, exitCode.toInt(), restartCount.toInt(), imageId, healthy)
     }
 
     /** Parse e.g. `miner-1|1.25%|310.5MiB / 2GiB`. */

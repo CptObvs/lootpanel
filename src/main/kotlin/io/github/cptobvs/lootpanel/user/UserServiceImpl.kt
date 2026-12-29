@@ -4,6 +4,7 @@ import io.github.cptobvs.lootpanel.common.ConflictException
 import io.github.cptobvs.lootpanel.common.NotFoundException
 import io.github.cptobvs.lootpanel.common.PasswordGenerator
 import io.github.cptobvs.lootpanel.instance.InstanceService
+import io.github.cptobvs.lootpanel.notification.PushSubscriptionRepository
 import io.github.cptobvs.lootpanel.settings.SettingsService
 import org.slf4j.LoggerFactory
 import org.springframework.security.crypto.password.PasswordEncoder
@@ -20,6 +21,7 @@ class UserServiceImpl(
     private val transaction: TransactionTemplate,
     private val settings: SettingsService,
     private val clock: Clock,
+    private val pushSubscriptions: PushSubscriptionRepository,
 ) : UserService {
     private val logger = LoggerFactory.getLogger(javaClass)
 
@@ -62,6 +64,7 @@ class UserServiceImpl(
     override fun resetPassword(userId: String): String {
         val password = PasswordGenerator.generate()
         change(userId) { it.changePassword(passwordEncoder.encode(password)!!) }
+        pushSubscriptions.deleteAll(userId)
         return password
     }
 

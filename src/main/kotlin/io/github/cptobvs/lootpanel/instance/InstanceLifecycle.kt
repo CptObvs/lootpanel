@@ -6,7 +6,7 @@ import io.github.cptobvs.lootpanel.bot.GameStore
 interface InstanceLifecycle {
     fun start(id: String): Instance
 
-    /** Also ends the waiting for drops. */
+    /** Also keeps a stopped bot from starting by itself. */
     fun stop(id: String): Instance
 
     fun restart(id: String): Instance
@@ -14,7 +14,10 @@ interface InstanceLifecycle {
     /** Start only the bot's browser with the login page of a store. A normal start or restart ends this. */
     fun openLogin(id: String, store: GameStore): Instance
 
-    /** Stop the bot because of an error and tell the user. Does nothing if it was started anew or stopped since [observed]. */
+    /**
+     * Stop the bot because of an error. It starts again by itself later, and the user is told once that is hopeless.
+     * Does nothing if the bot was started anew or stopped since [observed].
+     */
     fun fail(observed: Instance, error: String)
 
     /** Stop the bot because its time is over, under the same conditions, and tell the user. */
@@ -23,7 +26,7 @@ interface InstanceLifecycle {
     /** Stop the bot until there are drops for it, under the same conditions. */
     fun pause(observed: Instance)
 
-    /** Start a bot that waits for drops. If that fails, it goes on waiting. */
+    /** Start a bot that starts by itself: for drops, or after an error. If that fails, it tries again later. */
     fun resume(id: String): Instance
 
     /** Remove the container, the files and the database entry. */

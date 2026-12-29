@@ -4,6 +4,7 @@ import jakarta.persistence.LockModeType
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Lock
 import org.springframework.data.jpa.repository.Query
+import java.time.Instant
 
 interface InstanceRepository : JpaRepository<Instance, String> {
     /** Waits for other transactions that change this instance. */
@@ -18,6 +19,11 @@ interface InstanceRepository : JpaRepository<Instance, String> {
     fun findByStatus(status: InstanceStatus): List<Instance>
 
     fun findByStatusAndWaitsForDropsTrue(status: InstanceStatus): List<Instance>
+
+    /** Bots that failed and shall start again by now. */
+    fun findByStatusAndRetryAtBefore(status: InstanceStatus, time: Instant): List<Instance>
+
+    fun findByRetryAtNotNull(): List<Instance>
 
     fun findByStatusNot(status: InstanceStatus): List<Instance>
 

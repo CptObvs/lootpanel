@@ -75,6 +75,8 @@ data class InstanceResponse(
     val dropsOnly: Boolean?,
     /** The bot is stopped and starts by itself as soon as there are drops for it. */
     val waitsForDrops: Boolean,
+    /** When the bot starts again by itself after the error. Null if it does not. */
+    val retryAt: Instant?,
     /** Null for other types of bots, as are the settings for claiming. */
     val pointsSettings: PointsSettings?,
     val claimSettings: ClaimSettings?,

@@ -1,6 +1,7 @@
 package io.github.cptobvs.lootpanel.results
 
 import io.github.cptobvs.lootpanel.bot.BotType
+import io.github.cptobvs.lootpanel.bot.Bots
 import io.github.cptobvs.lootpanel.console.ConsoleService
 import io.github.cptobvs.lootpanel.instance.Instance
 import io.github.cptobvs.lootpanel.instance.InstanceChanged
@@ -10,6 +11,8 @@ import io.github.cptobvs.lootpanel.instance.InstanceWatcher
 import io.github.cptobvs.lootpanel.instance.LoginState
 import io.github.cptobvs.lootpanel.instance.StoreLogin
 import io.github.cptobvs.lootpanel.instance.StoreLogins
+import io.github.cptobvs.lootpanel.notification.StoreNeedsUser
+import io.github.cptobvs.lootpanel.notification.UserNotification
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Component
 import org.springframework.transaction.support.TransactionTemplate
@@ -23,6 +26,7 @@ class StoreLoginWatcher(
     private val logins: StoreLogins,
     private val instances: InstanceRepository,
     private val lifecycle: InstanceLifecycle,
+    private val bots: Bots,
     private val clock: Clock,
     private val events: ApplicationEventPublisher,
     private val transaction: TransactionTemplate,
@@ -32,7 +36,11 @@ class StoreLoginWatcher(
     override fun check(instance: Instance) {
         if (instance.loginStore != null) return endForgottenLogin(instance)
         val found = StoreLogins.find(console.recentLines(instance, RECENT_LINES), instance.stores)
+        val known = logins[instance].thatNeedUser()
         if (!logins.update(instance, found)) return
+        (found.thatNeedUser() - known).forEach {
+            events.publishEvent(UserNotification(instance.userId, StoreNeedsUser(bots.nameOf(instance), it.logName)))
+        }
         transaction.executeWithoutResult {
             val current = instances.findLockedById(instance.id) ?: return@executeWithoutResult
             val missed = found.storesIn(LoginState.MISSED)
@@ -49,6 +57,8 @@ class StoreLoginWatcher(
             val _ = lifecycle.restart(instance.id)
         }
     }
+
+    private fun List<StoreLogin>.thatNeedUser() = storesIn(LoginState.WAITING) + storesIn(LoginState.CAPTCHA)
 
     private fun List<StoreLogin>.storesIn(state: LoginState) =
         filter { it.state == state }.mapTo(mutableSetOf(), StoreLogin::store)

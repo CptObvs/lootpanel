@@ -126,7 +126,7 @@ class BotUiCheck(private val properties: BotUiProperties) : ServerCheck {
     override fun run() = CheckResult(if (properties.port == null) CheckLevel.WARNING else CheckLevel.OK)
 }
 
-/** Bots that crash or were stopped by an error. */
+/** Bots that crash or were stopped by an error, unless they start again by themselves. */
 @Component
 class BotsCheck(
     private val instances: InstanceRepository,
@@ -136,7 +136,8 @@ class BotsCheck(
     override val id = CheckId.BOTS
 
     override fun run(): CheckResult {
-        val broken = instances.findAllByOrderByCreatedAt().filter { it.lastError != null || it.id in crashingBots }
+        val broken = instances.findAllByOrderByCreatedAt()
+            .filter { (it.lastError != null && it.retryAt == null) || it.id in crashingBots }
         return CheckResult(if (broken.isEmpty()) CheckLevel.OK else CheckLevel.WARNING, broken.map(bots::nameOf))
     }
 }

@@ -36,6 +36,7 @@ Fragt ein Store beim Abholen nach einem Captcha, zeigt das Panel „Captcha lös
 ## Admin-Bereich
 
 - **Alles prüfen** testet auf einen Klick Docker, Datenbank, Speicherplatz, Arbeitsspeicher, Internet, Backups, Passwort, Bots und Updates. Das läuft auch jede Nacht.
+- **Selbstheilung:** Stürzt ein Bot immer wieder ab, reagiert er zehn Minuten nicht mehr oder verschwindet sein Container, startet LootPanel ihn neu: nach 1, 5, 15, 60 und 180 Minuten. Erst wenn das alles nichts hilft, bleibt er stehen, und sein Besitzer bekommt eine Nachricht. „Stoppen“ beendet die Versuche. Auch das Backend selbst startet neu, wenn es fünf Minuten lang nicht antwortet.
 - **Laufzeit:** Ein Bot läuft 30 Tage und stoppt dann von selbst, damit vergessene Bots den Server nicht belasten. Sein Besitzer kann ihn vorher verlängern oder danach neu starten, Logins und Daten bleiben. Ein Neustart verlängert nicht. Die Dauer steht unter „Regeln“, leer heißt unbegrenzt.
 - **Regeln** gelten für alle: Bots pro Nutzer, Arbeitsspeicher pro Bot, Laufzeit, Such-Intervall, Anzahl der Backups. Sie stehen in der Datenbank, nicht mehr in der `.env`.
 - **Server** zeigt Backups, Speicherplatz, Besucher und das Log. Dort steht auch, welcher Admin was geändert hat.
@@ -68,7 +69,7 @@ Jede Nacht landet eine Kopie der Datenbank in `data/backups`. Im Admin-Bereich u
 
 **Beim Zurückspielen** stoppt LootPanel vorher alle Bots und sichert den jetzigen Stand. Danach gelten die Passwörter, Rollen und Sperren aus dem Backup, und alle müssen sich neu anmelden. Die Bots startest du selbst wieder. Sperren und neue Passwörter, die seit dem Backup dazukamen, musst du noch einmal setzen.
 
-**Auf einen neuen Server umziehen:** dort installieren, `data/instances` und eine Datei aus `data/backups` in dieselben Ordner kopieren und das Backup im Admin-Bereich zurückspielen.
+**Auf einen neuen Server umziehen:** dort installieren, `data/instances`, `data/push-key` (falls vorhanden, für die Benachrichtigungen) und eine Datei aus `data/backups` an dieselben Stellen kopieren, `sudo docker compose restart api` ausführen und das Backup im Admin-Bereich zurückspielen.
 
 **Alles selbst sichern:** den Ordner `data` und die Datei `.env` an einen anderen Ort kopieren.
 

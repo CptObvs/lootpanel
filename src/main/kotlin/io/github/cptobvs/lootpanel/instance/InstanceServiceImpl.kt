@@ -117,7 +117,8 @@ class InstanceServiceImpl(
     override fun startAll(): BulkResponse {
         val blocked = users.findByBlockedTrue().mapTo(mutableSetOf(), User::getId)
         return changeAll(instances.findByStatus(InstanceStatus.STOPPED), lifecycle::start) {
-            it.userId !in blocked && bots.find(it.type) != null
+            // Those that wait for drops start in time by themselves.
+            it.userId !in blocked && bots.find(it.type) != null && !it.waitsForDrops
         }
     }
 
@@ -125,14 +126,12 @@ class InstanceServiceImpl(
 
     /** Those that run, and those that would start again by themselves. */
     private fun active() = instances.findByStatus(InstanceStatus.RUNNING) +
-        instances.findByStatusAndWaitsForDropsTrue(InstanceStatus.STOPPED)
+        instances.findByStatusAndWaitsForDropsTrue(InstanceStatus.STOPPED) + instances.findByRetryAtNotNull()
 
     override fun stopAllAndWait() {
         val end = System.nanoTime() + STOP_ALL_TIMEOUT.toNanos()
-        while (instances.existsByStatusNot(InstanceStatus.STOPPED)) {
-            if (System.nanoTime() >
-                end
-            ) {
+        while (instances.existsByStatusNot(InstanceStatus.STOPPED) || active().isNotEmpty()) {
+            if (System.nanoTime() > end) {
                 throw ConflictException("Not all bots could be stopped. Try again in a moment.")
             }
             // Again each time, because bots that are just starting can only be stopped afterwards.

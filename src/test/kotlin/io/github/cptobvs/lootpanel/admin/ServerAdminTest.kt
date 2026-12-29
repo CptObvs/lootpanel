@@ -102,7 +102,12 @@ class ServerAdminTest : IntegrationTest() {
         val restarts = dump.restarts
         createBots(2)
         post("/admin/bots/start", admin)
+        val retrying = createBots(1).single { it.status == InstanceStatus.STOPPED }
+        jdbc.sql(
+            "UPDATE miner_instances SET retry_at = now() + interval '1 hour' WHERE id = ?",
+        ).param(retrying.id).update()
         post("/admin/backups/$name/restore", admin).andExpect { status { isAccepted() } }
+        assertNull(reload(retrying).retryAt)
         assertEquals(listOf(name), dump.restored)
         assertTrue(instances.findAll().all { it.status == InstanceStatus.STOPPED })
         assertTrue(docker.states.values.all { it.phase == ContainerPhase.STOPPED })
@@ -115,7 +120,9 @@ class ServerAdminTest : IntegrationTest() {
     @Test
     fun `logs everyone out after a restore`() {
         val bot = createBots(1).single()
-        jdbc.sql("UPDATE miner_instances SET status = 'RUNNING', port = 5000").update()
+        jdbc.sql(
+            "UPDATE miner_instances SET status = 'RUNNING', port = 5000, retry_at = now(), waits_for_drops = true",
+        ).update()
         val token = tokens.createAccessToken(admin)
         assertNotNull(tokens.verifyAccessToken(token))
         PostgresDump.AFTER_RESTORE.forEach { jdbc.sql(it).update() }
@@ -123,6 +130,7 @@ class ServerAdminTest : IntegrationTest() {
         with(reload(bot)) {
             assertEquals(InstanceStatus.STOPPED, status)
             assertNull(port)
+            assertFalse(startsByItself)
         }
     }
 

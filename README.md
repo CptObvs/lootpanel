@@ -41,7 +41,8 @@
 
 - **Alles im Browser:** Bots starten und einstellen, mit Live-Konsole und Statistik
 - **Für mehrere Leute:** Nutzer kommen per Einladungscode dazu, jeder hat seine eigenen Bots
-- **Meldet sich:** Discord-Nachricht bei neuen Spielen, Abstürzen und nötigen Logins
+- **Repariert sich:** abgestürzte und hängende Bots starten von selbst neu
+- **Meldet sich:** auf dem Handy, am PC oder bei Discord, wenn es neue Spiele gibt, ein Bot ausfällt oder ein Login fehlt
 - **Pflegt sich fast selbst:** tägliche Backups, Prüfungen und Hinweise auf Updates
 
 ## Installation

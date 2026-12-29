@@ -20,12 +20,15 @@ import org.springframework.jdbc.datasource.DriverManagerDataSource
 import org.springframework.test.web.servlet.get
 import tools.jackson.databind.json.JsonMapper
 import java.net.URI
+import java.time.Clock
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDateTime
+import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.temporal.ChronoUnit
 import java.util.UUID
+import java.util.concurrent.CountDownLatch
 import kotlin.io.path.createDirectories
 import kotlin.io.path.createSymbolicLinkPointingTo
 import kotlin.io.path.exists
@@ -48,6 +51,8 @@ class InstanceTest : IntegrationTest() {
     @Autowired private lateinit var strayContainers: StrayContainers
 
     @Autowired private lateinit var updates: InstanceUpdates
+
+    @Autowired private lateinit var lifecycle: InstanceLifecycle
 
     private lateinit var user: User
 
@@ -415,7 +420,97 @@ class InstanceTest : IntegrationTest() {
         monitor.check()
         eventually { assertEquals(InstanceStatus.STOPPED, reload(bot).status) }
         assertContains(reload(bot).lastError!!, "crashed too often")
+        assertEquals(Duration.ofMinutes(1), Duration.between(reload(bot).lastStoppedAt, reload(bot).retryAt))
+
+        repeat(Instance.RETRY_DELAYS.size) {
+            assertTrue(discord.messages.isEmpty())
+            retryNow(bot)
+            docker.states -= bot.containerName
+            monitor.check()
+            eventually { assertEquals(InstanceStatus.STOPPED, reload(bot).status) }
+        }
+        assertNull(reload(bot).retryAt)
         eventually { assertContains(discord.messages.single(), "Drops miner is no longer running") }
+        assertEquals(bot.expiresAt, reload(bot).expiresAt)
+        assertEquals(0, start(bot).retries)
+    }
+
+    private fun retryNow(bot: Instance) {
+        jdbc.sql(
+            "UPDATE miner_instances SET retry_at = now() - interval '1 second' WHERE retry_at IS NOT NULL",
+        ).update()
+        monitor.check()
+        eventually { assertEquals(InstanceStatus.RUNNING, reload(bot).status) }
+    }
+
+    @Test
+    fun `a failed bot stays stopped if its owner wants that or its time is over`() {
+        val bot = start(createDropsBot())
+        docker.states.clear()
+        monitor.check()
+        eventually { assertNotNull(reload(bot).retryAt) }
+        get("/instances/${bot.id}", user).andExpect { jsonPath("$.retry_at") { isNotEmpty() } }
+        post("/instances/${bot.id}/stop", user).andExpect { status { isAccepted() } }
+        assertNull(reload(bot).retryAt)
+        assertNull(reload(bot).lastError)
+        post("/instances/${bot.id}/stop", user).andExpect { status { isConflict() } }
+
+        start(bot)
+        jdbc.sql("UPDATE miner_instances SET expires_at = now() + interval '30 seconds'").update()
+        docker.states.clear()
+        monitor.check()
+        eventually { assertEquals(InstanceStatus.STOPPED, reload(bot).status) }
+        assertNull(reload(bot).retryAt)
+    }
+
+    @Test
+    fun `a failed bot can be stopped for good while its container still stops`() {
+        enableDiscord()
+        val bot = start(createDropsBot())
+        val mayStop = CountDownLatch(1)
+        docker.onStop = { mayStop.await() }
+        docker.crash(bot.containerName, restarts = CrashDetector.MAX_RESTARTS)
+        try {
+            monitor.check()
+            assertEquals(InstanceStatus.STOPPING, reload(bot).status)
+            get("/instances/${bot.id}", user).andExpect { jsonPath("$.retry_at") { value(null) } }
+            post("/instances/${bot.id}/stop", user).andExpect { status { isAccepted() } }
+            post("/instances/${bot.id}/stop", user).andExpect { status { isConflict() } }
+        } finally {
+            mayStop.countDown()
+        }
+        eventually { assertEquals(InstanceStatus.STOPPED, reload(bot).status) }
+        assertNull(reload(bot).retryAt)
+        assertNull(reload(bot).lastError)
+        assertTrue(discord.messages.isEmpty())
+    }
+
+    @Test
+    fun `restarts a bot that does not respond any more`() {
+        val bot = start(createDropsBot())
+        var now = Instant.now()
+        val clock = object : Clock() {
+            override fun instant() = now
+
+            override fun getZone() = ZoneOffset.UTC
+
+            override fun withZone(zone: ZoneId) = this
+        }
+        val monitor = InstanceMonitor(instances, lifecycle, docker, emptyList(), CrashingBots(), updates, clock)
+
+        fun check(healthy: Boolean) {
+            docker.states.computeIfPresent(bot.containerName) { _, state -> state.copy(healthy = healthy) }
+            monitor.check()
+            now += Duration.ofMinutes(11)
+        }
+        // One whose check has never worked is left alone.
+        repeat(2) { check(healthy = false) }
+        check(healthy = true)
+        check(healthy = false)
+        assertEquals(InstanceStatus.RUNNING, reload(bot).status)
+        check(healthy = false)
+        eventually { assertEquals("The bot did not respond any more", reload(bot).lastError) }
+        assertNotNull(reload(bot).retryAt)
     }
 
     @Test
@@ -474,6 +569,13 @@ class InstanceTest : IntegrationTest() {
         assertEquals(InstanceStatus.RUNNING, reload(started).status)
         assertEquals(InstanceStatus.STOPPED, reload(interrupted).status)
         assertNotNull(reload(interrupted).lastError)
+        retryNow(interrupted)
+
+        // Its owner has stopped it.
+        jdbc.sql("UPDATE miner_instances SET status = 'STOPPING'").update()
+        docker.states.clear()
+        monitor.check()
+        assertNull(reload(interrupted).retryAt)
     }
 
     @Test

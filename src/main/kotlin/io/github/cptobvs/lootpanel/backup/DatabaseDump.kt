@@ -64,6 +64,13 @@ class PostgresDump(properties: AppProperties) : DatabaseDump {
             // Higher than any version that was ever part of a token.
             "UPDATE public.users SET token_version = extract(epoch FROM now())::integer",
             "UPDATE public.miner_instances SET status = 'STOPPED', port = NULL",
+            resetIfExists("waits_for_drops", "false"),
+            resetIfExists("retry_at", "NULL"),
         )
+
+        /** Backups of older versions do not have all columns. */
+        private fun resetIfExists(column: String, value: String) =
+            "DO 'BEGIN UPDATE public.miner_instances SET $column = $value; " +
+                "EXCEPTION WHEN undefined_column THEN NULL; END'"
     }
 }

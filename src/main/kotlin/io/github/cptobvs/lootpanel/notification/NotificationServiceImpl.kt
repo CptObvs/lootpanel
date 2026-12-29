@@ -14,6 +14,7 @@ import org.springframework.transaction.annotation.Transactional
 class NotificationServiceImpl(
     private val users: UserRepository,
     private val discord: DiscordClient,
+    private val push: PushService,
 ) : NotificationService {
     private val logger = LoggerFactory.getLogger(javaClass)
 
@@ -33,6 +34,7 @@ class NotificationServiceImpl(
     @Async
     @EventListener
     fun onNotification(event: UserNotification) {
+        push.send(event.userId, event.notification)
         val webhook = users.findByIdOrNull(event.userId)?.discordWebhook ?: return
         if (!discord.send(webhook, event.notification.text)) {
             logger.warn("Could not notify user {} on Discord", event.userId)

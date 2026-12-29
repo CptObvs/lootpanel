@@ -6,6 +6,8 @@ data class ContainerState(
     val exitCode: Int,
     val restartCount: Int,
     val imageId: String,
+    /** What the check of the image says. Null without one, and until it has an opinion. */
+    val healthy: Boolean? = null,
 )
 
 enum class ContainerPhase {

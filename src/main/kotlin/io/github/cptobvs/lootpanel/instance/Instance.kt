@@ -13,6 +13,7 @@ import jakarta.persistence.EnumType
 import jakarta.persistence.Enumerated
 import jakarta.persistence.Table
 import jakarta.persistence.Transient
+import java.time.Duration
 import java.time.Instant
 
 enum class InstanceStatus(
@@ -48,6 +49,12 @@ class Instance(
     /** Stopped until there are drops again. Then it starts by itself. */
     var waitsForDrops: Boolean = false
 
+    /** Stopped by an error. Then it starts again by itself. */
+    var retryAt: Instant? = null
+
+    /** How often it has done so since it last ran for a while. */
+    var retries: Int = 0
+
     /** Lets a Kick miner act as its owner, so the API never returns it. Null after a login with the phone. */
     var kickToken: String? = null
 
@@ -79,6 +86,10 @@ class Instance(
     val containerName: String
         get() = containerName(id)
 
+    /** Whether the stopped bot starts again without its owner. */
+    val startsByItself: Boolean
+        get() = status == InstanceStatus.STOPPED && (waitsForDrops || retryAt != null)
+
     /** Whether the running container still uses older settings. */
     val restartRequired: Boolean
         get() {
@@ -92,16 +103,34 @@ class Instance(
         this.port = port
         this.loginStore = loginStore
         lastError = null
+        retryAt = null
         lastStartedAt = now
     }
 
-    fun markAsStopped(now: Instant, error: String? = null, waitsForDrops: Boolean = false) {
+    /** @param mayRetry whether the bot shall start again after the error */
+    fun markAsStopped(
+        now: Instant,
+        error: String? = null,
+        waitsForDrops: Boolean = false,
+        mayRetry: Boolean = false,
+    ) {
+        // Whoever opened a login page is there to see that it failed.
+        retryAt = if (mayRetry && !waitsForDrops && loginStore == null) nextRetry(now) else null
         status = InstanceStatus.STOPPED
         port = null
         loginStore = null
         lastError = error
         lastStoppedAt = now
         this.waitsForDrops = waitsForDrops
+    }
+
+    /** Waits longer each time, and gives up in the end. */
+    private fun nextRetry(now: Instant): Instant? {
+        if (lastStartedAt?.isBefore(now - STABLE_AFTER) == true) retries = 0
+        val time = RETRY_DELAYS.getOrNull(retries)?.let { now + it } ?: return null
+        if (expiresAt?.isBefore(time) == true) return null
+        retries++
+        return time
     }
 
     fun requireRunning() {
@@ -114,6 +143,12 @@ class Instance(
 
     companion object {
         const val CONTAINER_PREFIX = "miner-"
+
+        /** Long enough together to outlast a failure of the internet connection or of a site. */
+        val RETRY_DELAYS: List<Duration> = listOf(1L, 5L, 15L, 60L, 180L).map(Duration::ofMinutes)
+
+        /** Longer than the monitor needs to notice an endless loop of crashes. */
+        val STABLE_AFTER: Duration = Duration.ofHours(1)
 
         private val ID = Regex("[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}")
 

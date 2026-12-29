@@ -2,6 +2,7 @@ package io.github.cptobvs.lootpanel.user
 
 import io.github.cptobvs.lootpanel.common.PasswordGenerator
 import io.github.cptobvs.lootpanel.config.AppProperties
+import io.github.cptobvs.lootpanel.notification.PushSubscriptionRepository
 import org.slf4j.LoggerFactory
 import org.springframework.boot.ApplicationArguments
 import org.springframework.boot.ApplicationRunner
@@ -18,6 +19,7 @@ class AdminAccountInitializer(
     private val passwordFile: InitialPasswordFile,
     private val clock: Clock,
     private val properties: AppProperties,
+    private val pushSubscriptions: PushSubscriptionRepository,
 ) : ApplicationRunner {
     private val logger = LoggerFactory.getLogger(javaClass)
 
@@ -43,6 +45,7 @@ class AdminAccountInitializer(
         }
         val password = PasswordGenerator.generate()
         user.changePassword(passwordEncoder.encode(password)!!)
+        pushSubscriptions.deleteAll(user.id)
         passwordFile.store(password)
         logger.info("Reset the password of '{}', the new one is in {}", username, passwordFile.path)
     }

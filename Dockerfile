@@ -26,8 +26,13 @@ COPY --from=build /build/layers/snapshot-dependencies/ /build/layers/application
 
 USER lootpanel
 
-HEALTHCHECK --interval=30s --timeout=5s --start-period=90s --start-interval=2s \
-    CMD ["wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8000/api/health"]
+# Docker only restarts what has ended. So this ends a backend that has not answered at all for five minutes.
+HEALTHCHECK --interval=30s --timeout=10s --start-period=90s --start-interval=2s \
+    CMD answer=$(wget -q -T 5 -O /dev/null http://127.0.0.1:8000/api/health 2>&1) && { rm -f /tmp/silent; exit 0; }; \
+        case "$answer" in \
+            *HTTP/*) rm -f /tmp/silent ;; \
+            *) [ -e /tmp/silent ] || touch /tmp/silent; [ -z "$(find /tmp/silent -mmin +5)" ] || kill 1 ;; \
+        esac; exit 1
 
 # Memory settings for a small server. Restarts instead of limping along without memory.
 CMD ["java", "-Xmx256m", "-XX:+UseSerialGC", "-XX:+ExitOnOutOfMemoryError", \

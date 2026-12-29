@@ -12,6 +12,8 @@ class DockerTest {
     fun `parses the state of a container`() {
         val state = DockerOutput.parseState("/miner-1|restarting|137|3|sha256:1")
         assertEquals(ContainerState("miner-1", ContainerPhase.RESTARTING, 137, 3, "sha256:1"), state)
+        assertEquals(false, DockerOutput.parseState("/miner-1|running|0|0|sha256:1|unhealthy").healthy)
+        assertNull(DockerOutput.parseState("/miner-1|running|0|0|sha256:1|starting").healthy)
         assertEquals(ContainerPhase.STOPPED, DockerOutput.parseState("/miner-1|exited|0|0|sha256:1").phase)
     }
 

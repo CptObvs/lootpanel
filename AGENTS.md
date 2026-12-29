@@ -86,6 +86,7 @@ Beim ersten Einsatz auf dem Server prüfen:
 - [ ] Logins bei den Stores des Games Claimers und ein abgeholtes Spiel
 - [ ] DLCs und Handyspiele im Games Claimer
 - [ ] Discord-Nachricht
+- [ ] Benachrichtigung auf einem Android-Handy und einem iPhone
 - [ ] HTTPS-Zertifikat mit eigener Domain
 - [ ] Zweiter Port für die Bot-Oberflächen hinter Apache
 - [ ] Eigenes Netz mit `docker-network/setup.sh`, Webserver davor

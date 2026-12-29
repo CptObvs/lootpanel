@@ -51,7 +51,7 @@ Der Code unter `src/main/kotlin` ist nach Funktionen aufgeteilt. Innerhalb eines
 | `docker` | Steuerung der Container. Auf dem Server übernimmt das der Wächter (`GuardServer`), lokal das Backend selbst |
 | `proxy` | Weiterleitung zu den Oberflächen der Bots |
 | `event` | Live-Updates für die Weboberfläche (SSE) |
-| `notification` | Discord-Nachrichten |
+| `notification` | Nachrichten auf Geräte (Web Push) und bei Discord |
 | `ipguard` | Besucher-IPs und Sperren |
 | `cover` | Bilder der Spiele |
 | `backup` | Kopien der Datenbank |
