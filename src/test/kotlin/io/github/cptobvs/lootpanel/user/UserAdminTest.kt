@@ -116,7 +116,7 @@ class UserAdminTest : IntegrationTest() {
             { patch("/admin/users/${other.id}/role", admin, """{"role": "user"}""") },
             { patch("/admin/users/${admin.id}/role", other, """{"role": "user"}""") },
         )
-        assertTrue(users.findByRoleIn(listOf(UserRole.ADMIN)).isNotEmpty())
+        assertTrue(users.findByRoleInAndBlockedFalse(listOf(UserRole.ADMIN)).isNotEmpty())
     }
 
     @Test

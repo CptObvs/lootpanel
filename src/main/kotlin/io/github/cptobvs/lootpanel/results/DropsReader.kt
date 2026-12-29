@@ -2,6 +2,7 @@ package io.github.cptobvs.lootpanel.results
 
 import io.github.cptobvs.lootpanel.bot.text
 import io.github.cptobvs.lootpanel.common.BadGatewayException
+import io.github.cptobvs.lootpanel.common.parseInstant
 import io.github.cptobvs.lootpanel.docker.DockerClient
 import io.github.cptobvs.lootpanel.docker.DockerException
 import io.github.cptobvs.lootpanel.instance.Instance
@@ -9,7 +10,6 @@ import org.springframework.stereotype.Component
 import tools.jackson.core.JacksonException
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.json.JsonMapper
-import java.time.DateTimeException
 import java.time.Instant
 
 data class ClaimedDrop(val game: String, val reward: String, val campaign: String, val claimedAt: Instant)
@@ -36,13 +36,7 @@ class DropsReader(private val docker: DockerClient, private val json: JsonMapper
             game = entry.text("game") ?: return null,
             reward = rewards.joinToString().ifEmpty { entry.text("drop_name").orEmpty() },
             campaign = entry.text("campaign").orEmpty(),
-            claimedAt = entry.text("claimed_at")?.let(::parseTime) ?: return null,
+            claimedAt = parseInstant(entry.text("claimed_at")) ?: return null,
         )
-    }
-
-    private fun parseTime(text: String): Instant? = try {
-        Instant.parse(text)
-    } catch (_: DateTimeException) {
-        null
     }
 }

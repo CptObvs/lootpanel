@@ -5,10 +5,8 @@ import io.github.cptobvs.lootpanel.docker.DockerClient
 import io.github.cptobvs.lootpanel.docker.DockerException
 import org.slf4j.LoggerFactory
 import org.springframework.boot.context.event.ApplicationReadyEvent
-import org.springframework.context.ApplicationEventPublisher
 import org.springframework.context.event.EventListener
 import org.springframework.stereotype.Component
-import org.springframework.transaction.support.TransactionTemplate
 
 /** The bots whose container uses an older image than the downloaded one. Only a restart updates them. */
 @Component
@@ -16,8 +14,7 @@ class OutdatedBots(
     private val instances: InstanceRepository,
     private val bots: Bots,
     private val docker: DockerClient,
-    private val transaction: TransactionTemplate,
-    private val events: ApplicationEventPublisher,
+    private val updates: InstanceUpdates,
 ) {
     private val logger = LoggerFactory.getLogger(javaClass)
 
@@ -38,7 +35,7 @@ class OutdatedBots(
         }
         val changed = active.filter { (it.id in ids) != (it.id in outdated) }
         ids = outdated
-        changed.forEach(::publishChange)
+        changed.forEach { updates.publish(it) }
     }
 
     private fun findOutdated(active: List<Instance>): Set<String> {
@@ -51,10 +48,5 @@ class OutdatedBots(
             val latest = downloaded[it.type]
             used != null && latest != null && used != latest
         }.mapTo(mutableSetOf()) { it.id }
-    }
-
-    /** The bot may have changed since it was loaded. */
-    private fun publishChange(instance: Instance) = transaction.executeWithoutResult {
-        instances.findById(instance.id).ifPresent { events.publishEvent(InstanceChanged(it)) }
     }
 }

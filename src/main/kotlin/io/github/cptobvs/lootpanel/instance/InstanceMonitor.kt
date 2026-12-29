@@ -1,6 +1,5 @@
 package io.github.cptobvs.lootpanel.instance
 
-import io.github.cptobvs.lootpanel.common.ConflictException
 import io.github.cptobvs.lootpanel.docker.ContainerPhase
 import io.github.cptobvs.lootpanel.docker.ContainerState
 import io.github.cptobvs.lootpanel.docker.DockerClient
@@ -48,11 +47,9 @@ class InstanceMonitor(
         instances.findByStatusAndRetryAtBefore(InstanceStatus.STOPPED, clock.instant()).forEach(::retry)
     }
 
-    private fun retry(instance: Instance) = try {
+    private fun retry(instance: Instance) {
         logger.info("Starting {} again, attempt {}", instance.id, instance.retries)
-        val _ = lifecycle.resume(instance.id)
-    } catch (_: ConflictException) {
-        // Its owner was faster.
+        lifecycle.resume(instance.id)
     }
 
     private fun isHanging(instance: Instance, state: ContainerState): Boolean {

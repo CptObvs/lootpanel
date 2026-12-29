@@ -6,30 +6,8 @@ import org.springframework.transaction.annotation.Transactional
 @Service
 class SettingsServiceImpl(private val repository: PanelSettingsRepository) : SettingsService {
     @Transactional(readOnly = true)
-    override fun get(): SettingsDto = repository.findById(PanelSettings.ID).orElseThrow().toDto()
+    override fun get(): SettingsDto = repository.findById(PanelSettings.ID).orElseThrow().values
 
     @Transactional
-    override fun update(settings: SettingsDto): SettingsDto = repository.save(settings.toEntity()).toDto()
-
-    private fun PanelSettings.toDto() = SettingsDto(
-        maxBotsPerUser = maxBotsPerUser,
-        botMemoryMegabytes = botMemoryMegabytes,
-        botRuntimeDays = botRuntimeDays,
-        gamesIntervalHours = gamesIntervalHours,
-        gamesDailyAt = gamesDailyAt,
-        restartOutdatedBots = restartOutdatedBots,
-        backupsToKeep = backupsToKeep,
-        countryLookup = countryLookup,
-    )
-
-    private fun SettingsDto.toEntity() = PanelSettings(
-        maxBotsPerUser = maxBotsPerUser,
-        botMemoryMegabytes = botMemoryMegabytes,
-        botRuntimeDays = botRuntimeDays,
-        gamesIntervalHours = gamesIntervalHours,
-        gamesDailyAt = gamesDailyAt,
-        restartOutdatedBots = restartOutdatedBots,
-        backupsToKeep = backupsToKeep,
-        countryLookup = countryLookup,
-    )
+    override fun update(settings: SettingsDto): SettingsDto = repository.save(PanelSettings(settings)).values
 }

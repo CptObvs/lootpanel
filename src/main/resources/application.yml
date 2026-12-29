@@ -109,15 +109,10 @@ springdoc:
     enabled: ${ENABLE_SWAGGER:true}
     persist-authorization: true
 
-# Names in older .env files
-python-log-levels:
-  WARNING: warn
-  CRITICAL: error
-
 logging:
   level:
     root: warn
     org.springframework.web.servlet.PageNotFound: error
-    io.github.cptobvs.lootpanel: ${python-log-levels.${LOG_LEVEL:info}:${LOG_LEVEL:info}}
+    io.github.cptobvs.lootpanel: ${LOG_LEVEL:info}
   pattern:
     console: "%d{yyyy-MM-dd HH:mm:ss} %-5level %logger{0}: %msg%n"

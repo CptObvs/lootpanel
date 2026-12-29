@@ -5,6 +5,7 @@ import io.github.cptobvs.lootpanel.instance.ClaimSettings
 import io.github.cptobvs.lootpanel.instance.Instance
 import io.github.cptobvs.lootpanel.instance.InstanceRepository
 import io.github.cptobvs.lootpanel.results.ClaimedGameRepository
+import io.github.cptobvs.lootpanel.results.DailyPoints
 import io.github.cptobvs.lootpanel.results.PointsHistoryRepository
 import io.github.cptobvs.lootpanel.results.RedeemedCodeRepository
 import io.github.cptobvs.lootpanel.security.AuthService
@@ -44,6 +45,7 @@ class LocalProfileTest(
         points.record(bot.id, "one", today.minusDays(1), 10)
         listOf<Long>(15, 15, 30).forEach { points.record(bot.id, "one", today, it) }
         assertEquals(listOf<Long>(0, 20), points.changesSince(bot.id, today.minusDays(1)).map { it.change }.sorted())
+        assertContains(points.dailyByUser().getValue(admin.id), DailyPoints(today, 20, 20))
         assertTrue(games.add(bot.id, GameStore.EPIC, "Game"))
         assertFalse(games.add(bot.id, GameStore.EPIC, "Game"))
         repeat(2) { codes.add(bot.id, "ABC") }

@@ -54,7 +54,13 @@ class InstanceLifecycleImpl(
 
     override fun start(id: String) = start(id, loginStore = null)
 
-    override fun resume(id: String) = start(id, loginStore = null, isResumed = true)
+    override fun resume(id: String) {
+        try {
+            val _ = start(id, loginStore = null, isResumed = true)
+        } catch (_: ConflictException) {
+            // Its owner was faster.
+        }
+    }
 
     private fun start(id: String, loginStore: GameStore?, isResumed: Boolean = false): Instance {
         // One after the other, otherwise two bots could get the same port.
@@ -293,7 +299,7 @@ class InstanceLifecycleImpl(
 
     private fun transition(id: String, vararg from: InstanceStatus, change: (Instance) -> Unit): Instance =
         transaction.execute {
-            val instance = instances.findLockedById(id) ?: throw NoSuchElementException()
+            val instance = instances.findLockedById(id) ?: throw ConflictException("The bot was deleted")
             if (instance.status !in from) throw ConflictException("The bot is ${instance.status.value}")
             instance.also(change).also { events.publishEvent(InstanceChanged(it)) }
         }

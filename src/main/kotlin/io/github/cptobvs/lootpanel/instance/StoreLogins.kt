@@ -4,8 +4,6 @@ import com.fasterxml.jackson.annotation.JsonValue
 import io.github.cptobvs.lootpanel.bot.GameStore
 import io.github.cptobvs.lootpanel.common.NamedValue
 import org.springframework.stereotype.Component
-import java.time.Instant
-import java.util.concurrent.ConcurrentHashMap
 
 enum class LoginState(
     @get:JsonValue override val value: String,
@@ -29,30 +27,19 @@ data class StoreLogin(val store: GameStore, val state: LoginState)
 /** Logins of the games bots. What the running ones tell about them is kept here, by instance. */
 @Component
 class StoreLogins {
-    private data class Known(val startedAt: Instant?, val logins: List<StoreLogin>)
-
-    private val known = ConcurrentHashMap<String, Known>()
+    private val told = PerRun<List<StoreLogin>>()
 
     /** What the bot tells, and otherwise what is known from before. */
     operator fun get(instance: Instance): List<StoreLogin> {
-        val told = fromOutput(instance).associateBy(StoreLogin::store)
+        val fromOutput = told[instance].orEmpty().associateBy(StoreLogin::store)
         return instance.stores.mapNotNull { store ->
             val known = StoreLogin(store, LoginState.SIGNED_IN).takeIf { store in instance.signedInStores }
-            told[store]?.takeIf { it.state != LoginState.NOT_NEEDED } ?: known ?: told[store]
+            fromOutput[store]?.takeIf { it.state != LoginState.NOT_NEEDED } ?: known ?: fromOutput[store]
         }
     }
 
-    private fun fromOutput(instance: Instance): List<StoreLogin> =
-        known[instance.id]
-            ?.takeIf { instance.status == InstanceStatus.RUNNING && it.startedAt == instance.lastStartedAt }
-            ?.logins.orEmpty()
-
     /** Returns whether something changed. */
-    fun update(instance: Instance, logins: List<StoreLogin>): Boolean {
-        val previous = fromOutput(instance)
-        known[instance.id] = Known(instance.lastStartedAt, logins)
-        return previous != logins
-    }
+    fun update(instance: Instance, logins: List<StoreLogin>) = told.update(instance, logins.ifEmpty { null })
 
     companion object {
         /** What Free-Games-Claimer-Remaster tells in its output, which has one store after the other. */

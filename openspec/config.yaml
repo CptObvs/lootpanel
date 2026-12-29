@@ -1,0 +1,10 @@
+schema: spec-driven
+context: |
+  LootPanel is a self-hosted panel for bots that collect Twitch channel points, drops and free games.
+  Two repositories that only fit together in the same version:
+  lootpanel (Kotlin, Spring Boot, PostgreSQL, Docker) and lootpanel-web (Angular). The specs of both are here.
+  Rules for the code are in AGENTS.md of each repository. The simplest solution that works wins.
+rules:
+  specs:
+    - Describe what a user, an admin or a bot can observe, not classes or tables.
+    - Keep each requirement to one or two sentences and give it one or two scenarios.

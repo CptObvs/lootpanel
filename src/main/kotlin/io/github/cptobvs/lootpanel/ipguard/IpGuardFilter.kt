@@ -50,7 +50,6 @@ class IpGuardFilter(
     private fun rootOf(path: String) = path.trimStart('/').substringBefore('/')
 
     private companion object {
-        /** Open tabs of the former version keep asking for socket.io. That must not ban their users. */
-        val OTHER_ROOTS = setOf("", "health", "docs", "swagger-ui", "favicon.ico", "error", "socket.io")
+        val OTHER_ROOTS = setOf("", "health", "docs", "swagger-ui", "favicon.ico", "error")
     }
 }

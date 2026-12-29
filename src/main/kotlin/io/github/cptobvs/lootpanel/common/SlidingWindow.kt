@@ -4,8 +4,11 @@ import java.time.Clock
 import java.time.Duration
 import java.time.Instant
 
-/** Counts events per key within a time span, for a limited number of keys. */
-class SlidingWindow(private val duration: Duration, private val clock: Clock) {
+/**
+ * Counts events per key within a time span, for a limited number of keys.
+ * Does not count further than one above the limit, so that a flood of events needs no memory.
+ */
+class SlidingWindow(private val duration: Duration, private val limit: Int, private val clock: Clock) {
     private val eventsByKey = BoundedMap<String, ArrayDeque<Instant>>(MAX_KEYS)
 
     /** Record an event and return how many happened within the window, including this one. */
@@ -15,6 +18,7 @@ class SlidingWindow(private val duration: Duration, private val clock: Clock) {
         val events = eventsByKey.getOrPut(key) { ArrayDeque() }
         while (events.isNotEmpty() && events.first() <= now - duration) events.removeFirst()
         events.addLast(now)
+        if (events.size > limit + 1) events.removeFirst()
         return events.size
     }
 

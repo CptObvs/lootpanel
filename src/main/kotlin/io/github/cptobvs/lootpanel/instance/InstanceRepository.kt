@@ -23,7 +23,24 @@ interface InstanceRepository : JpaRepository<Instance, String> {
     /** Bots that failed and shall start again by now. */
     fun findByStatusAndRetryAtBefore(status: InstanceStatus, time: Instant): List<Instance>
 
-    fun findByRetryAtNotNull(): List<Instance>
+    /** Those that run, and those that would start again by themselves. */
+    @Query(
+        """
+        select i from Instance i
+        where i.status = RUNNING or i.retryAt is not null or (i.status = STOPPED and i.waitsForDrops)
+        """,
+    )
+    fun findActive(): List<Instance>
+
+    /** Without those of blocked users, and those that wait for drops and start in time by themselves. */
+    @Query(
+        """
+        select i from Instance i
+        where i.status = STOPPED and not i.waitsForDrops
+            and i.userId not in (select u.id from User u where u.blocked)
+        """,
+    )
+    fun findStartable(): List<Instance>
 
     fun findByStatusNot(status: InstanceStatus): List<Instance>
 

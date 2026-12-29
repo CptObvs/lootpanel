@@ -173,7 +173,15 @@ class ServerAdminTest : IntegrationTest() {
 
     @Test
     fun `checks everything and reports problems once`() {
-        users.save(users.findByUsername("boss")!!.apply { discordWebhook = "https://discord.com/api/webhooks/1/a" })
+        createUser("blocked", UserRole.ADMIN)
+        listOf("boss", "blocked").forEach { name ->
+            users.save(
+                users.findByUsername(name)!!.apply {
+                    discordWebhook = "https://discord.com/api/webhooks/1/a"
+                    blocked = name == "blocked"
+                },
+            )
+        }
         get("/admin/checks", admin).andExpect {
             jsonPath("$[?(@.id == 'docker')].level") { value("ok") }
             jsonPath("$[?(@.id == 'database')].level") { value("ok") }

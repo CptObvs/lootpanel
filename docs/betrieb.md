@@ -1,4 +1,4 @@
-[← LootPanel](../README.md)
+[← LootPanel](../README.de.md)
 
 # Betrieb
 
@@ -10,6 +10,7 @@ Alle Befehle laufen in `/opt/lootpanel`.
 - [Backups und Umzug](#backups-und-umzug)
 - [Passwort vergessen](#passwort-vergessen)
 - [Punkte-Miner austauschen](#punkte-miner-austauschen)
+- [Kick Drops](#kick-drops)
 
 ## Games Claimer
 
@@ -58,7 +59,9 @@ sudo docker compose pull
 sudo docker compose up -d
 ```
 
-Selten ändert sich auch die `compose.yaml`. Vorher neu laden schadet nie: mit `sudo git pull --ff-only` in einem geklonten Ordner, sonst mit dem `curl` aus der [Installation](../README.md#installation).
+Selten ändert sich auch die `compose.yaml`. Vorher neu laden schadet nie: mit `sudo git pull --ff-only` in einem geklonten Ordner, sonst mit dem `curl` aus der [Installation](../README.de.md#installation).
+
+Was neu ist, steht bei den [Versionen](https://github.com/CptObvs/lootpanel/releases). `latest` ist immer der neueste Stand. Wer bei einer Version bleiben will, ersetzt es in der `compose.yaml` bei `lootpanel` und `lootpanel-web` durch dieselbe Nummer, zum Beispiel `1.0.0`. Die Seite „Updates“ kennt dann den installierten Stand nicht, und alte Images löschst du selbst mit `sudo docker image rm`.
 
 Alte Images von LootPanel löscht es selbst, spätestens einen Tag nach dem Update.
 

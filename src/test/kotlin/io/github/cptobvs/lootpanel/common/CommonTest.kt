@@ -5,6 +5,7 @@ import io.github.cptobvs.lootpanel.instance.CrashDetector
 import io.github.cptobvs.lootpanel.instance.CrashLevel
 import org.junit.jupiter.api.Test
 import java.time.Clock
+import java.time.Duration
 import java.time.Instant
 import java.time.ZoneOffset
 import kotlin.test.assertEquals
@@ -16,6 +17,12 @@ class CommonTest {
         assertEquals(Instant.parse("2024-05-01T10:11:12.120Z"), parseUtc("2024-05-01 10:11:12.120000"))
         assertEquals(Instant.parse("2024-05-01T10:11:12Z"), parseUtc("2024-05-01 10:11:12"))
         assertEquals(null, parseUtc("yesterday"))
+    }
+
+    @Test
+    fun `does not count further than one above the limit`() {
+        val window = SlidingWindow(Duration.ofDays(1), limit = 2, Clock.systemUTC())
+        assertEquals(listOf(1, 2, 3, 3), List(4) { window.add("key") })
     }
 
     @Test

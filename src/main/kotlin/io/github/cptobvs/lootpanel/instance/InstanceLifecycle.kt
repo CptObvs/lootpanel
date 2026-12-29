@@ -26,8 +26,11 @@ interface InstanceLifecycle {
     /** Stop the bot until there are drops for it, under the same conditions. */
     fun pause(observed: Instance)
 
-    /** Start a bot that starts by itself: for drops, or after an error. If that fails, it tries again later. */
-    fun resume(id: String): Instance
+    /**
+     * Start a bot that starts by itself: for drops, or after an error. If that fails, it tries again later.
+     * Does nothing if its owner was faster.
+     */
+    fun resume(id: String)
 
     /** Remove the container, the files and the database entry. */
     fun delete(id: String)

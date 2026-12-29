@@ -1,5 +1,7 @@
 package io.github.cptobvs.lootpanel.notification
 
+import io.github.cptobvs.lootpanel.user.Permission
+
 /** Something that a user should learn about while the browser is closed. */
 sealed interface Notification {
     val text: String
@@ -65,3 +67,6 @@ data object TestNotification : Notification {
 
 /** Application event that asks for a notification. */
 data class UserNotification(val userId: String, val notification: Notification)
+
+/** Like [UserNotification], but for everyone with a permission. */
+data class StaffNotification(val permission: Permission, val notification: Notification)

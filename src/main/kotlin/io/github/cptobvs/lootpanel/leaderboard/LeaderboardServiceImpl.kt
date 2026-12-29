@@ -7,11 +7,11 @@ import io.github.cptobvs.lootpanel.instance.Instance
 import io.github.cptobvs.lootpanel.instance.InstanceRepository
 import io.github.cptobvs.lootpanel.results.ClaimedDrop
 import io.github.cptobvs.lootpanel.results.ClaimedDropRepository
+import io.github.cptobvs.lootpanel.results.DailyPoints
 import io.github.cptobvs.lootpanel.results.DropsReader
 import io.github.cptobvs.lootpanel.results.FreeGame
 import io.github.cptobvs.lootpanel.results.GameState
 import io.github.cptobvs.lootpanel.results.GamesReader
-import io.github.cptobvs.lootpanel.results.PointsChange
 import io.github.cptobvs.lootpanel.results.PointsHistoryRepository
 import io.github.cptobvs.lootpanel.user.User
 import io.github.cptobvs.lootpanel.user.UserRepository
@@ -44,8 +44,9 @@ class LeaderboardServiceImpl(
         val now = clock.instant()
         if (now >= knownUntil) {
             val bots = instances.findAll().groupBy(Instance::userId)
+            val points = pointsHistory.dailyByUser()
             known = users.findAllByOrderByCreatedAt().filterNot(User::blocked)
-                .map { user -> entry(user, bots[user.id].orEmpty(), now) }
+                .map { user -> entry(user, bots[user.id].orEmpty(), points[user.id].orEmpty(), now) }
                 .filter { it.total != NOTHING }
             knownUntil = now + KEEP
         }
@@ -74,7 +75,7 @@ class LeaderboardServiceImpl(
 
     private fun dayOf(time: Instant) = LocalDate.ofInstant(time, properties.bots.timezone)
 
-    private fun entry(user: User, bots: List<Instance>, now: Instant): LeaderboardEntry {
+    private fun entry(user: User, bots: List<Instance>, points: List<DailyPoints>, now: Instant): LeaderboardEntry {
         val start = now - PERIOD
         // Two bots with the same account find the same games.
         val games = bots.filter { it.type == BotType.GAMES }
@@ -82,8 +83,6 @@ class LeaderboardServiceImpl(
             .filter { it.state == GameState.CLAIMED }
             .distinctBy { it.store to it.title }
         val drops = bots.flatMap(::drops)
-        val points = bots.filter { it.type == BotType.TWITCH_POINTS }
-            .flatMap { pointsHistory.changesSince(it.id, LocalDate.EPOCH) }
         val opened = chests.findAll(user.id)
         val firstDay = dayOf(now).minusDays(PERIOD.toDays() - 1)
         val total = loot(games, drops, points, opened)
@@ -106,12 +105,12 @@ class LeaderboardServiceImpl(
     private fun loot(
         games: List<FreeGame>,
         drops: List<ClaimedDrop>,
-        points: List<PointsChange>,
+        points: List<DailyPoints>,
         chests: List<OpenedChest>,
     ) = Loot(
         games = games.size,
         drops = drops.size,
-        points = points.sumOf(PointsChange::change),
+        points = points.sumOf(DailyPoints::change),
         xp = Experience.of(games.size, drops.map { dayOf(it.claimedAt) }, points, chests),
     )
 

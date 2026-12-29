@@ -1,30 +1,32 @@
 <p align="center">
-  <img src="docs/media/banner.webp" alt="LootPanel: Münzen, Drops und Spiele fallen in eine Schatztruhe">
+  <img src="docs/media/banner.webp" alt="LootPanel: coins, drops and games fall into a treasure chest">
 </p>
 
 <p align="center">
-  <b>Kanalpunkte, Drops und Spiele sammeln. Auf deinem eigenen Server, für dich und deine Freunde.</b>
+  <b>Collect channel points, drops and free games. On your own server, for you and your friends.</b>
 </p>
 
 <p align="center">
-  <a href="#installation">Installation</a> ·
-  <a href="docs/betrieb.md">Betrieb</a> ·
-  <a href="docs/sicherheit.md">Sicherheit</a> ·
-  <a href="docs/entwicklung.md">Entwicklung</a>
+  <a href="#install">Install</a> ·
+  <a href="docs/betrieb.md">Operation</a> ·
+  <a href="docs/sicherheit.md">Security</a> ·
+  <a href="docs/entwicklung.md">Development</a> ·
+  <a href="https://github.com/CptObvs/lootpanel/releases">Releases</a> ·
+  <a href="README.de.md">Deutsch</a>
 </p>
 
 <table>
   <tr>
-    <td align="center" width="25%"><img src="docs/media/coin.webp" height="72" alt=""><br><b>Kanalpunkte</b></td>
-    <td align="center" width="25%"><img src="docs/media/parachute.webp" height="72" alt=""><br><b>Twitch Drops</b></td>
-    <td align="center" width="25%"><img src="docs/media/kick-parachute.webp" height="72" alt=""><br><b>Kick Drops</b></td>
-    <td align="center" width="25%"><img src="docs/media/handheld.webp" height="72" alt=""><br><b>Games Claimer</b></td>
+    <td align="center" width="25%"><img src="docs/media/coin.webp" height="72" alt=""><br><b>Twitch points + drops</b></td>
+    <td align="center" width="25%"><img src="docs/media/parachute.webp" height="72" alt=""><br><b>Twitch drops only</b></td>
+    <td align="center" width="25%"><img src="docs/media/kick-parachute.webp" height="72" alt=""><br><b>Kick drops</b></td>
+    <td align="center" width="25%"><img src="docs/media/handheld.webp" height="72" alt=""><br><b>Free games</b></td>
   </tr>
   <tr>
-    <td valign="top">Schaut deinen Streamern auf Twitch zu und nimmt Drops nebenbei mit.</td>
-    <td valign="top">Sammelt nur Drops und sucht die Streams dafür selbst.</td>
-    <td valign="top">Dasselbe für Kick, auf Wunsch nur für deine Spiele.</td>
-    <td valign="top">Holt Spiele ab, die gerade nichts kosten: Epic, Prime Gaming, GOG, Steam und fünf weitere Stores.</td>
+    <td valign="top">Watches your streamers and claims their drops along the way. One bot does both.</td>
+    <td valign="top">For drops of certain games. Finds the streams by itself.</td>
+    <td valign="top">The same for Kick. Only runs while there are drops.</td>
+    <td valign="top">Claims what Epic, Prime Gaming, GOG, Steam and five more stores give away.</td>
   </tr>
   <tr>
     <td align="center"><sub><a href="https://github.com/mpforce1/Twitch-Channel-Points-Miner">Twitch-Channel-Points-Miner</a></sub></td>
@@ -35,26 +37,37 @@
 </table>
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/media/points-dark.webp">
-  <img src="docs/media/points-light.webp" alt="Detailseite eines Bots mit Kanalpunkten, Streamern und Einstellungen">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/media/bots-dark.webp">
+  <img src="docs/media/bots-light.webp" alt="Overview of the bots with points, drops and their state">
 </picture>
 
-- **Alles im Browser:** Bots starten und einstellen, mit Live-Konsole und Statistik
-- **Für mehrere Leute:** Nutzer kommen per Einladungscode dazu oder fragen einen Zugang an, jeder hat seine eigenen Bots
-- **Repariert sich:** abgestürzte und hängende Bots starten von selbst neu
-- **Meldet sich:** auf dem Handy, am PC oder bei Discord, wenn es neue Spiele gibt, ein Bot ausfällt oder ein Login fehlt
-- **Pflegt sich fast selbst:** tägliche Backups, Prüfungen und Hinweise auf Updates
+- **All in the browser:** start and set up bots, live console, statistics, in English and German
+- **For several people:** everyone has their own bots, new users need an invitation or your approval
+- **Repairs itself:** bots that crash or hang start again
+- **Tells you:** on the phone, the PC or Discord, when a bot fails or a login is missing
+- **Low maintenance:** nightly backups, checks and a hint when there are updates
 
-## Installation
+<table>
+  <tr>
+    <td width="50%" valign="top"><img src="docs/media/points.webp" alt=""><br><b>Every bot in detail</b><br>Points per day, streamers and settings</td>
+    <td width="50%" valign="top"><img src="docs/media/games.webp" alt=""><br><b>Your loot</b><br>What was claimed, from which store, and codes to redeem</td>
+  </tr>
+  <tr>
+    <td valign="top"><img src="docs/media/community.webp" alt=""><br><b>Community</b><br>Levels, badges, leaderboard, daily chest and chat</td>
+    <td valign="top" align="center"><img src="docs/media/phone.webp" width="240" alt=""><br><b>On the phone, too</b><br>Light and dark</td>
+  </tr>
+</table>
 
-Nötig sind ein Linux-Server mit [Docker](https://docs.docker.com/engine/install/), etwa 2 GB RAM und 12 GB freier Speicher.
+## Install
+
+You need a Linux server with [Docker](https://docs.docker.com/engine/install/), about 2 GB of memory and 12 GB of free storage.
 
 ```bash
 sudo mkdir -p /opt/lootpanel && cd /opt/lootpanel
 sudo curl -fsSLO https://raw.githubusercontent.com/CptObvs/lootpanel/main/compose.yaml
 
-# Einstellungen: SITE_ADDRESS ist deine Domain oder ein Port wie :80, dazu eine zweite Adresse
-# für die Oberflächen der Bots. Mit Domain: miner.example.com, miner.example.com:8443
+# SITE_ADDRESS is your domain or a port like :80, plus a second address for the web UIs of the bots.
+# With a domain: panel.example.com, panel.example.com:8443
 sudo tee .env > /dev/null <<EOF
 SITE_ADDRESS=:80, :8443
 BOT_UI_PORT=8443
@@ -65,41 +78,36 @@ sudo chmod 600 .env
 
 sudo docker compose up -d
 
-# Passwort für den Nutzer admin, nach etwa einer halben Minute
+# Password of the user admin, after about half a minute
 sudo cat data/initial-password.txt
 ```
 
-| Du hast … | Dann |
+| You have … | Then |
 |---|---|
-| eine Domain, die auf den Server zeigt | gibt es HTTPS automatisch. Die Ports 80 und 443 müssen erreichbar sein. |
-| keine Domain | läuft die Seite unverschlüsselt. Das passt nur fürs Heimnetz. |
-| schon einen Webserver | siehe [Eigener Webserver](docs/installation.md#eigener-webserver) |
-| Programme, die sich an Dockers Netzwerkkarten stören | siehe [Eigenes Netz für Docker](docs/installation.md#eigenes-netz-für-docker) |
-| die alte Python-Version | siehe [Umstieg](docs/installation.md#umstieg-von-der-python-version) |
+| a domain that points to the server | HTTPS works by itself. Ports 80, 443 and 8443 must be reachable. |
+| no domain | the page is not encrypted. That is only fine at home. |
+| a web server already | see [own web server](docs/installation.md#eigener-webserver) (German, the settings are copy and paste) |
+| programs that are disturbed by the network cards of Docker | see [separate network for Docker](docs/installation.md#eigenes-netz-für-docker) (German) |
 
-Weitere Nutzer lädst du links unten über „Einladen“ ein, auf dem Handy unter „Einstellungen“.
+**First steps:** log in, click “New bot”, choose what to collect. The page of the bot shows what is still missing, usually a login.
 
 > [!IMPORTANT]
-> **Nur Leute einladen, denen du vertraust.** Der Browser eines Bots erreicht alles, was der Server erreicht, zum Beispiel Geräte im Heimnetz. [Mehr zur Sicherheit](docs/sicherheit.md)
+> **Only invite people you trust.** The browser of a bot reaches everything the server reaches, for example devices at home. Collecting automatically can break the terms of Twitch, Kick and the stores. The accounts bear that risk.
 
-## Im Alltag
+## Everyday use
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/media/games-dark.webp">
-  <img src="docs/media/games-light.webp" alt="Games Claimer mit den abgeholten Spielen">
-</picture>
-
-| Aufgabe | In `/opt/lootpanel` |
+| Task | In `/opt/lootpanel` |
 |---|---|
-| [Aktualisieren](docs/betrieb.md#updates) | `sudo docker compose pull && sudo docker compose up -d` |
-| `.env` geändert ([alle Optionen](.env.example)) | `sudo docker compose up -d` |
-| Logs ansehen | `sudo docker compose logs -f api` |
+| Update | `sudo docker compose pull && sudo docker compose up -d` |
+| Changed `.env` ([all options](.env.example)) | `sudo docker compose up -d` |
+| Read the logs | `sudo docker compose logs -f api` |
 
-Mehr dazu: [Games Claimer einrichten](docs/betrieb.md#games-claimer) · [Updates](docs/betrieb.md#updates) · [Backups und Umzug](docs/betrieb.md#backups-und-umzug) · [Passwort vergessen](docs/betrieb.md#passwort-vergessen) · [Punkte-Miner austauschen](docs/betrieb.md#punkte-miner-austauschen)
+The guides are in German: [games claimer](docs/betrieb.md#games-claimer) · [Kick](docs/betrieb.md#kick-drops) · [updates](docs/betrieb.md#updates) · [backups and moving](docs/betrieb.md#backups-und-umzug) · [forgotten password](docs/betrieb.md#passwort-vergessen)
 
-## Mitentwickeln
+## Contribute
 
-| Repo | Inhalt |
+| Where | What |
 |---|---|
-| **lootpanel** (hier) | Backend mit Kotlin und Spring Boot, dazu die Installation: [Entwicklung](docs/entwicklung.md) |
-| **[lootpanel-web](https://github.com/CptObvs/lootpanel-web)** | Weboberfläche mit Angular |
+| **lootpanel** (here) | Backend in Kotlin with Spring Boot, and the installation: [development](docs/entwicklung.md) |
+| **[lootpanel-web](https://github.com/CptObvs/lootpanel-web)** | Web app in Angular |
+| **[openspec](openspec/specs)** | What LootPanel does, in short [specs](https://github.com/Fission-AI/OpenSpec) for both |

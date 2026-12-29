@@ -6,6 +6,9 @@ import java.time.LocalDate
 
 data class PointsChange(val streamer: String, val day: LocalDate, val change: Long)
 
+/** @property gained only the streamers whose points have grown, because spending does not count as a loss */
+data class DailyPoints(val day: LocalDate, val change: Long, val gained: Long)
+
 /** Keeps one row per streamer and day. */
 @Repository
 class PointsHistoryRepository(private val jdbc: JdbcClient) {
@@ -45,4 +48,24 @@ class PointsHistoryRepository(private val jdbc: JdbcClient) {
                 )
             }
             .list()
+
+    /** The points of all bots together, by the id of their user. */
+    fun dailyByUser(): Map<String, List<DailyPoints>> =
+        jdbc.sql(
+            """
+            SELECT user_id, day, SUM(last_points - first_points) AS change,
+                SUM(GREATEST(last_points - first_points, 0)) AS gained
+            FROM channel_points JOIN miner_instances ON miner_instances.id = instance_id
+            GROUP BY user_id, day
+            """,
+        )
+            .query { row, _ ->
+                row.getString("user_id") to DailyPoints(
+                    day = row.getObject("day", LocalDate::class.java),
+                    change = row.getLong("change"),
+                    gained = row.getLong("gained"),
+                )
+            }
+            .list()
+            .groupBy({ it.first }, { it.second })
 }

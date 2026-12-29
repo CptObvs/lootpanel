@@ -9,7 +9,7 @@ plugins {
 }
 
 group = "io.github.cptobvs"
-version = "3.0.0"
+version = "1.0.0"
 
 kotlin {
     jvmToolchain(25)
@@ -39,7 +39,7 @@ dependencies {
     implementation(libs.springdoc)
     runtimeOnly("org.flywaydb:flyway-database-postgresql")
     runtimeOnly("org.postgresql:postgresql")
-    // Reads the database of the games bots and the users of earlier versions.
+    // Reads the database of the games bots.
     runtimeOnly("org.xerial:sqlite-jdbc")
 
     developmentOnly(platform(SpringBootPlugin.BOM_COORDINATES))

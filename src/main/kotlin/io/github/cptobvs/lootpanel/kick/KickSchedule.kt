@@ -2,7 +2,6 @@ package io.github.cptobvs.lootpanel.kick
 
 import com.fasterxml.jackson.annotation.JsonProperty
 import io.github.cptobvs.lootpanel.bot.BotType
-import io.github.cptobvs.lootpanel.common.ConflictException
 import io.github.cptobvs.lootpanel.instance.Instance
 import io.github.cptobvs.lootpanel.instance.InstanceLifecycle
 import io.github.cptobvs.lootpanel.instance.InstanceRepository
@@ -61,18 +60,12 @@ class KickSchedule(
         instances.findByStatusAndWaitsForDropsTrue(InstanceStatus.STOPPED).forEach {
             when {
                 it.expiresAt?.isBefore(now) == true -> lifecycle.expire(it)
-                !it.dropsOnly || hasDrops(it, open) -> resume(it)
+                !it.dropsOnly || hasDrops(it, open) -> lifecycle.resume(it.id)
             }
         }
         instances.findByStatus(InstanceStatus.RUNNING)
             .filter { it.type == BotType.KICK_DROPS && it.dropsOnly && isSettled(it, now) && !hasDrops(it, open) }
             .forEach(lifecycle::pause)
-    }
-
-    private fun resume(instance: Instance) = try {
-        val _ = lifecycle.resume(instance.id)
-    } catch (_: ConflictException) {
-        // Its owner was faster.
     }
 
     /** The user can still log in, and the bot had time to find out what it already has. */

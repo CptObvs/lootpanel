@@ -10,9 +10,6 @@ import org.springframework.jdbc.datasource.DriverManagerDataSource
 import org.springframework.stereotype.Component
 import java.io.IOException
 import java.nio.file.Files
-import java.nio.file.LinkOption.NOFOLLOW_LINKS
-import java.nio.file.Path
-import java.nio.file.StandardOpenOption.READ
 import java.sql.ResultSet
 import kotlin.io.path.deleteIfExists
 import kotlin.io.path.writeBytes
@@ -23,22 +20,16 @@ class GamesReader(private val files: BotFiles) {
     private val logger = LoggerFactory.getLogger(javaClass)
 
     /** All games, newest first, and the accounts that the bot was logged in with. */
-    fun read(instanceId: String): FreeGamesResponse {
-        val database = files.directory(instanceId).resolve(BotFiles.DATA_DIRECTORY).resolve("fgc.db")
-        return try {
-            readCopy(database)
-        } catch (e: IOException) {
-            unreadable(instanceId, e)
-        } catch (e: DataAccessException) {
-            unreadable(instanceId, e)
-        }
+    fun read(instanceId: String): FreeGamesResponse = try {
+        files.read(instanceId, DATABASE)?.let(::queryCopy) ?: NOTHING
+    } catch (e: IOException) {
+        unreadable(instanceId, e)
+    } catch (e: DataAccessException) {
+        unreadable(instanceId, e)
     }
 
-    /** A copy neither blocks the bot nor follows links that it may have created. */
-    private fun readCopy(database: Path): FreeGamesResponse {
-        if (!Files.isRegularFile(database, NOFOLLOW_LINKS)) return NOTHING
-        val content = Files.newInputStream(database, READ, NOFOLLOW_LINKS).use { it.readNBytes(MAX_BYTES + 1) }
-        if (content.size > MAX_BYTES) throw IOException("The file is too large")
+    /** Reading a copy does not block the bot. */
+    private fun queryCopy(content: ByteArray): FreeGamesResponse {
         val copy = Files.createTempFile("games", ".db")
         try {
             copy.writeBytes(content)
@@ -86,7 +77,7 @@ class GamesReader(private val files: BotFiles) {
     }
 
     private companion object {
-        const val MAX_BYTES = 5 * 1024 * 1024
+        const val DATABASE = "fgc.db"
         val NOTHING = FreeGamesResponse(emptyList(), emptyList())
 
         const val UNKNOWN_ACCOUNT = "unknown"

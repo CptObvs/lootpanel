@@ -1,4 +1,4 @@
-[← LootPanel](../README.md)
+[← LootPanel](../README.de.md)
 
 # Sicherheit und Daten
 
@@ -18,7 +18,7 @@
 - In die Ordner der Bots schreibt nur der Wächter. Das Backend kann sie lesen, bis auf die der Twitch-Drops-Miner. Aus denen gibt ihm der Wächter nur die Liste der Drops und die Größe.
 - Beim Start läuft einmal `setup` als root, ohne Netzwerk. Es gibt Dateien älterer Versionen an den neuen Nutzer weiter.
 - **Ohne Einladungscode** lässt sich nur ein Zugang anfragen. Er gilt erst, wenn ein Admin ihn freischaltet. Pro Netz sind zehn Anfragen am Tag möglich, insgesamt höchstens 50 offene für Zugänge und 50 für Passwörter. Dabei verrät LootPanel, ob ein Name schon vergeben ist, bei vergessenen Passwörtern nicht.
-- Fünf Aufrufe unbekannter Pfade in 60 Sekunden sperren eine IP für eine Stunde. Typische Scanner-Pfade wie `/.env` sperren sofort (`IP_BAN_*`).
+- Fünf Aufrufe unbekannter Pfade der API in 60 Sekunden sperren eine IP für eine Stunde. Einstellen lässt sich das mit `IP_BAN_*`.
 
 ## Was gespeichert wird
 

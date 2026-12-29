@@ -11,3 +11,10 @@ fun parseUtc(text: String?): Instant? = try {
 } catch (_: DateTimeException) {
     null
 }
+
+/** Parse e.g. `2026-01-31T10:11:12Z`. Null if it is something else. */
+fun parseInstant(text: String?): Instant? = try {
+    text?.let { Instant.parse(it) }
+} catch (_: DateTimeException) {
+    null
+}

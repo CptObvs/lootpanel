@@ -42,7 +42,7 @@ class AuthServiceImpl(
     private val events: ApplicationEventPublisher,
     private val accountRequests: AccountRequestRepository,
 ) : AuthService {
-    private val attempts = SlidingWindow(ATTEMPT_WINDOW, clock)
+    private val attempts = SlidingWindow(ATTEMPT_WINDOW, MAX_ATTEMPTS, clock)
 
     /** Compared for unknown users, so that the response time does not reveal which names exist. */
     private val unknownUserHash = passwordEncoder.encode(PasswordGenerator.generate())

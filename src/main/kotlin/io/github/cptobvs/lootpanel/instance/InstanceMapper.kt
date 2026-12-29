@@ -17,7 +17,7 @@ class InstanceMapper(
 ) {
     fun toResponse(instance: Instance): InstanceResponse {
         val isRunning = instance.status == InstanceStatus.RUNNING
-        val activation = activations[instance.id]?.takeIf { isRunning }
+        val activation = activations[instance]
         return InstanceResponse(
             id = instance.id,
             userId = instance.userId,

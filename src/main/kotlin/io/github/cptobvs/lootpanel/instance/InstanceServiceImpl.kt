@@ -13,7 +13,6 @@ import io.github.cptobvs.lootpanel.docker.DockerException
 import io.github.cptobvs.lootpanel.settings.SettingsService
 import io.github.cptobvs.lootpanel.user.CurrentUser
 import io.github.cptobvs.lootpanel.user.Permission
-import io.github.cptobvs.lootpanel.user.User
 import io.github.cptobvs.lootpanel.user.UserRepository
 import io.github.cptobvs.lootpanel.user.maxBots
 import org.springframework.context.ApplicationEventPublisher
@@ -78,8 +77,7 @@ class InstanceServiceImpl(
 
     @Transactional
     override fun update(id: String, user: CurrentUser, request: UpdateInstanceRequest): InstanceResponse {
-        val instance = instances.findLockedById(id)?.takeIf { user.canAccessBotsOf(it.userId) }
-            ?: throw NotFoundException(NOT_FOUND)
+        val instance = requireLocked(id, user)
         if (request.streamers != null || request.pointsSettings != null) instance.requireType(BotType.TWITCH_POINTS)
         if (request.stores != null || request.claimSettings != null) instance.requireType(BotType.GAMES)
         val kickOptions = listOfNotNull(request.games, request.skipGames, request.dropsOrder, request.dropsOnly)
@@ -114,26 +112,17 @@ class InstanceServiceImpl(
     }
 
     override fun stopAllOf(userId: String) {
-        changeAll(active(), lifecycle::stop) { it.userId == userId }
+        changeAll(instances.findActive().filter { it.userId == userId }, lifecycle::stop)
     }
 
-    override fun startAll(): BulkResponse {
-        val blocked = users.findByBlockedTrue().mapTo(mutableSetOf(), User::getId)
-        return changeAll(instances.findByStatus(InstanceStatus.STOPPED), lifecycle::start) {
-            // Those that wait for drops start in time by themselves.
-            it.userId !in blocked && bots.find(it.type) != null && !it.waitsForDrops
-        }
-    }
+    override fun startAll() =
+        changeAll(instances.findStartable().filter { bots.find(it.type) != null }, lifecycle::start)
 
-    override fun stopAll() = changeAll(active(), lifecycle::stop)
-
-    /** Those that run, and those that would start again by themselves. */
-    private fun active() = instances.findByStatus(InstanceStatus.RUNNING) +
-        instances.findByStatusAndWaitsForDropsTrue(InstanceStatus.STOPPED) + instances.findByRetryAtNotNull()
+    override fun stopAll() = changeAll(instances.findActive(), lifecycle::stop)
 
     override fun stopAllAndWait() {
         val end = System.nanoTime() + STOP_ALL_TIMEOUT.toNanos()
-        while (instances.existsByStatusNot(InstanceStatus.STOPPED) || active().isNotEmpty()) {
+        while (instances.existsByStatusNot(InstanceStatus.STOPPED) || instances.findActive().isNotEmpty()) {
             if (System.nanoTime() > end) {
                 throw ConflictException("Not all bots could be stopped. Try again in a moment.")
             }
@@ -153,8 +142,7 @@ class InstanceServiceImpl(
 
     @Transactional
     override fun extend(id: String, user: CurrentUser): InstanceResponse {
-        val instance = instances.findLockedById(id)?.takeIf { user.canAccessBotsOf(it.userId) }
-            ?: throw NotFoundException(NOT_FOUND)
+        val instance = requireLocked(id, user)
         instance.requireRunning()
         instance.expiresAt = settings.get().expiryFrom(clock.instant())
         return changed(instance)
@@ -169,8 +157,7 @@ class InstanceServiceImpl(
 
     @Transactional
     override fun confirmLogin(id: String, user: CurrentUser): InstanceResponse {
-        val instance = instances.findLockedById(id)?.takeIf { user.canAccessBotsOf(it.userId) }
-            ?: throw NotFoundException(NOT_FOUND)
+        val instance = requireLocked(id, user)
         val store = instance.loginStore ?: throw ConflictException("No login is open")
         instance.signedInStores = (instance.signedInStores + store).distinct()
         return changed(instance)
@@ -187,17 +174,18 @@ class InstanceServiceImpl(
         return InstanceStats(stats.cpuPercent, stats.memoryBytes, stats.memoryLimitBytes)
     }
 
+    /** Like [require], and waits for other transactions that change the bot. */
+    private fun requireLocked(id: String, user: CurrentUser): Instance =
+        instances.findLockedById(id)?.takeIf { user.canAccessBotsOf(it.userId) }
+            ?: throw NotFoundException(NOT_FOUND)
+
     private fun change(id: String, user: CurrentUser, action: (String) -> Instance): InstanceResponse {
         require(id, user)
         return mapper.toResponse(action(id))
     }
 
-    private fun changeAll(
-        candidates: List<Instance>,
-        action: (String) -> Instance,
-        condition: (Instance) -> Boolean = { true },
-    ): BulkResponse {
-        val changed = candidates.filter(condition).count {
+    private fun changeAll(candidates: List<Instance>, action: (String) -> Instance): BulkResponse {
+        val changed = candidates.count {
             try {
                 val _ = action(it.id)
                 true

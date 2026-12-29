@@ -12,12 +12,10 @@ import io.github.cptobvs.lootpanel.instance.InstanceLifecycle
 import io.github.cptobvs.lootpanel.instance.InstanceRepository
 import io.github.cptobvs.lootpanel.instance.InstanceStatus
 import io.github.cptobvs.lootpanel.instance.OutdatedBots
+import io.github.cptobvs.lootpanel.notification.StaffNotification
 import io.github.cptobvs.lootpanel.notification.UpdatesFound
-import io.github.cptobvs.lootpanel.notification.UserNotification
 import io.github.cptobvs.lootpanel.settings.SettingsService
 import io.github.cptobvs.lootpanel.user.Permission
-import io.github.cptobvs.lootpanel.user.UserRepository
-import io.github.cptobvs.lootpanel.user.UserRole
 import org.slf4j.LoggerFactory
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.core.task.AsyncTaskExecutor
@@ -35,7 +33,6 @@ class UpdateServiceImpl(
     private val outdatedBots: OutdatedBots,
     private val instances: InstanceRepository,
     private val lifecycle: InstanceLifecycle,
-    private val users: UserRepository,
     private val events: ApplicationEventPublisher,
     private val applicationTaskExecutor: AsyncTaskExecutor,
     private val clock: Clock,
@@ -136,9 +133,7 @@ class UpdateServiceImpl(
         }
         val news = versions.filter { (_, version) -> announced.add(version) }.keys.toList()
         if (news.isEmpty()) return
-        users.findByRoleIn(UserRole.having(Permission.MANAGE_SERVER)).forEach {
-            events.publishEvent(UserNotification(it.id, UpdatesFound(news)))
-        }
+        events.publishEvent(StaffNotification(Permission.MANAGE_SERVER, UpdatesFound(news)))
     }
 
     private fun findOutdated(): List<Instance> =

@@ -2,6 +2,7 @@ package io.github.cptobvs.lootpanel.settings
 
 import com.fasterxml.jackson.annotation.JsonFormat
 import io.swagger.v3.oas.annotations.media.Schema
+import jakarta.persistence.Embeddable
 import jakarta.validation.constraints.Max
 import jakarta.validation.constraints.Min
 import java.time.Duration
@@ -14,6 +15,7 @@ const val HOURS_PER_WEEK = 168L
 private const val MIN_MEMORY_MEGABYTES = 512L
 
 /** All settings. Reading and writing use the same form. */
+@Embeddable
 data class SettingsDto(
     @field:Min(0) @field:Max(100) val maxBotsPerUser: Int,
     /** Null for no limit. */
@@ -25,8 +27,10 @@ data class SettingsDto(
     @field:JsonFormat(pattern = "HH:mm")
     @field:Schema(type = "string", example = "18:00")
     val gamesDailyAt: LocalTime?,
+    /** Restart bots by themselves when the nightly check has downloaded a newer image. */
     val restartOutdatedBots: Boolean,
     @field:Min(1) @field:Max(365) val backupsToKeep: Int,
+    /** Sends visitor addresses to ipwho.is. */
     val countryLookup: Boolean,
 ) {
     fun expiryFrom(now: Instant): Instant? = botRuntimeDays?.let { now.plus(Duration.ofDays(it.toLong())) }

@@ -24,7 +24,7 @@ class IpBanServiceImpl(
 ) : IpBanService {
     private val logger = LoggerFactory.getLogger(javaClass)
     private val settings = properties.ipGuard
-    private val unknownPaths = SlidingWindow(settings.window, clock)
+    private val unknownPaths = SlidingWindow(settings.window, settings.unknownPathLimit, clock)
 
     /** Copy of the table, because every request is checked. */
     private val bannedUntil = ConcurrentHashMap<String, Instant>()

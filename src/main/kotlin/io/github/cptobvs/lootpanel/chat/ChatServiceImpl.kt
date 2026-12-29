@@ -23,7 +23,7 @@ class ChatServiceImpl(
     private val events: ApplicationEventPublisher,
     private val clock: Clock,
 ) : ChatService {
-    private val sent = SlidingWindow(WINDOW, clock)
+    private val sent = SlidingWindow(WINDOW, MAX_IN_WINDOW, clock)
 
     override fun latest() = messages.findLatest(SHOWN)
 

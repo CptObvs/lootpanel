@@ -26,8 +26,12 @@ class BotFiles(private val properties: AppProperties, private val json: JsonMapp
      * A file from the folder that the bot keeps its data in, or null if there is none that can be read.
      * The bot can write to this folder, so links to other files on the server are not followed.
      */
+    fun read(instanceId: String, name: String): ByteArray? =
+        readLimited(directory(instanceId).resolve(DATA_DIRECTORY).resolve(name))
+
+    /** Like [read], and null if it is no valid JSON. */
     fun readJson(instanceId: String, name: String): JsonNode? {
-        val content = readLimited(directory(instanceId).resolve(DATA_DIRECTORY).resolve(name)) ?: return null
+        val content = read(instanceId, name) ?: return null
         return try {
             json.readTree(content)
         } catch (_: JacksonException) {
@@ -45,7 +49,7 @@ class BotFiles(private val properties: AppProperties, private val json: JsonMapp
     companion object {
         /** Name of the folder below the one of the bot. */
         const val DATA_DIRECTORY = "data"
-        private const val MAX_BYTES = 4 * 1024 * 1024
+        private const val MAX_BYTES = 5 * 1024 * 1024
         private val logger = LoggerFactory.getLogger(BotFiles::class.java)
 
         /** Null if it is too large, a link or no file at all. */

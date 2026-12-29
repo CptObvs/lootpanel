@@ -33,7 +33,6 @@ class IpGuardTest : IntegrationTest() {
     @Test
     fun `missing things at known paths are no reason for a ban`() {
         repeat(10) { getFrom("203.0.113.6", "/instances/missing") }
-        repeat(10) { getFrom("203.0.113.6", "/socket.io/?EIO=4") }
         getFrom("203.0.113.6", "/health").andExpect { status { isOk() } }
     }
 

@@ -25,9 +25,7 @@ interface UserRepository : JpaRepository<User, String> {
 
     fun existsByUsernameIgnoreCase(username: String): Boolean
 
-    fun findByRoleIn(roles: Collection<UserRole>): List<User>
-
-    fun findByBlockedTrue(): List<User>
+    fun findByRoleInAndBlockedFalse(roles: Collection<UserRole>): List<User>
 
     fun findAllByOrderByCreatedAt(): List<User>
 

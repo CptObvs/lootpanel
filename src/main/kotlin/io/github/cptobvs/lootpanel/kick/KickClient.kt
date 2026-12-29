@@ -4,6 +4,7 @@ import io.github.cptobvs.lootpanel.bot.BotKeys
 import io.github.cptobvs.lootpanel.bot.text
 import io.github.cptobvs.lootpanel.common.BadGatewayException
 import io.github.cptobvs.lootpanel.common.ConflictException
+import io.github.cptobvs.lootpanel.common.parseInstant
 import io.github.cptobvs.lootpanel.instance.Instance
 import io.github.cptobvs.lootpanel.instance.KickLogin
 import io.github.cptobvs.lootpanel.proxy.BotUiClient
@@ -17,9 +18,7 @@ import tools.jackson.databind.JsonNode
 import tools.jackson.databind.json.JsonMapper
 import java.net.URI
 import java.net.http.HttpRequest.BodyPublishers
-import java.time.DateTimeException
 import java.time.Duration
-import java.time.Instant
 
 /** The API of Lurkloot. */
 @Component
@@ -51,7 +50,7 @@ class KickClient(private val http: BotUiClient, private val keys: BotKeys, priva
         val url = login.text("verificationUrl")?.takeIf { it.startsWith(LOGIN_PAGE) }
         val code = login.text("userCode")
         if (url == null || code == null) throw BadGatewayException(UNEXPECTED)
-        return KickLogin(signedIn = false, url, code, login.text("expiresAt")?.let(::parseTime))
+        return KickLogin(signedIn = false, url, code, parseInstant(login.text("expiresAt")))
     }
 
     private fun call(instance: Instance, method: HttpMethod, path: String, timeout: Duration): JsonNode {
@@ -69,12 +68,6 @@ class KickClient(private val http: BotUiClient, private val keys: BotKeys, priva
         } catch (_: JacksonException) {
             throw BadGatewayException(UNEXPECTED)
         }
-    }
-
-    private fun parseTime(text: String): Instant? = try {
-        Instant.parse(text)
-    } catch (_: DateTimeException) {
-        null
     }
 
     private companion object {

@@ -8,11 +8,10 @@ import io.github.cptobvs.lootpanel.common.visitorNetwork
 import io.github.cptobvs.lootpanel.notification.AccessRequested
 import io.github.cptobvs.lootpanel.notification.Notification
 import io.github.cptobvs.lootpanel.notification.PasswordRequested
-import io.github.cptobvs.lootpanel.notification.UserNotification
+import io.github.cptobvs.lootpanel.notification.StaffNotification
 import io.github.cptobvs.lootpanel.user.Permission
 import io.github.cptobvs.lootpanel.user.User
 import io.github.cptobvs.lootpanel.user.UserRepository
-import io.github.cptobvs.lootpanel.user.UserRole
 import io.github.cptobvs.lootpanel.user.UserService
 import io.github.cptobvs.lootpanel.user.add
 import org.springframework.context.ApplicationEventPublisher
@@ -33,7 +32,7 @@ class AccountRequestServiceImpl(
     private val events: ApplicationEventPublisher,
     private val clock: Clock,
 ) : AccountRequestService {
-    private val attempts = SlidingWindow(ATTEMPT_WINDOW, clock)
+    private val attempts = SlidingWindow(ATTEMPT_WINDOW, MAX_ATTEMPTS, clock)
 
     override fun askForAccess(request: AccessRequest, ipAddress: String) {
         limit(ipAddress, AccountRequestType.ACCESS)
@@ -108,9 +107,7 @@ class AccountRequestServiceImpl(
 
     private fun add(request: AccountRequest, notification: Notification) {
         requests.save(request)
-        users.findByRoleIn(UserRole.having(Permission.MANAGE_USERS)).forEach {
-            events.publishEvent(UserNotification(it.id, notification))
-        }
+        events.publishEvent(StaffNotification(Permission.MANAGE_USERS, notification))
     }
 
     /** Anyone on the internet can ask. Whoever floods one type does not block the other. */

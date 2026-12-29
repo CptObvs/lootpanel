@@ -2,7 +2,9 @@ package io.github.cptobvs.lootpanel.notification
 
 import io.github.cptobvs.lootpanel.common.BadGatewayException
 import io.github.cptobvs.lootpanel.common.ConflictException
+import io.github.cptobvs.lootpanel.user.User
 import io.github.cptobvs.lootpanel.user.UserRepository
+import io.github.cptobvs.lootpanel.user.UserRole
 import org.slf4j.LoggerFactory
 import org.springframework.context.event.EventListener
 import org.springframework.data.repository.findByIdOrNull
@@ -34,10 +36,17 @@ class NotificationServiceImpl(
     @Async
     @EventListener
     fun onNotification(event: UserNotification) {
-        push.send(event.userId, event.notification)
-        val webhook = users.findByIdOrNull(event.userId)?.discordWebhook ?: return
-        if (!discord.send(webhook, event.notification.text)) {
-            logger.warn("Could not notify user {} on Discord", event.userId)
-        }
+        users.findByIdOrNull(event.userId)?.let { notify(it, event.notification) }
+    }
+
+    @Async
+    @EventListener
+    fun onNotification(event: StaffNotification) =
+        users.findByRoleInAndBlockedFalse(UserRole.having(event.permission)).forEach { notify(it, event.notification) }
+
+    private fun notify(user: User, notification: Notification) {
+        push.send(user.id, notification)
+        val webhook = user.discordWebhook ?: return
+        if (!discord.send(webhook, notification.text)) logger.warn("Could not notify user {} on Discord", user.id)
     }
 }

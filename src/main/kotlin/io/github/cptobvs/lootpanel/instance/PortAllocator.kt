@@ -1,5 +1,6 @@
 package io.github.cptobvs.lootpanel.instance
 
+import io.github.cptobvs.lootpanel.common.ConflictException
 import io.github.cptobvs.lootpanel.config.AppProperties
 import org.springframework.stereotype.Component
 import java.io.IOException
@@ -11,7 +12,7 @@ import java.net.ServerSocket
 class PortAllocator(private val properties: AppProperties) {
     fun findFreePort(reserved: Set<Int>): Int = (properties.bots.firstPort..MAX_PORT)
         .firstOrNull { it !in reserved && isFree(it) }
-        ?: error("There is no free port from ${properties.bots.firstPort}")
+        ?: throw ConflictException("There is no free port from ${properties.bots.firstPort}")
 
     private fun isFree(port: Int) = try {
         ServerSocket(port, 1, InetAddress.getLoopbackAddress()).close()

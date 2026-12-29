@@ -53,7 +53,8 @@ class GuardServer(private val socket: Path, private val docker: DockerClient, pr
             val line = BufferedInputStream(Channels.newInputStream(connection)).readLimitedLine()
             val request = json.readValue<GuardRequest>(line)
             if (request.operation == GuardOperation.LOGS) return sendLog(request, connection)
-            connection.writeLine(json, GuardResponse(result = json.valueToTree(execute(request))))
+            val result = execute(request).takeIf { it != Unit }
+            connection.writeLine(json, GuardResponse(result = json.valueToTree(result)))
         } catch (e: DockerException) {
             refuse(connection, e.message)
         } catch (e: IllegalArgumentException) {
@@ -65,21 +66,21 @@ class GuardServer(private val socket: Path, private val docker: DockerClient, pr
         }
     }
 
-    /** Null for operations without a result. */
+    /** Unit for operations without a result. */
     private fun execute(request: GuardRequest): Any? = when (request.operation) {
         GuardOperation.VERSION -> docker.version()
         GuardOperation.CONTAINER_NAMES -> docker.containerNames()
         GuardOperation.BUILD_CACHE_BYTES -> docker.buildCacheBytes()
-        GuardOperation.DELETE_BUILD_CACHE -> docker.deleteBuildCache().let { null }
-        GuardOperation.DELETE_OLD_PANEL_IMAGES -> docker.deleteOldPanelImages().let { null }
+        GuardOperation.DELETE_BUILD_CACHE -> docker.deleteBuildCache()
+        GuardOperation.DELETE_OLD_PANEL_IMAGES -> docker.deleteOldPanelImages()
         GuardOperation.FIND_IMAGE -> docker.findImage(requireNotNull(request.image))
-        GuardOperation.PULL -> docker.pull(requireNotNull(request.image)).let { null }
-        GuardOperation.RUN -> docker.run(requireNotNull(request.spec)).let { null }
-        GuardOperation.STOP -> docker.stop(request.name()).let { null }
-        GuardOperation.REMOVE -> docker.remove(request.name()).let { null }
-        GuardOperation.DELETE_FOLDER -> docker.deleteFolder(request.name()).let { null }
-        GuardOperation.SET_FOLDER_ASIDE -> docker.setFolderAside(request.name()).let { null }
-        GuardOperation.DELETE_OLD_FOLDERS -> docker.deleteOldFolders().let { null }
+        GuardOperation.PULL -> docker.pull(requireNotNull(request.image))
+        GuardOperation.RUN -> docker.run(requireNotNull(request.spec))
+        GuardOperation.STOP -> docker.stop(request.name())
+        GuardOperation.REMOVE -> docker.remove(request.name())
+        GuardOperation.DELETE_FOLDER -> docker.deleteFolder(request.name())
+        GuardOperation.SET_FOLDER_ASIDE -> docker.setFolderAside(request.name())
+        GuardOperation.DELETE_OLD_FOLDERS -> docker.deleteOldFolders()
         GuardOperation.SET_ASIDE_BYTES -> docker.setAsideBytes()
         GuardOperation.FOLDER_SIZE -> docker.folderSize(request.name())
         GuardOperation.READ_DROP_HISTORY -> docker.readDropHistory(request.name())

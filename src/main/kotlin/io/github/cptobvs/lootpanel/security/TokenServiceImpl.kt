@@ -70,9 +70,8 @@ class TokenServiceImpl(
             return null
         }
         val user = jwt.subject?.let(users::findByIdOrNull) ?: return null
-        // Tokens of the former Python backend have no version. They stay valid until the first password change.
-        val version = jwt.getClaim<Number>(VERSION)?.toInt() ?: 0
-        return if (isIntended(jwt) && !user.blocked && version == user.tokenVersion) user.toCurrentUser() else null
+        val isCurrent = jwt.getClaim<Number>(VERSION)?.toInt() == user.tokenVersion
+        return if (isIntended(jwt) && !user.blocked && isCurrent) user.toCurrentUser() else null
     }
 
     private companion object {

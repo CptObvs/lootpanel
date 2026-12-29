@@ -1,6 +1,6 @@
 # LootPanel – Backend
 
-Für Menschen und Agents, die hier weiterarbeiten. Was das Programm kann und wie es installiert wird, steht in der [README](README.md).
+Für Menschen und Agents, die hier weiterarbeiten. Was das Programm kann und wie es installiert wird, steht in der [README](README.de.md).
 
 Das Projekt besteht aus zwei Repos, die nur in derselben Version zusammenpassen: diesem Backend und der Weboberfläche [lootpanel-web](https://github.com/CptObvs/lootpanel-web).
 
@@ -21,15 +21,26 @@ Commits auf Englisch nach [Conventional Commits](https://www.conventionalcommits
 
 - Pakete nach Funktion, darin Controller → Service (Interface) → ServiceImpl → Repository. Die Liste der Pakete steht in [docs/entwicklung.md](docs/entwicklung.md).
 - `docs/media` enthält die Bilder der README. Gezeigt werden nur erfundene Streamer und Spiele.
-- Anfragen und Antworten sind eigene Datenklassen, keine Entities. Ausnahme: `PointsSettings` und `ClaimSettings` sind beides.
+- Anfragen und Antworten sind eigene Datenklassen, keine Entities. Ausnahme: `PointsSettings`, `ClaimSettings` und `SettingsDto` sind beides.
 - Die API spricht snake_case. Enums mit API-Namen implementieren `NamedValue`.
 - Was sich zur Laufzeit ändern lässt, gehört in `settings` (Admin → Regeln). In die `.env` gehört nur, was vor dem Start feststehen muss.
 - Nach Änderungen an einem Bot `InstanceChanged` veröffentlichen, sonst aktualisiert sich die Oberfläche nicht. Beobachter eines laufenden Bots nehmen dafür `InstanceUpdates`, weil ihr Stand schon alt sein kann.
 - Fehlertexte sind Englisch. Übersetzt werden sie in der Oberfläche unter `server` in `i18n/de.ts`.
 
+## OpenSpec
+
+`openspec/specs` beschreibt kurz und auf Englisch, was LootPanel tut, für beide Repos. Bei Änderungen, die Nutzer bemerken, dort mitziehen:
+
+```bash
+npm install -g @fission-ai/openspec
+openspec new change add-something   # proposal, design, tasks und die geänderten Specs schreiben
+openspec validate --all
+openspec archive add-something      # nach dem Umsetzen, übernimmt die Specs
+```
+
 ## Häufige Aufgaben
 
-**Datenbank ändern:** eine neue Datei `src/main/resources/db/migration/V2__….sql` anlegen. `V1` nie ändern, sobald eine Installation damit läuft: Flyway startet sonst nicht mehr. SQL muss auch mit H2 laufen (`LocalProfileTest`).
+**Datenbank ändern:** eine neue Datei mit der nächsten Nummer in `src/main/resources/db/migration` anlegen. Vorhandene nie ändern: Flyway startet sonst bei niemandem mehr. SQL muss auch mit H2 laufen (`LocalProfileTest`).
 
 **Einstellung für einen Bot:** Feld in `PointsSettings` oder `ClaimSettings`, Spalte per Migration, Verwendung in der `prepare`-Kette des Bots (`bot/`), danach das Formular in der Oberfläche.
 
@@ -60,9 +71,15 @@ Commits auf Englisch nach [Conventional Commits](https://www.conventionalcommits
 - Die Weboberfläche eines Bots darf nur sein Besitzer öffnen, auch kein Admin.
 - Keine Zugangsdaten loggen oder committen. `.env` und `data` sind in `.gitignore`.
 
+## Version veröffentlichen
+
+1. In beiden Repos dieselbe Nummer eintragen: `build.gradle.kts` hier, `package.json` samt Lockfile und `openapi.json` in der Weboberfläche.
+2. Pushen und warten, bis beide CI-Läufe grün sind.
+3. In beiden Repos `git tag -a v1.2.3 -F notizen.md --cleanup=verbatim` setzen und den Tag pushen. Die CI baut die Images `1.2.3` und legt den Release mit diesem Text an.
+
 ## Auf dem Server
 
-- `/opt/lootpanel` ist die laufende Installation mit fertigen Images. Jeder Push auf `main` baut neue und veröffentlicht sie (`.github/workflows/ci.yml`). Zum Entwickeln beide Repos in einen anderen Ordner klonen.
+- Installationen liegen meist in `/opt/lootpanel` und nutzen fertige Images. Jeder Push auf `main` baut neue und veröffentlicht sie (`.github/workflows/ci.yml`). Zum Entwickeln beide Repos in einen anderen Ordner klonen.
 - Vor Eingriffen ein Backup machen (Admin → Server). `data` und das Volume `postgres-data` nie löschen.
 - Die Historie von `main` nicht umschreiben: Updates laufen mit `--ff-only`.
 

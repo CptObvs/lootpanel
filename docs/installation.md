@@ -1,15 +1,12 @@
-[← LootPanel](../README.md)
+[← LootPanel](../README.de.md)
 
 # Installation im Detail
 
-Der normale Weg mit Docker Compose steht in der [README](../README.md#installation).
+Der normale Weg mit Docker Compose steht in der [README](../README.de.md#installation).
 
 - [Eigener Webserver](#eigener-webserver)
 - [Eigenes Netz für Docker](#eigenes-netz-für-docker)
 - [Eigener Nutzer auf dem Server](#eigener-nutzer-auf-dem-server)
-- [Umstieg auf den Port für die Bot-Oberflächen](#umstieg-auf-den-port-für-die-bot-oberflächen)
-- [Umstieg von einer Installation mit `install.sh`](#umstieg-von-einer-installation-mit-installsh)
-- [Umstieg von der Python-Version](#umstieg-von-der-python-version)
 
 ## Eigener Webserver
 
@@ -53,9 +50,11 @@ location / {
 
 Docker legt für jeden Container eine Netzwerkkarte mit zufälliger MAC-Adresse an. Programme, die ihre Lizenz an die Netzwerkkarten binden, halten den Server dann für einen anderen. Mit einem eigenen Netz für Docker sieht der Server nur noch eine Karte, die immer gleich bleibt (`lp0`). Ein vorhandener Webserver behält die Ports 80 und 443 und reicht LootPanel weiter.
 
-Dafür braucht es neben der `compose.yaml` den Ordner [`docker-network`](../docker-network), am einfachsten mit `git clone`. LootPanel zuerst normal installieren, dann einmalig:
+Dafür braucht es neben der `compose.yaml` den Ordner [`docker-network`](../docker-network), den es nur im Repo gibt. LootPanel zuerst normal installieren, dann einmalig in dessen Ordner:
 
 ```bash
+sudo git clone --depth 1 https://github.com/CptObvs/lootpanel.git /tmp/lootpanel
+sudo cp -r /tmp/lootpanel/docker-network .     # beides entfällt, wenn der Ordner schon da ist
 sudo ./docker-network/setup.sh     # trägt auch SITE_ADDRESS, TRUSTED_PROXIES und BOT_UI_PORT in die .env ein
 sudo reboot
 sudo docker compose up -d          # danach, wieder im Ordner von LootPanel
@@ -92,70 +91,3 @@ sudo -u tooling git clone https://github.com/CptObvs/lootpanel.git /home/tooling
 - Hat ein vorhandener Nutzer eine andere Nummer, vorher LootPanel und seine Programme stoppen, dann `sudo groupmod -g 10001 tooling && sudo usermod -u 10001 -g 10001 tooling`. Dateien außerhalb seines Home-Ordners danach mit `chown` übergeben.
 - In die Gruppe `docker` gehört er nicht: Wer Docker steuert, ist praktisch root. Container startet nur der Wächter, `docker compose` läuft mit `sudo`.
 - Die Ordner der Drops-Miner gehören root, sonst startet deren Login-Browser nicht.
-
-## Umstieg auf den Port für die Bot-Oberflächen
-
-Fehlt `BOT_UI_PORT` in der `.env`, läuft LootPanel samt Bots weiter, aber Bot-Oberflächen und Store-Logins lassen sich nicht öffnen. Im Admin-Bereich steht dann eine Warnung.
-
-1. Ein Backup machen (Admin → Server).
-2. In die `.env` eintragen: `BOT_UI_PORT=8443`. Mit eigener Domain ohne Webserver davor bekommt auch `SITE_ADDRESS` die zweite Adresse: `miner.example.com, miner.example.com:8443`.
-3. Mit einem Webserver davor dort den zweiten Port einrichten, siehe [Eigener Webserver](#eigener-webserver).
-4. Port 8443 in der Firewall öffnen.
-5. Die `compose.yaml` neu laden und aktualisieren, siehe [Updates](betrieb.md#updates).
-6. Alle Bots einmal neu starten (Admin → Bots). Erst dann bekommen sie ihr eigenes Netz und die Drops-Miner die Rechte für ihren Login. Vorhandene Logins bleiben.
-7. Das alte gemeinsame Netz entfernen: `sudo docker network rm miner-isolated`
-
-## Umstieg von einer Installation mit `install.sh`
-
-LootPanel wird nicht mehr auf dem Server gebaut, sondern als fertiges Image geladen. Den Update-Knopf und sein Script, das als root lief, gibt es nicht mehr. Die Daten bleiben, wo sie sind, und gehören danach nicht mehr root.
-
-Im Ordner von LootPanel:
-
-```bash
-# Vorher im Admin-Bereich unter „Server“ ein Backup machen
-sudo systemctl disable --now lootpanel-update.path
-sudo rm -f /etc/systemd/system/lootpanel-update.path /etc/systemd/system/lootpanel-update.service
-sudo systemctl daemon-reload
-
-sudo git pull --ff-only
-sudo docker compose pull
-sudo docker compose up -d
-```
-
-Laufende Bots einmal neu starten, erst dann laufen auch sie ohne root.
-
-## Umstieg von der Python-Version
-
-Version 3 ist in Kotlin neu geschrieben und speichert in PostgreSQL. Beim ersten Start übernimmt sie **nur die Nutzer** mit Passwort, Rolle und Einladungslimit. Bots, Einladungscodes und Sperren werden neu angelegt.
-
-- **Zuerst den Ordner `data` und die `.env` sichern.**
-- Die Container der alten Bots werden entfernt. Ihre Ordner bleiben, bis jemand im Admin-Bereich unter „Server“ aufräumt, und danach noch 30 Tage.
-- Die alte Datenbank bleibt als `data/app.db.imported` liegen.
-- Backend und Weboberfläche passen nur zusammen in derselben Version. `docker compose pull` lädt beide.
-- Alle müssen sich neu anmelden, wenn in `.env` noch das Beispiel-`JWT_SECRET` stand. Es ist öffentlich bekannt und wird durch ein zufälliges ersetzt.
-- Alte Zeilen wie `CORS_ORIGINS`, `KEEP_MINERS_RUNNING`, `DATABASE_URL`, `MAX_INSTANCES_PER_USER`, `DOCKER_IMAGE` oder `V2_DOCKER_IMAGE` haben keine Wirkung mehr und können weg.
-
-So ziehen die Daten in einen neuen Ordner um. Der alte bleibt unverändert als Sicherung:
-
-```bash
-# 1. Die alte Version beenden, auch den Dienst der Weboberfläche
-sudo systemctl disable --now dein-dienst
-
-# 2. Die neue Version holen und die Daten kopieren
-sudo git clone https://github.com/CptObvs/lootpanel.git /opt/lootpanel
-sudo cp -a /alter/ordner/data /opt/lootpanel/data
-sudo cp /alter/ordner/.env /opt/lootpanel/.env
-sudo nano /opt/lootpanel/.env                   # die vier Zeilen unten eintragen oder ändern
-
-# 3. Starten
-cd /opt/lootpanel && sudo docker compose up -d
-```
-
-```bash
-SITE_ADDRESS=:8080
-BOT_UI_PORT=8443
-DATA_DIR=/opt/lootpanel/data
-DB_PASSWORD=ein-langes-zufälliges-passwort
-```
-
-`SITE_ADDRESS` ist die Domain oder, hinter einem [eigenen Webserver](#eigener-webserver), ein freier Port. Lag die Datenbank woanders (`DATABASE_URL` in der alten `.env`), gehört sie nach `data/app.db`.

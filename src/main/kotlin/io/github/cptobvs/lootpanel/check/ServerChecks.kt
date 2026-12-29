@@ -6,6 +6,7 @@ import io.github.cptobvs.lootpanel.docker.DockerClient
 import io.github.cptobvs.lootpanel.docker.DockerException
 import io.github.cptobvs.lootpanel.instance.CrashingBots
 import io.github.cptobvs.lootpanel.instance.InstanceRepository
+import io.github.cptobvs.lootpanel.instance.InstanceStatus
 import io.github.cptobvs.lootpanel.proxy.BotUiProperties
 import io.github.cptobvs.lootpanel.system.SystemService
 import io.github.cptobvs.lootpanel.update.UpdateService
@@ -137,7 +138,10 @@ class BotsCheck(
 
     override fun run(): CheckResult {
         val broken = instances.findAllByOrderByCreatedAt()
-            .filter { (it.lastError != null && it.retryAt == null) || it.id in crashingBots }
+            .filter {
+                (it.lastError != null && it.retryAt == null) ||
+                    (it.status == InstanceStatus.RUNNING && it.id in crashingBots)
+            }
         return CheckResult(if (broken.isEmpty()) CheckLevel.OK else CheckLevel.WARNING, broken.map(bots::nameOf))
     }
 }

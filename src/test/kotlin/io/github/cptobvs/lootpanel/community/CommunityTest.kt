@@ -8,7 +8,7 @@ import io.github.cptobvs.lootpanel.leaderboard.Level
 import io.github.cptobvs.lootpanel.leaderboard.OpenedChest
 import io.github.cptobvs.lootpanel.leaderboard.currentStreak
 import io.github.cptobvs.lootpanel.leaderboard.longestStreak
-import io.github.cptobvs.lootpanel.results.PointsChange
+import io.github.cptobvs.lootpanel.results.DailyPoints
 import io.github.cptobvs.lootpanel.user.UserRole
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
@@ -26,11 +26,9 @@ class CommunityTest : IntegrationTest() {
 
     @Test
     fun `more streamers and more drops do not give more experience`() {
-        val points = (1..100).map { PointsChange("streamer$it", today, 1_000) }
+        val points = listOf(DailyPoints(today, change = 95_000, gained = 100_000))
         assertEquals(20, Experience.of(0, emptyList(), points, emptyList()))
-        assertEquals(20, Experience.of(0, emptyList(), points.take(2), emptyList()))
-        val spent = PointsChange("streamer", today, -5_000)
-        assertEquals(20, Experience.of(0, emptyList(), points + spent, emptyList()))
+        assertEquals(5, Experience.of(0, emptyList(), listOf(DailyPoints(today, -500, 500)), emptyList()))
         assertEquals(40, Experience.of(0, List(50) { today }, emptyList(), emptyList()))
         val yesterday = today.minusDays(1)
         assertEquals(60, Experience.of(0, listOf(today, today, yesterday), emptyList(), emptyList()))

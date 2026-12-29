@@ -4,6 +4,8 @@ import io.github.cptobvs.lootpanel.IntegrationTest
 import io.github.cptobvs.lootpanel.bot.BotType
 import io.github.cptobvs.lootpanel.bot.GameStore
 import io.github.cptobvs.lootpanel.bot.TwitchPointsBot
+import io.github.cptobvs.lootpanel.check.BotsCheck
+import io.github.cptobvs.lootpanel.check.CheckLevel
 import io.github.cptobvs.lootpanel.docker.ContainerPhase
 import io.github.cptobvs.lootpanel.docker.ContainerState
 import io.github.cptobvs.lootpanel.docker.LocalImage
@@ -53,6 +55,8 @@ class InstanceTest : IntegrationTest() {
     @Autowired private lateinit var updates: InstanceUpdates
 
     @Autowired private lateinit var lifecycle: InstanceLifecycle
+
+    @Autowired private lateinit var botsCheck: BotsCheck
 
     private lateinit var user: User
 
@@ -435,6 +439,17 @@ class InstanceTest : IntegrationTest() {
         eventually { assertContains(discord.messages.single(), "Drops miner is no longer running") }
         assertEquals(bot.expiresAt, reload(bot).expiresAt)
         assertEquals(0, start(bot).retries)
+    }
+
+    @Test
+    fun `the server check forgets crashes of a bot that was stopped`() {
+        val bot = start(createDropsBot())
+        docker.crash(bot.containerName, restarts = CrashDetector.REPEATED_RESTARTS)
+        monitor.check()
+        assertEquals(CheckLevel.WARNING, botsCheck.run().level)
+        post("/instances/${bot.id}/stop", user)
+        eventually { assertEquals(InstanceStatus.STOPPED, reload(bot).status) }
+        assertEquals(CheckLevel.OK, botsCheck.run().level)
     }
 
     private fun retryNow(bot: Instance) {

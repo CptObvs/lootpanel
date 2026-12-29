@@ -1,10 +1,8 @@
 package io.github.cptobvs.lootpanel.check
 
 import io.github.cptobvs.lootpanel.notification.ServerProblems
-import io.github.cptobvs.lootpanel.notification.UserNotification
+import io.github.cptobvs.lootpanel.notification.StaffNotification
 import io.github.cptobvs.lootpanel.user.Permission
-import io.github.cptobvs.lootpanel.user.UserRepository
-import io.github.cptobvs.lootpanel.user.UserRole
 import org.slf4j.LoggerFactory
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.core.task.AsyncTaskExecutor
@@ -17,7 +15,6 @@ import java.util.concurrent.TimeUnit
 @Service
 class CheckServiceImpl(
     private val checks: List<ServerCheck>,
-    private val users: UserRepository,
     private val events: ApplicationEventPublisher,
     private val applicationTaskExecutor: AsyncTaskExecutor,
 ) : CheckService {
@@ -44,10 +41,7 @@ class CheckServiceImpl(
         announced = problems
         if (news.isEmpty()) return
         logger.warn("Problems with the server: {}", news)
-        val notification = ServerProblems(news.map { it.value })
-        users.findByRoleIn(UserRole.having(Permission.MANAGE_SERVER)).forEach {
-            events.publishEvent(UserNotification(it.id, notification))
-        }
+        events.publishEvent(StaffNotification(Permission.MANAGE_SERVER, ServerProblems(news.map { it.value })))
     }
 
     private fun run(check: ServerCheck) = try {

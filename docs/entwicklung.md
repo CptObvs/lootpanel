@@ -1,4 +1,4 @@
-[← LootPanel](../README.md)
+[← LootPanel](../README.de.md)
 
 # Entwicklung am Backend
 
@@ -57,10 +57,11 @@ Der Code unter `src/main/kotlin` ist nach Funktionen aufgeteilt. Innerhalb eines
 | `ipguard` | Besucher-IPs und Sperren |
 | `cover` | Bilder der Spiele |
 | `backup` | Kopien der Datenbank |
-| `update` | Suche nach Updates und ihre Installation |
+| `update` | Suche nach Updates, Neustart veralteter Bots |
 | `check`, `system`, `storage`, `log` | Zustand des Servers, Speicherplatz und Log |
 | `settings` | Regeln für alle |
-| `migration` | Übernahme der Nutzer aus früheren Versionen |
 | `config`, `common` | Einstellungen und gemeinsame Bausteine |
+
+Was das Programm tun soll, steht in [`openspec/specs`](../openspec/specs), auch für die Weboberfläche. Größere Änderungen beginnen dort mit einem Vorschlag, siehe [AGENTS.md](../AGENTS.md#openspec).
 
 Migrationen für die Datenbank liegen in `src/main/resources/db/migration` und laufen beim Start automatisch.

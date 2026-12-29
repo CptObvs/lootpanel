@@ -40,7 +40,10 @@ class PushServiceImpl(
     }
 
     private fun send(userId: String, subscription: PushSubscription, notification: Notification): Boolean {
-        val text = if (subscription.language == PushLanguage.DE) notification.german else notification.text
+        val text = when (subscription.language) {
+            PushLanguage.DE -> notification.german
+            PushLanguage.EN -> notification.text
+        }
         val message = json.writeValueAsBytes(mapOf("text" to text.take(MAX_LENGTH)))
         return when (client.send(subscription, message)) {
             PushResult.SENT -> {
