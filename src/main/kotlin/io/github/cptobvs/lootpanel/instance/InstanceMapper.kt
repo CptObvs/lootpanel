@@ -1,5 +1,6 @@
 package io.github.cptobvs.lootpanel.instance
 
+import io.github.cptobvs.lootpanel.bot.BotType
 import io.github.cptobvs.lootpanel.bot.Bots
 import io.github.cptobvs.lootpanel.settings.SettingsService
 import org.springframework.stereotype.Component
@@ -32,6 +33,8 @@ class InstanceMapper(
             kickLogin = kickLogins[instance],
             streamers = instance.streamers,
             games = instance.games,
+            dropsOnly = instance.dropsOnly.takeIf { instance.type == BotType.KICK_DROPS },
+            waitsForDrops = instance.status == InstanceStatus.STOPPED && instance.waitsForDrops,
             pointsSettings = instance.pointsSettings,
             claimSettings = instance.claimSettings,
             shortestIntervalHours = instance.claimSettings?.let { settings.get().gamesIntervalHours },

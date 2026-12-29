@@ -37,7 +37,7 @@ enum class GameStore(
     ;
 
     companion object {
-        /** The others need an account that few people have. */
-        val DEFAULT = listOf(EPIC, PRIME, GOG, STEAM)
+        /** Epic asks bots for a captcha nearly every time, and few people have an account of the others. */
+        val DEFAULT = listOf(PRIME, GOG, STEAM)
     }
 }

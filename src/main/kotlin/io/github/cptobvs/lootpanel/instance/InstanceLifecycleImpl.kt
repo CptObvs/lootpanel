@@ -54,12 +54,17 @@ class InstanceLifecycleImpl(
 
     override fun start(id: String) = start(id, loginStore = null)
 
-    private fun start(id: String, loginStore: GameStore?): Instance {
+    override fun resume(id: String) = start(id, loginStore = null, isResumed = true)
+
+    private fun start(id: String, loginStore: GameStore?, isResumed: Boolean = false): Instance {
         // One after the other, otherwise two bots could get the same port.
         val instance = synchronized(ports) {
             transition(id, STOPPED) {
+                // Its owner may have stopped it meanwhile.
+                if (isResumed && !it.waitsForDrops) throw ConflictException("The bot is ${it.status.value}")
                 it.markAsStarting(clock.instant(), allocatePort(it), loginStore)
-                it.expiresAt = settings.get().expiryFrom(clock.instant())
+                // As with restarts, only the owner extends the time.
+                if (!isResumed) it.expiresAt = settings.get().expiryFrom(clock.instant())
             }
         }
         inBackground(instance) { launch(instance) }
@@ -67,8 +72,13 @@ class InstanceLifecycleImpl(
     }
 
     override fun stop(id: String): Instance {
-        val instance = transition(id, RUNNING) { it.status = STOPPING }
-        inBackground(instance) { if (halt(instance)) finishStop(id) }
+        val instance = transition(id, RUNNING, STOPPED) {
+            if (it.status == STOPPED && !it.waitsForDrops) throw ConflictException("The bot is ${it.status.value}")
+            // The container of a waiting bot has already stopped.
+            if (it.status == RUNNING) it.status = STOPPING
+            it.waitsForDrops = false
+        }
+        if (instance.status == STOPPING) inBackground(instance) { if (halt(instance)) finishStop(id) }
         return instance
     }
 
@@ -95,7 +105,22 @@ class InstanceLifecycleImpl(
     override fun fail(observed: Instance, error: String) =
         stopAndTell(observed, error, BotCrashed(bots.nameOf(observed), error))
 
-    override fun expire(observed: Instance) = stopAndTell(observed, null, BotExpired(bots.nameOf(observed)))
+    override fun expire(observed: Instance) {
+        val notification = BotExpired(bots.nameOf(observed))
+        if (observed.status != STOPPED) return stopAndTell(observed, null, notification)
+        // It was waiting, so its container has already stopped.
+        changeIfUnchanged(observed) { it.waitsForDrops = false } ?: return
+        events.publishEvent(UserNotification(observed.userId, notification))
+    }
+
+    override fun pause(observed: Instance) {
+        val stopping = changeIfUnchanged(observed) {
+            it.status = STOPPING
+            // Already now, in case the server is restarted meanwhile.
+            it.waitsForDrops = true
+        } ?: return
+        inBackground(stopping) { if (halt(stopping)) finishStop(stopping.id, waitsForDrops = true) }
+    }
 
     private fun stopAndTell(observed: Instance, error: String?, notification: Notification) {
         val stopping = changeIfUnchanged(observed) { it.status = STOPPING } ?: return
@@ -131,7 +156,12 @@ class InstanceLifecycleImpl(
     override fun reconcile(observed: Instance, isRunning: Boolean) {
         if (observed.id in busy) return
         changeIfUnchanged(observed) {
-            if (isRunning) it.status = RUNNING else it.markAsStopped(clock.instant(), INTERRUPTED)
+            if (isRunning) {
+                it.status = RUNNING
+                it.waitsForDrops = false
+            } else {
+                it.markAsStopped(clock.instant(), if (it.waitsForDrops) null else INTERRUPTED, it.waitsForDrops)
+            }
         }
     }
 
@@ -144,10 +174,15 @@ class InstanceLifecycleImpl(
         } catch (e: Exception) {
             logger.warn("Could not start instance {}: {}", instance.id, e.message)
             removeLeftovers(instance)
-            transition(instance.id, STARTING) { it.markAsStopped(clock.instant(), "Could not start: ${e.message}") }
+            transition(instance.id, STARTING) {
+                it.markAsStopped(clock.instant(), "Could not start: ${e.message}", it.waitsForDrops)
+            }
             return
         }
-        transition(instance.id, STARTING) { it.status = RUNNING }
+        transition(instance.id, STARTING) {
+            it.status = RUNNING
+            it.waitsForDrops = false
+        }
         logger.info("Started {} instance {}", instance.type, instance.id)
         stopIfOwnerIsBlocked(instance)
     }
@@ -191,13 +226,14 @@ class InstanceLifecycleImpl(
         logger.warn("Could not stop instance {}: {}", instance.id, e.message)
         transition(instance.id, STOPPING) {
             it.status = RUNNING
+            it.waitsForDrops = false
             it.lastError = "Could not stop: ${e.message}"
         }
         false
     }
 
-    private fun finishStop(id: String, error: String? = null) {
-        transition(id, STOPPING) { it.markAsStopped(clock.instant(), error) }
+    private fun finishStop(id: String, error: String? = null, waitsForDrops: Boolean = false) {
+        transition(id, STOPPING) { it.markAsStopped(clock.instant(), error, waitsForDrops) }
         logger.info("Stopped instance {}", id)
     }
 

@@ -15,6 +15,7 @@ import org.springframework.beans.factory.annotation.Autowired
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.time.Duration
+import java.time.Instant
 import kotlin.io.path.createDirectories
 import kotlin.io.path.readText
 import kotlin.io.path.writeText
@@ -25,6 +26,8 @@ import kotlin.test.assertTrue
 
 class KickTest : IntegrationTest() {
     @Autowired private lateinit var monitor: InstanceMonitor
+
+    @Autowired private lateinit var schedule: KickSchedule
 
     private lateinit var user: User
     private lateinit var bot: Instance
@@ -164,6 +167,118 @@ class KickTest : IntegrationTest() {
             assertTrue(reload(bot).lastStartedAt!! > started)
         }
         assertContains(config.readText(), """"categories":[{"id":"Rust","name":"Rust"},{"id":"Say \"hi\"""")
+    }
+
+    private fun campaign(game: String, reward: String, end: Duration = Duration.ofDays(1)) = PublicCampaign(
+        PublicCampaign.Named(game),
+        Instant.now() - Duration.ofDays(2),
+        Instant.now() + end,
+        listOf(PublicCampaign.Reward(reward)),
+    )
+
+    private fun assertStaysRunning() = assertEquals(InstanceStatus.RUNNING, reload(bot).status)
+
+    /** Signed in and running long enough for the schedule to stop it. */
+    private fun settle() {
+        status = "healthy"
+        jdbc.sql("UPDATE miner_instances SET last_started_at = now() - interval '1 hour'").update()
+        monitor.check()
+    }
+
+    private fun pause() {
+        settle()
+        schedule.apply(emptyList())
+        eventually { assertTrue(reload(bot).waitsForDrops) }
+    }
+
+    @Test
+    fun `only runs while there are drops for it`() {
+        patch("/instances/${bot.id}", user, """{"games": ["rust"]}""")
+        schedule.apply(emptyList())
+        assertStaysRunning() // It is not logged in yet.
+        settle()
+        schedule.apply(listOf(campaign("Rust", "hat")))
+        assertStaysRunning()
+
+        state("""{"campaigns": {"kick": [{"name": "A", "status": "completed", "rewards": [{"id": "hat"}]}]}}""")
+        schedule.apply(listOf(campaign("Rust", "new")))
+        assertStaysRunning()
+        val expiresAt = reload(bot).expiresAt
+        schedule.apply(
+            listOf(
+                campaign("Rust", "hat"),
+                campaign("Chess", "a"),
+                campaign("Rust", "b", Duration.ofDays(1).negated()),
+            ),
+        )
+        eventually { assertTrue(reload(bot).waitsForDrops) }
+        get("/instances/${bot.id}", user).andExpect {
+            jsonPath("$.status") { value("stopped") }
+            jsonPath("$.waits_for_drops") { value(true) }
+        }
+
+        schedule.apply(listOf(campaign("Chess", "a")))
+        assertEquals(InstanceStatus.STOPPED, reload(bot).status)
+        docker.pullError = "no connection"
+        docker.images.clear()
+        schedule.apply(listOf(campaign("Rust", "new")))
+        eventually { assertContains(reload(bot).lastError.orEmpty(), "Could not start") }
+        assertTrue(reload(bot).waitsForDrops)
+        docker.pullError = null
+        schedule.apply(listOf(campaign("Rust", "new")))
+        eventually { assertStaysRunning() }
+        assertFalse(reload(bot).waitsForDrops)
+        assertEquals(expiresAt, reload(bot).expiresAt)
+    }
+
+    @Test
+    fun `does not start again once its owner stops it or its time is over`() {
+        pause()
+        docker.stopError = "no connection" // Docker is not needed for a bot that has already stopped.
+        post("/instances/${bot.id}/stop", user).andExpect { status { isAccepted() } }
+        assertEquals(InstanceStatus.STOPPED, reload(bot).status)
+        assertFalse(reload(bot).waitsForDrops)
+        post("/instances/${bot.id}/stop", user).andExpect { status { isConflict() } }
+        schedule.apply(listOf(campaign("Rust", "hat")))
+        assertEquals(InstanceStatus.STOPPED, reload(bot).status)
+
+        jdbc.sql("UPDATE miner_instances SET waits_for_drops = true, expires_at = now() - interval '1 minute'").update()
+        schedule.apply(listOf(campaign("Rust", "hat")))
+        eventually {
+            assertFalse(reload(bot).waitsForDrops)
+            assertEquals(InstanceStatus.STOPPED, reload(bot).status)
+        }
+    }
+
+    @Test
+    fun `keeps waiting when the server is restarted during the stop`() {
+        settle()
+        docker.stopError = "no connection"
+        schedule.apply(emptyList())
+        eventually { assertContains(reload(bot).lastError.orEmpty(), "Could not stop") }
+        assertStaysRunning()
+        assertFalse(reload(bot).waitsForDrops)
+
+        docker.stopError = null
+        pause()
+        jdbc.sql("UPDATE miner_instances SET status = 'STOPPING'").update()
+        monitor.check()
+        eventually { assertEquals(InstanceStatus.STOPPED, reload(bot).status) }
+        assertTrue(reload(bot).waitsForDrops)
+        assertEquals(null, reload(bot).lastError)
+    }
+
+    @Test
+    fun `runs all the time if its owner wants that`() {
+        pause()
+        patch("/instances/${bot.id}", user, """{"drops_only": false}""").andExpect {
+            jsonPath("$.drops_only") { value(false) }
+        }
+        schedule.apply(emptyList())
+        eventually { assertStaysRunning() }
+        settle()
+        schedule.apply(emptyList())
+        assertStaysRunning()
     }
 
     @Test

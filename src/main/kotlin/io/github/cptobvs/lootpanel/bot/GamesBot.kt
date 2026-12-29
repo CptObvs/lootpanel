@@ -46,7 +46,9 @@ class GamesBot(
     /** Instead of the bot, only its browser with the login page of a store. The bot finds the login there later. */
     override fun command(instance: Instance): List<String> {
         val store = instance.loginStore ?: return emptyList()
-        return OPEN_BROWSER + "--user-data-dir=$dataPath/browser/${store.browserProfile}" + store.loginUrl
+        val profile = "$dataPath/browser/${store.browserProfile}"
+        return listOf("sh", "-c", OPEN_BROWSER, "browser", "$profile/Default/Cookies") +
+            BROWSER_OPTIONS + "--user-data-dir=$profile" + store.loginUrl
     }
 
     private fun schedule(wanted: ClaimSettings): Map<String, String> {
@@ -63,12 +65,28 @@ class GamesBot(
     }
 
     private companion object {
-        /** The options are those of the bot. With another password store it could not read the cookies. */
-        val OPEN_BROWSER = listOf(
-            "sh",
-            "-c",
-            "exec \"$(command -v google-chrome-stable || command -v chromium)\" \"$@\"",
-            "browser",
+        /**
+         * Chrome writes new cookies only every 30 seconds and loses the rest when it is stopped, and with them the
+         * login. So it does not get the signal itself (setsid) but ends once the file has changed or the time is over.
+         */
+        val OPEN_BROWSER = """
+            cookies=${'$'}1; shift
+            setsid "${'$'}(command -v google-chrome-stable || command -v chromium)" "${'$'}@" &
+            end() {
+                touch /tmp/closing
+                for _ in ${'$'}(seq 32); do
+                    [ "${'$'}cookies" -nt /tmp/closing ] && break
+                    sleep 1
+                done
+                kill ${'$'}!
+            }
+            trap end TERM
+            wait
+            wait
+        """.trimIndent()
+
+        /** Those of the bot. With another password store it could not read the cookies. */
+        val BROWSER_OPTIONS = listOf(
             "--no-sandbox",
             "--no-first-run",
             "--password-store=basic",

@@ -156,6 +156,7 @@ abstract class IntegrationTest {
             registry.add("app.data-dir") { folder }
             // Tests call the monitor themselves.
             registry.add("app.bots.monitor-interval") { "1h" }
+            registry.add("app.bots.kick-interval") { "1h" }
             registry.add("app.bot-ui.port") { UI_PORT }
         }
     }

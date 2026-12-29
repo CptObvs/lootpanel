@@ -82,10 +82,11 @@ class InstanceServiceImpl(
             ?: throw NotFoundException(NOT_FOUND)
         if (request.streamers != null || request.pointsSettings != null) instance.requireType(BotType.TWITCH_POINTS)
         if (request.stores != null || request.claimSettings != null) instance.requireType(BotType.GAMES)
-        if (request.games != null) instance.requireType(BotType.KICK_DROPS)
+        if (request.games != null || request.dropsOnly != null) instance.requireType(BotType.KICK_DROPS)
         request.claimSettings?.let { checkInterval(it, instance.claimSettings) }
 
         request.name?.let { instance.name = it.toName() }
+        request.dropsOnly?.let { instance.dropsOnly = it }
         val before = instance.botSettings()
         request.streamers?.let { instance.streamers = it.distinctNames() }
         request.games?.let { instance.games = it.map(String::trim).distinctNames() }
@@ -110,17 +111,21 @@ class InstanceServiceImpl(
     }
 
     override fun stopAllOf(userId: String) {
-        changeAll(InstanceStatus.RUNNING, lifecycle::stop) { it.userId == userId }
+        changeAll(active(), lifecycle::stop) { it.userId == userId }
     }
 
     override fun startAll(): BulkResponse {
         val blocked = users.findByBlockedTrue().mapTo(mutableSetOf(), User::getId)
-        return changeAll(InstanceStatus.STOPPED, lifecycle::start) {
+        return changeAll(instances.findByStatus(InstanceStatus.STOPPED), lifecycle::start) {
             it.userId !in blocked && bots.find(it.type) != null
         }
     }
 
-    override fun stopAll() = changeAll(InstanceStatus.RUNNING, lifecycle::stop)
+    override fun stopAll() = changeAll(active(), lifecycle::stop)
+
+    /** Those that run, and those that would start again by themselves. */
+    private fun active() = instances.findByStatus(InstanceStatus.RUNNING) +
+        instances.findByStatusAndWaitsForDropsTrue(InstanceStatus.STOPPED)
 
     override fun stopAllAndWait() {
         val end = System.nanoTime() + STOP_ALL_TIMEOUT.toNanos()
@@ -136,7 +141,7 @@ class InstanceServiceImpl(
         }
     }
 
-    override fun restartAll() = changeAll(InstanceStatus.RUNNING, lifecycle::restart)
+    override fun restartAll() = changeAll(instances.findByStatus(InstanceStatus.RUNNING), lifecycle::restart)
 
     override fun start(id: String, user: CurrentUser) = change(id, user, lifecycle::start)
 
@@ -186,11 +191,11 @@ class InstanceServiceImpl(
     }
 
     private fun changeAll(
-        from: InstanceStatus,
+        candidates: List<Instance>,
         action: (String) -> Instance,
         condition: (Instance) -> Boolean = { true },
     ): BulkResponse {
-        val changed = instances.findByStatus(from).filter(condition).count {
+        val changed = candidates.filter(condition).count {
             try {
                 val _ = action(it.id)
                 true

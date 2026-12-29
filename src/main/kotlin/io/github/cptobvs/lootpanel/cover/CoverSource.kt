@@ -2,6 +2,7 @@ package io.github.cptobvs.lootpanel.cover
 
 import com.fasterxml.jackson.annotation.JsonProperty
 import io.github.cptobvs.lootpanel.bot.GameStore
+import io.github.cptobvs.lootpanel.epic.EpicOffers
 import org.springframework.core.annotation.Order
 import org.springframework.stereotype.Component
 import org.springframework.web.client.RestClient
@@ -16,36 +17,13 @@ interface CoverSource {
 /** The offers of the week, with the names that the bot has read there, too. */
 @Component
 @Order(1)
-class EpicCovers(builder: RestClient.Builder) : CoverSource {
-    private val http = builder.baseUrl("https://store-site-backend-static.ak.epicgames.com").build()
-
+class EpicCovers(private val offers: EpicOffers) : CoverSource {
     override fun find(game: CoverRequest): String? {
         if (game.store != GameStore.EPIC) return null
-        val offers = http.get().uri("/freeGamesPromotions?locale=en-US").retrieve().body<Promotions>()
-        return offers?.data?.catalog?.searchStore?.elements.orEmpty()
-            .find { it.title.isSameTitle(game.title) }
+        return offers.all().find { it.title.isSameTitle(game.title) }
             ?.keyImages?.find { it.type in LANDSCAPE }
             ?.let { "${it.url}?w=$COVER_WIDTH&resize=1" }
     }
-
-    private data class Promotions(val data: Data?)
-
-    private data class Data(
-        @param:JsonProperty("Catalog") val catalog: Catalog?,
-    )
-
-    private data class Catalog(
-        @param:JsonProperty("searchStore") val searchStore: SearchStore?,
-    )
-
-    private data class SearchStore(val elements: List<Offer>?)
-
-    private data class Offer(
-        val title: String,
-        @param:JsonProperty("keyImages") val keyImages: List<Image>?,
-    )
-
-    private data class Image(val type: String, val url: String)
 
     private companion object {
         val LANDSCAPE = setOf("OfferImageWide", "DieselStoreFrontWide")

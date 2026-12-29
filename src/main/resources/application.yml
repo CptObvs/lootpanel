@@ -21,10 +21,12 @@ app:
     timezone: ${DOCKER_TIMEZONE:Europe/Berlin}
     log-max-size: ${MINER_LOG_MAX_MB:5}MB
     first-port: ${DOCKER_PORT_BASE:5000}
-    stop-timeout: ${DOCKER_STOP_TIMEOUT:30}s
+    stop-timeout: ${DOCKER_STOP_TIMEOUT:45}s
     pull-on-start: ${DOCKER_PULL_ON_START:true}
     pull-timeout: ${DOCKER_PULL_TIMEOUT:600}s
     monitor-interval: 10s
+    # How often LootPanel asks Kick for drops
+    kick-interval: 10m
     subnets: ${BOT_SUBNETS:10.214.0.0/16}
     images:
       twitch-drops: ${DROPS_DOCKER_IMAGE:rangermix/twitch-drops-miner:latest}

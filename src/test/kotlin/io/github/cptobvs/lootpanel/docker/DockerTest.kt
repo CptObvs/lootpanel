@@ -24,6 +24,19 @@ class DockerTest {
     }
 
     @Test
+    fun `does not count files that are only kept in memory`() {
+        fun parse(json: String) = DockerOutput.parseMemory(JsonMapper().readTree(json))
+        assertEquals(
+            30,
+            parse("""{"memory_stats": {"usage": 100, "stats": {"active_file": 50, "inactive_file": 20}}}"""),
+        )
+        val old = """{"total_active_file": 50, "total_inactive_file": 20, "active_file": 1, "inactive_file": 1}"""
+        assertEquals(30, parse("""{"memory_stats": {"usage": 100, "stats": $old}}"""))
+        assertNull(parse("""{"memory_stats": {}}"""))
+        assertNull(parse("{}"))
+    }
+
+    @Test
     fun `reads the version of an image`() {
         val json = """{"Id": "sha256:1", "Created": "2026-01-31T10:00:00.5Z",
             "Config": {"Labels": {"org.opencontainers.image.revision": "abc"}}}"""

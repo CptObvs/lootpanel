@@ -42,6 +42,12 @@ class Instance(
     /** What a Kick miner collects drops for, the most important first. Empty means everything. */
     var games: List<String> = emptyList()
 
+    /** Whether a Kick miner only runs while there are drops for it. */
+    var dropsOnly: Boolean = true
+
+    /** Stopped until there are drops again. Then it starts by itself. */
+    var waitsForDrops: Boolean = false
+
     /** Lets a Kick miner act as its owner, so the API never returns it. Null after a login with the phone. */
     var kickToken: String? = null
 
@@ -89,12 +95,13 @@ class Instance(
         lastStartedAt = now
     }
 
-    fun markAsStopped(now: Instant, error: String? = null) {
+    fun markAsStopped(now: Instant, error: String? = null, waitsForDrops: Boolean = false) {
         status = InstanceStatus.STOPPED
         port = null
         loginStore = null
         lastError = error
         lastStoppedAt = now
+        this.waitsForDrops = waitsForDrops
     }
 
     fun requireRunning() {

@@ -17,13 +17,14 @@ Ein Bot holt für alle ausgewählten Stores ab. „Einloggen“ anklicken: LootP
 
 - **Jeder Store hat ein eigenes Browserprofil.** Ein Login im Fenster eines anderen Stores geht verloren.
 - **Solange ein Login offen ist, holt der Bot nichts ab.** Bleibt er liegen, macht der Bot nach der Wartezeit aus den Einstellungen (30 Minuten) weiter.
+- **Im Store „Angemeldet bleiben“ ankreuzen,** sonst gilt der Login oft nur kurz. Beim Schließen wartet LootPanel bis zu einer halben Minute, weil der Browser neue Logins erst dann speichert. `DOCKER_STOP_TIMEOUT` in `.env` darf deshalb nicht unter 45 liegen.
 - **Läuft ein Login später ab,** meldet sich der Bot, und die Seite zeigt den Store wieder an.
 
 Zugangsdaten für die Stores speichert LootPanel nicht, nur die Browser-Sitzung im Datenordner des Bots.
 
 Jeder stellt seinen Bot selbst ein:
 
-- **Stores:** Am Anfang sind Epic Games, Prime Gaming, GOG und Steam gewählt.
+- **Stores:** Am Anfang sind Prime Gaming, GOG und Steam gewählt. Epic Games fragt Bots beim Abholen oft nach einem Captcha. Einfacher geht es mit „Bei Epic abholen“ auf der Seite „Bots“: Der Link öffnet die Kasse mit allen Gratisspielen im eigenen Browser.
 - **Zeitplan:** alle paar Stunden oder jeden Tag zu einer festen Uhrzeit. Admins legen den kürzesten Abstand unter „Regeln“ fest.
 - **Pro Store:** DLCs bei Steam, Epic und Microsoft, Handyspiele für Android und iOS bei Epic. Steam lässt sich auf die Aktionen beschränken, die GamerPower listet. DLCs, zu denen das Hauptspiel fehlt, überspringt der Bot bei Steam und Epic. Ist das Hauptspiel bei Steam kostenlos, holt er es mit.
 - **Login:** wie lange der Bot wartet und ob er sich dafür auf Discord meldet.
@@ -91,5 +92,7 @@ LootPanel nutzt den Fork von mpforce1, weil das [Original](https://github.com/rd
 ## Kick Drops
 
 Der Login geht mit der Kick-App auf dem Handy oder mit einem Token. Mit der App: Bot starten, „Code anzeigen“ anklicken, den QR-Code scannen und den Code bestätigen. Er gilt fünf Minuten. Manche Drops gibt es nur mit einem verknüpften Spielkonto, das musst du einmalig selbst verknüpfen.
+
+Der Bot läuft nur, solange es Drops für seine Spiele gibt. LootPanel fragt Kick alle zehn Minuten nach offenen Kampagnen, stoppt den Bot, sobald er alles davon hat, und startet ihn bei neuen wieder. Frühestens nach 15 Minuten, damit Zeit für den Login bleibt. Ohne ausgewählte Spiele zählt jede Kampagne, dann läuft er fast immer. Auf der Seite des Bots lässt sich das unter „Spiele“ abschalten.
 
 Das Image ist in `.env` mit `KICK_DOCKER_IMAGE` auf eine Version festgelegt, die zu LootPanel passt. Neue Versionen kommen mit den Updates von LootPanel.

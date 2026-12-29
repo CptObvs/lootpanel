@@ -6,8 +6,16 @@ import io.github.cptobvs.lootpanel.common.runCommand
 import io.github.cptobvs.lootpanel.common.startCommand
 import io.github.cptobvs.lootpanel.config.AppProperties
 import io.github.cptobvs.lootpanel.instance.Instance
+import org.slf4j.Logger
+import org.slf4j.LoggerFactory
 import tools.jackson.databind.json.JsonMapper
+import java.net.UnixDomainSocketAddress
+import java.nio.ByteBuffer
+import java.nio.channels.Channels
+import java.nio.channels.SocketChannel
 import java.time.Duration
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.TimeUnit
 
 /** Uses the `docker` command, which is easier to follow and to debug than the HTTP API. */
 class CliDockerClient(private val properties: AppProperties, private val json: JsonMapper) : DockerClient {
@@ -114,7 +122,24 @@ class CliDockerClient(private val properties: AppProperties, private val json: J
         if (names.isEmpty()) return emptyMap()
         names.forEach(rules::checkContainer)
         val output = docker("stats", "--no-stream", "--format", DockerOutput.STATS_FORMAT, *names.toTypedArray())
-        return output.lines().map(DockerOutput::parseStats).associateBy { it.name }
+        return output.lines().map(DockerOutput::parseStats).associateBy({ it.name }) {
+            it.copy(memoryBytes = memoryWithoutFiles(it.name) ?: it.memoryBytes)
+        }
+    }
+
+    /** Only the API tells the details. Null where there is no such socket, for example on Windows. */
+    private fun memoryWithoutFiles(name: String): Long? = try {
+        SocketChannel.open(UnixDomainSocketAddress.of(SOCKET)).use { channel ->
+            // With HTTP 1.0 the answer simply ends with the connection.
+            val request = "GET /containers/$name/stats?stream=false&one-shot=true HTTP/1.0\r\n\r\n"
+            channel.write(ByteBuffer.wrap(request.toByteArray()))
+            val answer = CompletableFuture.supplyAsync { Channels.newInputStream(channel).readNBytes(MAX_ANSWER_BYTES) }
+                .get(API_TIMEOUT.toMillis(), TimeUnit.MILLISECONDS)
+            DockerOutput.parseMemory(json.readTree(answer.decodeToString().substringAfter("\r\n\r\n")))
+        }
+    } catch (e: Exception) {
+        logger.debug("Docker's API does not tell the memory of {}: {}", name, e.message)
+        null
     }
 
     override fun logs(name: String, tail: Int?, follow: Boolean): ContainerLog {
@@ -165,5 +190,9 @@ class CliDockerClient(private val properties: AppProperties, private val json: J
         val RUN_TIMEOUT: Duration = Duration.ofMinutes(1)
         val PRUNE_TIMEOUT: Duration = Duration.ofMinutes(5)
         const val NO_SUCH = "no such"
+        const val SOCKET = "/var/run/docker.sock"
+        const val MAX_ANSWER_BYTES = 256 * 1024
+        val API_TIMEOUT: Duration = Duration.ofSeconds(5)
+        val logger: Logger = LoggerFactory.getLogger(CliDockerClient::class.java)
     }
 }

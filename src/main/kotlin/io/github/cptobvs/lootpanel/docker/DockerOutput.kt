@@ -43,6 +43,21 @@ object DockerOutput {
         return ContainerStats(name, cpu.removeSuffix("%").toDoubleOrNull() ?: 0.0, sizes.first(), sizes.last())
     }
 
+    /**
+     * What a container really needs, from Docker's API. Linux keeps files it has read in memory until someone else
+     * needs the space, and `docker stats` counts most of them. Null if the numbers are missing.
+     */
+    fun parseMemory(stats: JsonNode): Long? {
+        val memory = stats.path("memory_stats")
+        val usage = memory.path("usage").asLong(0)
+        val details = memory.path("stats")
+        // The names with total_ are those of cgroup v1.
+        val files = listOf("active_file", "inactive_file").sumOf {
+            details.path("total_$it").asLong(details.path(it).asLong(0))
+        }
+        return (usage - files).takeIf { usage > 0 && it >= 0 }
+    }
+
     /** Parse the JSON of `docker image inspect`. */
     fun parseImage(image: JsonNode) = LocalImage(
         id = image.path("Id").stringValue(),

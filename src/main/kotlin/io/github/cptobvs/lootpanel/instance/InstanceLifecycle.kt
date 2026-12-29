@@ -6,6 +6,7 @@ import io.github.cptobvs.lootpanel.bot.GameStore
 interface InstanceLifecycle {
     fun start(id: String): Instance
 
+    /** Also ends the waiting for drops. */
     fun stop(id: String): Instance
 
     fun restart(id: String): Instance
@@ -18,6 +19,12 @@ interface InstanceLifecycle {
 
     /** Stop the bot because its time is over, under the same conditions, and tell the user. */
     fun expire(observed: Instance)
+
+    /** Stop the bot until there are drops for it, under the same conditions. */
+    fun pause(observed: Instance)
+
+    /** Start a bot that waits for drops. If that fails, it goes on waiting. */
+    fun resume(id: String): Instance
 
     /** Remove the container, the files and the database entry. */
     fun delete(id: String)

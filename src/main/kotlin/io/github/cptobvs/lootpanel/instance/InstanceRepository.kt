@@ -17,6 +17,8 @@ interface InstanceRepository : JpaRepository<Instance, String> {
 
     fun findByStatus(status: InstanceStatus): List<Instance>
 
+    fun findByStatusAndWaitsForDropsTrue(status: InstanceStatus): List<Instance>
+
     fun findByStatusNot(status: InstanceStatus): List<Instance>
 
     fun existsByStatusNot(status: InstanceStatus): Boolean
