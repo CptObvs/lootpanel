@@ -80,9 +80,7 @@ class KickSchedule(
         logins[instance]?.signedIn == true && instance.lastStartedAt?.isBefore(now - SETTLING_TIME) == true
 
     private fun hasDrops(instance: Instance, open: List<PublicCampaign>): Boolean {
-        val wanted = open.filter { campaign ->
-            instance.games.isEmpty() || instance.games.any { it.equals(campaign.category?.name, ignoreCase = true) }
-        }
+        val wanted = open.filter { instance.wantsGame(it.category?.name) }
         val collected = campaigns.read(instance.id).flatMapTo(mutableSetOf(), KickCampaign::collected)
         // Campaigns can get further rewards while they are open.
         return wanted.any { campaign -> campaign.rewards.orEmpty().any { it.id !in collected } }

@@ -20,6 +20,8 @@ options = {}
 if "use_hermes" in inspect.signature(TwitchChannelPointsMiner).parameters:
     options["use_hermes"] = True  # Twitch turns the old connection off. Not all forks know the new one.
 
+bet_max_users = @BET_MAX_USERS@
+
 twitch_miner = TwitchChannelPointsMiner(
     **options,
     username=@USERNAME@,
@@ -44,7 +46,7 @@ twitch_miner = TwitchChannelPointsMiner(
         claim_drops=@CLAIM_DROPS@,
         claim_moments=True,
         watch_streak=True,
-        community_goals=False,
+        community_goals=@COMMUNITY_GOALS@,
         chat=ChatPresence.@CHAT@,
         bet=BetSettings(
             strategy=Strategy.@BET_STRATEGY@,
@@ -55,10 +57,10 @@ twitch_miner = TwitchChannelPointsMiner(
             delay_mode=DelayMode.FROM_END,
             delay=6,
             minimum_points=@BET_MIN_BALANCE@,
-            filter_condition=FilterCondition(
+            filter_condition=None if bet_max_users is None else FilterCondition(
                 by=OutcomeKeys.TOTAL_USERS,
                 where=Condition.LTE,
-                value=800,
+                value=bet_max_users,
             ),
         ),
     ),

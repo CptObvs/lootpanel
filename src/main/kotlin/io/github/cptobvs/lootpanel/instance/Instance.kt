@@ -25,6 +25,16 @@ enum class InstanceStatus(
     STOPPING("stopping"),
 }
 
+/** The names are those of Lurkloot. */
+enum class DropsOrder(
+    @get:JsonValue override val value: String,
+) : NamedValue {
+    ENDING_SOONEST("ending_soonest"),
+
+    /** Those with the fewest live channels. */
+    LOWEST_AVAILABILITY("lowest_availability"),
+}
+
 /** A bot of a user. */
 @Entity
 @Table(name = "miner_instances")
@@ -42,6 +52,13 @@ class Instance(
 ) : BaseEntity() {
     /** What a Kick miner collects drops for, the most important first. Empty means everything. */
     var games: List<String> = emptyList()
+
+    /** Collect drops for everything except the games. */
+    var skipGames: Boolean = false
+
+    /** Which drops a Kick miner collects first, when the order of the games does not tell. */
+    @Enumerated(EnumType.STRING)
+    var dropsOrder: DropsOrder = DropsOrder.ENDING_SOONEST
 
     /** Whether a Kick miner only runs while there are drops for it. */
     var dropsOnly: Boolean = true
@@ -82,6 +99,10 @@ class Instance(
     /** Whether a bot looks for games at once, whatever its settings: on its first start and after a login. */
     @field:Transient
     var mustSearchOnStart: Boolean = true
+
+    /** Whether a Kick miner collects drops for a game. */
+    fun wantsGame(game: String?): Boolean =
+        games.isEmpty() || games.any { it.equals(game, ignoreCase = true) } != skipGames
 
     val containerName: String
         get() = containerName(id)

@@ -45,6 +45,8 @@ data class UpdateInstanceRequest(
         @Size(max = MAX_GAME_LENGTH, message = NAME_MESSAGE)
         String,
     >? = null,
+    val skipGames: Boolean? = null,
+    val dropsOrder: DropsOrder? = null,
     val dropsOnly: Boolean? = null,
     @field:Valid val pointsSettings: PointsSettings? = null,
     @field:Valid val claimSettings: ClaimSettings? = null,
@@ -71,6 +73,9 @@ data class InstanceResponse(
     val streamers: List<String>,
     /** What a Kick miner collects drops for. Empty means everything. */
     val games: List<String>,
+    /** The games are those that it leaves out. Null for other types of bots, as is the order. */
+    val skipGames: Boolean?,
+    val dropsOrder: DropsOrder?,
     /** Whether a Kick miner only runs while there are drops for it. Null for other types of bots. */
     val dropsOnly: Boolean?,
     /** The bot is stopped and starts by itself as soon as there are drops for it. */

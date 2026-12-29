@@ -33,21 +33,24 @@ class KickDropsBot(
             instance.kickToken?.let { put("SA_KICK_SESSION_TOKEN", it) }
         },
         folders = listOf(BotFolder(BotFiles.DATA_DIRECTORY, DATA_PATH)),
-        files = listOf(BotFile("config.json", CONFIG_PATH, json.writeValueAsString(config(instance.games)))),
+        files = listOf(BotFile("config.json", CONFIG_PATH, json.writeValueAsString(config(instance)))),
         publishedPort = PublishedPort(checkNotNull(instance.port), port),
     )
 
-    /** The chosen games in their order, or all of them. */
-    private fun config(games: List<String>): Map<String, Any> {
-        val categories = games.map { mapOf("id" to it, "name" to it) }
+    /** The chosen games in their order, all of them or all but the chosen ones. */
+    private fun config(instance: Instance): Map<String, Any> {
+        val games = instance.games.map { mapOf("id" to it, "name" to it) }
+        val wanted = if (instance.skipGames) emptyList() else games
         val kick = mapOf(
             "enabled" to true,
-            "categoryMode" to if (games.isEmpty()) "all" else "include",
-            "categories" to categories,
-            "favouriteCategories" to categories,
+            "categoryMode" to if (wanted.isEmpty()) "all" else "include",
+            "categories" to wanted,
+            "favouriteCategories" to wanted,
+            "blockedCategories" to if (instance.skipGames) games else emptyList(),
         )
         val platforms = mapOf("twitch" to mapOf("enabled" to false), "kick" to kick)
-        return mapOf("authDir" to "$DATA_PATH/auth", "settings" to mapOf("platform" to platforms))
+        val settings = mapOf("priorityMode" to instance.dropsOrder.value, "platform" to platforms)
+        return mapOf("authDir" to "$DATA_PATH/auth", "settings" to settings)
     }
 
     companion object {

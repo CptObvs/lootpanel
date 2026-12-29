@@ -76,7 +76,7 @@ class InstanceTest : IntegrationTest() {
     private fun pointsSettings(betPercent: Int) =
         """{"priority": "fewest_points", "claim_drops": true, "follow_raids": false, "join_chat": false,
             "predictions": true, "bet_strategy": "high_odds", "bet_percent": $betPercent,
-            "bet_max_points": 1000, "bet_min_balance": 0}"""
+            "bet_max_points": 1000, "bet_min_balance": 0, "bet_max_users": null, "community_goals": true}"""
 
     private fun dataFile(bot: Instance, name: String) =
         properties.instancesDir.resolve(bot.id).resolve("data").createDirectories().resolve(name)
@@ -176,6 +176,8 @@ class InstanceTest : IntegrationTest() {
         assertContains(changed, "make_predictions=True")
         assertContains(changed, "strategy=Strategy.HIGH_ODDS")
         assertContains(changed, "percentage=10,")
+        assertContains(changed, "community_goals=True")
+        assertContains(changed, "bet_max_users = None")
         val invalid = """{"points_settings": ${pointsSettings(betPercent = 101)}}"""
         patch("/instances/${bot.id}", user, invalid).andExpect { status { isBadRequest() } }
         patch("/instances/${bot.id}", user, """{"claim_settings": {"steam_dlcs": true}}""")

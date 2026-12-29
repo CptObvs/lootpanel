@@ -40,11 +40,13 @@ class TwitchPointsBot(
             "CLAIM_DROPS" to chosen.claimDrops.toPython(),
             "FOLLOW_RAIDS" to chosen.followRaids.toPython(),
             "CHAT" to if (chosen.joinChat) "ONLINE" else "NEVER",
+            "COMMUNITY_GOALS" to chosen.communityGoals.toPython(),
             "PREDICTIONS" to chosen.predictions.toPython(),
             "BET_STRATEGY" to chosen.betStrategy.toPython(),
             "BET_PERCENT" to chosen.betPercent.toString(),
             "BET_MAX_POINTS" to chosen.betMaxPoints.toString(),
             "BET_MIN_BALANCE" to chosen.betMinBalance.toString(),
+            "BET_MAX_USERS" to (chosen.betMaxUsers?.toString() ?: "None"),
         )
         return values.entries.fold(TEMPLATE) { script, (name, value) -> script.replace("@$name@", value) }
     }

@@ -38,6 +38,8 @@ data class PointsSettings(
     val claimDrops: Boolean = true,
     val followRaids: Boolean = true,
     val joinChat: Boolean = true,
+    /** Spends channel points on the goals of a streamer. */
+    val communityGoals: Boolean = false,
     val predictions: Boolean = false,
     @Enumerated(EnumType.STRING) val betStrategy: BetStrategy = BetStrategy.SMART,
     /** Share of the channel points for one bet. */
@@ -45,4 +47,6 @@ data class PointsSettings(
     @field:Min(10) @field:Max(MAX_POINTS) val betMaxPoints: Int = 50_000,
     /** No bets with fewer channel points than this. */
     @field:Min(0) @field:Max(MAX_POINTS) val betMinBalance: Int = 20_000,
+    /** No bets on predictions with more participants than this. Null for no limit. */
+    @field:Min(1) @field:Max(MAX_POINTS) val betMaxUsers: Int? = 800,
 )

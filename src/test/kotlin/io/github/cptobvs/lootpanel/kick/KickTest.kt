@@ -167,6 +167,35 @@ class KickTest : IntegrationTest() {
             assertTrue(reload(bot).lastStartedAt!! > started)
         }
         assertContains(config.readText(), """"categories":[{"id":"Rust","name":"Rust"},{"id":"Say \"hi\"""")
+
+        patch(
+            "/instances/${bot.id}",
+            user,
+            """{"skip_games": true, "drops_order": "lowest_availability"}""",
+        ).andExpect {
+            jsonPath("$.skip_games") { value(true) }
+            jsonPath("$.restart_required") { value(true) }
+        }
+        val restarted = reload(bot).lastStartedAt!!
+        post("/instances/${bot.id}/restart", user)
+        eventually {
+            assertEquals(InstanceStatus.RUNNING, reload(bot).status)
+            assertTrue(reload(bot).lastStartedAt!! > restarted)
+        }
+        val all = config.readText()
+        assertContains(all, """"categoryMode":"all"""")
+        assertContains(all, """"blockedCategories":[{"id":"Rust"""")
+        assertContains(all, """"priorityMode":"lowest_availability"""")
+    }
+
+    @Test
+    fun `does not run for drops of a skipped game`() {
+        patch("/instances/${bot.id}", user, """{"games": ["rust"], "skip_games": true}""")
+        settle()
+        schedule.apply(listOf(campaign("Chess", "a")))
+        assertStaysRunning()
+        schedule.apply(listOf(campaign("Rust", "hat")))
+        eventually { assertTrue(reload(bot).waitsForDrops) }
     }
 
     private fun campaign(game: String, reward: String, end: Duration = Duration.ofDays(1)) = PublicCampaign(
