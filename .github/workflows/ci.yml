@@ -19,6 +19,11 @@ jobs:
           java-version: 25
           cache: gradle
       - run: ./gradlew check
+      # Shows the failed tests on the page of the run.
+      - if: failure()
+        run: |
+          grep -rhoE '<(testcase name|failure message)="[^"]*' build/test-results |
+            grep -B1 '<failure' | cut -c1-300 | sed 's/^/::error::/'
 
   image:
     needs: check
