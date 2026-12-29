@@ -24,7 +24,8 @@ class GamesBot(
 
     override fun environment(instance: Instance) = buildMap {
         val wanted = instance.claimSettings ?: ClaimSettings()
-        put("STORES", instance.stores.joinToString(",", transform = GameStore::value))
+        // The bot can wait long for a captcha of Epic, and the other stores would wait with it.
+        put("STORES", instance.stores.sortedBy { it == GameStore.EPIC }.joinToString(",", transform = GameStore::value))
         putAll(schedule(wanted))
         // Each visit of a store can lead to a captcha.
         put("RUN_ON_STARTUP", (wanted.searchOnStart || instance.mustSearchOnStart).toString())

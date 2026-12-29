@@ -496,6 +496,7 @@ class InstanceTest : IntegrationTest() {
     @Test
     fun `tells which store waits for a login`() {
         val bot = start(createBot("""{"miner_type": "GamesClaimer", "stores": ["epic", "prime", "gog", "steam"]}"""))
+        assertEquals("prime,gog,steam,epic", docker.specs.getValue(bot.containerName).environment["STORES"])
         val run = listOf(
             "INFO     Starting claiming run… Epic Games, Prime Gaming, GOG, Steam",
             "INFO     [Epic] \uD83D\uDD13 Signed in as: m***",
@@ -517,6 +518,35 @@ class InstanceTest : IntegrationTest() {
 
         val polling = "[12/23/26 16:44:11] DEBUG    [Prime] Luna signed-in check: no account first name on the page"
         shows("epic signed_in", "prime waiting", output = run + polling)
+        val captcha = run.take(2) + listOf(
+            "WARNING  [Epic] Epic is behind a Cloudflare / captcha human-check – requesting manual solve via VNC.",
+            "INFO     [Epic] Open http://localhost:7080/ to finish manually (waiting 1800s).",
+            "INFO     Notification sent.",
+            "INFO     [Epic] Still waiting for you… 1740s left.",
+        )
+        shows("epic captcha", output = captcha)
+        shows("epic signed_in", output = captcha + "INFO     [Epic] Claimed 'Game' successfully!")
+
+        fun keeps(title: String) = "INFO     [Epic] '$title' waits for you in noVNC until 14:45 UTC: …"
+        val onlyKept = "INFO     Waiting for you in noVNC until 14:45 UTC: once you connect, …"
+        val kept = captcha + keeps("Don't") + keeps("Game") + "INFO     [Epic] Epic Games claimer finished."
+        shows("epic captcha", output = kept)
+        val others = arrayOf("prime not_needed", "gog not_needed", "steam not_needed")
+        shows("epic captcha", *others, output = kept + onlyKept)
+        val oneLeft =
+            kept + onlyKept + "INFO     Nobody came for 'Don't' in noVNC, it waits for the next run." + onlyKept
+        shows("epic captcha", *others, output = oneLeft)
+        val nobodyCame =
+            oneLeft + "INFO     Trying once more by itself before the giveaway ends, nobody came in noVNC for 'Game'."
+        shows("epic signed_in", *others, output = nobodyCame)
+        val userCame =
+            kept + onlyKept + "INFO     You opened noVNC, so Epic Games opens the checkout of 'Don't', 'Game' again."
+        shows("epic captcha", *others, output = userCame + "INFO     [Epic] Signed in as: m***")
+        shows("epic signed_in", *others, output = userCame + "INFO     [Epic] Epic Games claimer finished.")
+        val blocked =
+            captcha + "ERROR    [Epic] Aborting Epic Games flow due to login failure." +
+                "INFO     Claiming run complete."
+        shows("epic signed_in", *others, output = blocked)
         val finished = run + listOf(
             "ERROR    [Prime] Aborting Prime Gaming flow due to login failure.",
             "INFO     [GOG] Open http://localhost:7080/ to finish manually (waiting 1800s).",
@@ -581,6 +611,8 @@ class InstanceTest : IntegrationTest() {
             "'epic', 'unknown', 'Owned', 'existed', '2019-01-01 12:00:00', 'javascript:alert(1)', NULL, NULL",
             "'steam', 'me', 'Always free', 'free_to_play', '$now', NULL, NULL, NULL",
             "'steam', 'me', 'DLC without its game', 'failed:missing_base', '$now', NULL, NULL, NULL",
+            "'steam', 'me', 'Paid', 'skipped:paid', '$now', NULL, NULL, NULL",
+            "'indiegala', 'me', 'IndieGala wheel of fortune', 'claimed', '$now', NULL, NULL, NULL",
             "'aliexpress', 'me', 'Coins', 'claimed', '$now', NULL, NULL, NULL",
         )
         repeat(2) { monitor.check() }
@@ -594,6 +626,30 @@ class InstanceTest : IntegrationTest() {
             jsonPath("$.games[2].url") { value(null) }
         }
         eventually { assertEquals(listOf("🎁 Claimed: New Game"), discord.messages) }
+    }
+
+    @Test
+    fun `compares what the bots of all users have collected`() {
+        createUser("bob")
+        val games = "'gog', 'me', 'Old Game', 'claimed', '2020-01-01 12:00:00', NULL, NULL, NULL"
+        val now = LocalDateTime.now(ZoneOffset.UTC).toString().replace('T', ' ')
+        saveGames(createGamesBot(), games, "'gog', 'me', 'New Game', 'claimed', '$now', NULL, NULL, NULL")
+        saveGames(createGamesBot(), games, "'gog', 'me', 'Owned', 'existed', '$now', NULL, NULL, NULL")
+        val points = createPointsBot()
+        jdbc.sql(
+            "INSERT INTO channel_points VALUES (?, 'one', '2020-01-01', 100, 350), (?, 'one', CURRENT_DATE, 350, 400)",
+        )
+            .params(points.id, points.id).update()
+
+        get("/leaderboard", null).andExpect { status { isUnauthorized() } }
+        get("/leaderboard", user).andExpect {
+            jsonPath("$.length()") { value(1) }
+            jsonPath("$[0].username") { value("alice") }
+            jsonPath("$[0].total.games") { value(2) }
+            jsonPath("$[0].total.points") { value(300) }
+            jsonPath("$[0].last_thirty_days.games") { value(1) }
+            jsonPath("$[0].last_thirty_days.points") { value(50) }
+        }
     }
 
     @Test

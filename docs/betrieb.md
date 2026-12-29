@@ -24,14 +24,14 @@ Zugangsdaten für die Stores speichert LootPanel nicht, nur die Browser-Sitzung 
 
 Jeder stellt seinen Bot selbst ein:
 
-- **Stores:** Am Anfang sind Prime Gaming, GOG und Steam gewählt. Epic Games fragt Bots beim Abholen oft nach einem Captcha. Einfacher geht es mit „Bei Epic abholen“ auf der Seite „Bots“: Der Link öffnet die Kasse mit allen Gratisspielen im eigenen Browser.
+- **Stores:** Am Anfang sind Epic Games, Prime Gaming, GOG und Steam gewählt.
 - **Zeitplan:** alle paar Stunden oder jeden Tag zu einer festen Uhrzeit. Admins legen den kürzesten Abstand unter „Regeln“ fest.
 - **Pro Store:** DLCs bei Steam, Epic und Microsoft, Handyspiele für Android und iOS bei Epic. Steam lässt sich auf die Aktionen beschränken, die GamerPower listet. DLCs, zu denen das Hauptspiel fehlt, überspringt der Bot bei Steam und Epic. Ist das Hauptspiel bei Steam kostenlos, holt er es mit.
 - **Login:** wie lange der Bot wartet und ob er sich dafür auf Discord meldet.
 
 Änderungen gelten ab dem nächsten Start des Bots. Bei Steam holt er nur Bezahlspiele, die gerade zu 100 % reduziert sind. Codes, zum Beispiel von Prime Gaming, stehen in der Liste und lassen sich als eingelöst abhaken.
 
-Captchas lassen sich im selben Browserfenster lösen. `DOCKER_TIMEZONE` muss zur Zeitzone des Internetanschlusses passen. Automatisiertes Abholen kann gegen die Nutzungsbedingungen der Stores verstoßen, das Risiko trägt der Account.
+Fragt ein Store beim Abholen nach einem Captcha, zeigt das Panel „Captcha lösen“ an und öffnet das Browserfenster des Bots. Epic lehnt die Lösung dort manchmal ab. Dann hilft „Bei Epic abholen“ auf der Seite „Bots“: Der Link öffnet die Kasse mit allen Gratisspielen im eigenen Browser. `DOCKER_TIMEZONE` muss zur Zeitzone des Internetanschlusses passen. Automatisiertes Abholen kann gegen die Nutzungsbedingungen der Stores verstoßen, das Risiko trägt der Account.
 
 ## Admin-Bereich
 

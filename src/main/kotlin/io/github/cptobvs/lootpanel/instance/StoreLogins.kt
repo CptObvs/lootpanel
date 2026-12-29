@@ -12,6 +12,9 @@ enum class LoginState(
 ) : NamedValue {
     /** The browser shows the store, and the bot waits for the user. */
     WAITING("waiting"),
+
+    /** The browser shows a captcha, and the bot waits for the user to solve it. */
+    CAPTCHA("captcha"),
     SIGNED_IN("signed_in"),
 
     /** The login failed or took too long. The bot asks again in its next run. */
@@ -63,19 +66,32 @@ private class StoreLoginParser {
         var signedIn = false
         var asked = false
         var waiting = false
+        var sawCaptcha = false
+        var waitsForCaptcha = false
         var nothingFree = false
+
+        /** Games whose captcha nobody solved. The bot shows a new one as soon as the user opens its browser. */
+        val kept = mutableSetOf<String>()
     }
 
     private val stores = mutableMapOf<GameStore, Progress>()
     private var current: GameStore? = null
     private var finished = false
+    private var userCame = false
 
     fun read(line: String) {
         // The bot reports each look at the page while it waits.
         if (DEBUG in line) return
         if (RUN_STARTS in line) return startRun()
         if (RUN_ENDS in line) return endRun()
-        GameStore.entries.firstOrNull { "[${it.logName}]" in line || "(${it.logName})" in line }?.let(::switchTo)
+        // The run only ends once this wait is over, but all stores had their turn.
+        if (ONLY_KEPT_LEFT in line) return endStores()
+        if (USER_CAME in line) userCame = true
+        if (KEPT_ENDS.any { it in line }) stores.values.forEach { store -> store.kept.removeIf { "'$it'" in line } }
+        val named = GameStore.entries.firstOrNull {
+            "[${it.logName}]" in line || "(${it.logName})" in line || "${it.logName} is behind a" in line
+        }
+        named?.let(::switchTo)
         val store = stores.getOrPut(current ?: return, ::Progress)
         when {
             SIGNED_IN.any { it in line } -> {
@@ -87,19 +103,45 @@ private class StoreLoginParser {
                 store.signedIn = false
             }
 
-            WAITS.any { it in line } -> {
+            KEEPS in line -> {
+                store.kept += line.substringAfter("'").substringBeforeLast("' $KEEPS")
+            }
+
+            userCame && STORE_ENDS in line -> {
+                store.kept.clear()
+                store.waiting = false
+                userCame = false
+            }
+
+            CAPTCHA in line -> {
+                store.sawCaptcha = true
+            }
+
+            ASKS in line -> {
                 store.asked = true
+                store.waiting = true
+                store.waitsForCaptcha = store.sawCaptcha
+                store.sawCaptcha = false
+            }
+
+            STILL_WAITS in line -> {
                 store.waiting = true
             }
 
             FAILED in line -> {
                 store.asked = true
                 store.waiting = false
-                store.signedIn = false
+                // Without an answer to the captcha, the bot could not even look whether it is logged in.
+                if (!store.waitsForCaptcha) store.signedIn = false
             }
 
             NOTHING_FREE.any { it in line } -> {
                 store.nothingFree = true
+            }
+
+            // Nothing tells that a captcha was solved, but the store goes on.
+            store.waitsForCaptcha && named != null -> {
+                store.waiting = false
             }
         }
     }
@@ -109,9 +151,16 @@ private class StoreLoginParser {
         switchTo(null)
         finished = false
         stores.values.removeIf { !it.signedIn }
+        stores.values.forEach { it.kept.clear() }
+        userCame = false
     }
 
     private fun endRun() {
+        endStores()
+        stores.values.forEach { it.kept.clear() }
+    }
+
+    private fun endStores() {
         switchTo(null)
         finished = true
     }
@@ -130,9 +179,11 @@ private class StoreLoginParser {
         // Some stores are not even mentioned when they have nothing for free.
         val progress = stores[store] ?: return if (finished) LoginState.NOT_NEEDED else null
         return when {
-            progress.waiting -> LoginState.WAITING
+            progress.waiting -> if (progress.waitsForCaptcha) LoginState.CAPTCHA else LoginState.WAITING
+            progress.kept.isNotEmpty() -> LoginState.CAPTCHA
             progress.signedIn -> LoginState.SIGNED_IN
             progress.nothingFree && !progress.asked -> LoginState.NOT_NEEDED
+            progress.waitsForCaptcha -> null
             store != current -> LoginState.MISSED
             else -> null
         }
@@ -146,8 +197,17 @@ private class StoreLoginParser {
         /** The second one: the user has logged in, but the bot could not read the name. */
         val SIGNED_IN = listOf("Signed in as:", "Could not verify login, continuing as")
         const val SIGNED_OUT = "Not signed in"
-        val WAITS = listOf("to finish manually (waiting", "Still waiting for you")
+        const val CAPTCHA = "captcha human-check"
+        const val ASKS = "to finish manually (waiting"
+        const val STILL_WAITS = "Still waiting for you"
         const val FAILED = "due to login failure"
+
+        /** Since version 1.20. */
+        const val KEEPS = "waits for you in noVNC until"
+        const val ONLY_KEPT_LEFT = "Waiting for you in noVNC until"
+        const val USER_CAME = "You opened noVNC, so"
+        const val STORE_ENDS = "claimer finished"
+        val KEPT_ENDS = listOf("Claimed '", "Nobody came for '", "Trying once more by itself")
         val NOTHING_FREE = listOf("No free games found", "No free giveaway")
     }
 }

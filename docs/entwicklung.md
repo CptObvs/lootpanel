@@ -45,6 +45,7 @@ Der Code unter `src/main/kotlin` ist nach Funktionen aufgeteilt. Innerhalb eines
 | `instance` | Bots der Nutzer: Einstellungen, Start und Stopp, Überwachung |
 | `bot` | Was sich zwischen den Bot-Arten unterscheidet |
 | `console`, `results` | Konsole, Kanalpunkte und abgeholte Spiele |
+| `leaderboard` | Rangliste aller Nutzer |
 | `epic` | Gratisspiele bei Epic mit Link zum Abholen im eigenen Browser |
 | `kick` | Login, Spiele und Drops des Kick-Miners, startet ihn nur bei Drops |
 | `docker` | Steuerung der Container. Auf dem Server übernimmt das der Wächter (`GuardServer`), lokal das Backend selbst |
