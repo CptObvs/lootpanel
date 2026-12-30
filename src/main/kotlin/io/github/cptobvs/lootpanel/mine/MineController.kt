@@ -1,0 +1,50 @@
+package io.github.cptobvs.lootpanel.mine
+
+import io.github.cptobvs.lootpanel.user.CurrentUser
+import io.swagger.v3.oas.annotations.tags.Tag
+import jakarta.validation.Valid
+import org.springframework.security.core.annotation.AuthenticationPrincipal
+import org.springframework.web.bind.annotation.PostMapping
+import org.springframework.web.bind.annotation.RequestBody
+import org.springframework.web.bind.annotation.RequestMapping
+import org.springframework.web.bind.annotation.RestController
+
+/** Everything is a POST, because looking already counts what the helpers have done meanwhile. */
+@Tag(name = "Mine")
+@RestController
+@RequestMapping("/mine")
+class MineController(private val mine: MineService) {
+    /** Reports the hits since the last call, 0 to only look. */
+    @PostMapping("/dig")
+    fun digMine(
+        @AuthenticationPrincipal user: CurrentUser,
+        @Valid @RequestBody request: DigRequest,
+    ) = mine.dig(user.id, request.hits)
+
+    @PostMapping("/helpers")
+    fun hireHelper(
+        @AuthenticationPrincipal user: CurrentUser,
+        @Valid @RequestBody request: HelperRequest,
+    ) = mine.hire(user.id, request.helper, request.count)
+
+    @PostMapping("/tool")
+    fun buyTool(
+        @AuthenticationPrincipal user: CurrentUser,
+    ) = mine.buyTool(user.id)
+
+    @PostMapping("/perks")
+    fun buyPerk(
+        @AuthenticationPrincipal user: CurrentUser,
+        @RequestBody request: PerkRequest,
+    ) = mine.buyPerk(user.id, request.perk)
+
+    @PostMapping("/drop")
+    fun catchDrop(
+        @AuthenticationPrincipal user: CurrentUser,
+    ) = mine.catchDrop(user.id)
+
+    @PostMapping("/move-on")
+    fun moveOn(
+        @AuthenticationPrincipal user: CurrentUser,
+    ) = mine.moveOn(user.id)
+}

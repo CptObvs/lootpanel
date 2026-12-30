@@ -49,9 +49,11 @@ Der Code unter `src/main/kotlin` ist nach Funktionen aufgeteilt. Innerhalb eines
 | `leaderboard` | Rangliste, Erfahrungspunkte (`Experience`) und die tägliche Truhe |
 | `chat` | Chat aller Nutzer |
 | `game` | Schloss des Tages: Regeln in `Lock`. Casino: Regeln in `Roulette` und `Blackjack` |
+| `mine` | Schatzgrube: Regeln in `Mine` |
 | `coin` | Coins: Kontostand, Verlauf und wofür es welche gibt (`CoinEarnings`) |
 | `shop` | Keys und andere Belohnungen für Coins, Zeichen neben dem Namen |
-| `epic` | Gratisspiele bei Epic: holt sie für verbundene Konten ab (`EpicClaimer`), für alle anderen gibt es den Link |
+| `store` | Holt Gratisspiele für verbundene Konten ab (`StoreClaimer`), für alle anderen gibt es den Link. Jeder Store setzt `OwnStore` um |
+| `epic`, `gog` | Die Schnittstellen der beiden Stores |
 | `twitch` | Welche Streamer live sind, startet und stoppt danach Punkte-Bots |
 | `giveaway` | Gratisspiele aller Stores, Liste von GamerPower |
 | `kick` | Login, Spiele und Drops des Kick-Miners, startet ihn nur bei Drops |

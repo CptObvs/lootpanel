@@ -2,7 +2,6 @@ package io.github.cptobvs.lootpanel.coin
 
 import io.github.cptobvs.lootpanel.bot.BotType
 import io.github.cptobvs.lootpanel.common.BadGatewayException
-import io.github.cptobvs.lootpanel.epic.EpicRepository
 import io.github.cptobvs.lootpanel.instance.Instance
 import io.github.cptobvs.lootpanel.instance.InstanceRepository
 import io.github.cptobvs.lootpanel.instance.KickLogins
@@ -11,6 +10,7 @@ import io.github.cptobvs.lootpanel.notification.DropsClaimed
 import io.github.cptobvs.lootpanel.notification.GamesClaimed
 import io.github.cptobvs.lootpanel.notification.UserNotification
 import io.github.cptobvs.lootpanel.results.DropsReader
+import io.github.cptobvs.lootpanel.store.StoreRepository
 import org.springframework.context.event.EventListener
 import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Component
@@ -22,7 +22,7 @@ import java.time.temporal.ChronoUnit
 @Component
 class CoinEarnings(
     private val instances: InstanceRepository,
-    private val epicAccounts: EpicRepository,
+    private val storeAccounts: StoreRepository,
     private val activations: TwitchActivations,
     private val kickLogins: KickLogins,
     private val drops: DropsReader,
@@ -31,10 +31,10 @@ class CoinEarnings(
 ) {
     @Scheduled(cron = "0 0 * * * *")
     fun payHour() {
-        // A connected Epic account does the work of a bot without needing one.
+        // Connected stores do the work of one bot without needing one.
         val active = instances.findActive()
         val bots = active.filterNot(::needsLogin).map { it.userId to it.savesPower } +
-            epicAccounts.findActive().map { it.userId to true }
+            storeAccounts.findActive().map { it.userId to true }.distinct()
         bots.groupBy({ it.first }, { it.second }).forEach { (userId, saving) ->
             // Whoever may have any number of bots shall not earn any number of coins.
             val paid = saving.sortedDescending().take(MAX_BOTS)

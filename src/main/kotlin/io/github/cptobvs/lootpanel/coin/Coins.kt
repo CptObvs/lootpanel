@@ -25,6 +25,9 @@ enum class CoinSource(
 
     /** The lock of the day. */
     PLAYING("playing"),
+
+    /** Chests of the treasure mine. */
+    MINE("mine"),
     ROULETTE("roulette"),
     BLACKJACK("blackjack"),
     SHOP("shop"),

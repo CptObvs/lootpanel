@@ -8,6 +8,10 @@ Wie einzelne Änderungen gebaut sind, steht in den `design.md` unter [`openspec/
 
 | Seit | Was | Warum |
 |---|---|---|
+| 1.5.0 | Eigener Abholer auch für GOG, gemeinsamer Unterbau für alle Stores | GOGs Webseite holt Geschenke mit einem Login ab, wie ihn auch GOG Galaxy bekommt. Ein neuer Store ist jetzt eine Klasse, die `OwnStore` umsetzt. Ob GOG den Login von Galaxy dafür annimmt, zeigt erst ein echtes Konto. Wenn nicht, bekommt der Nutzer den Link |
+| 1.5.0 | Die Zeilen der Stores stehen immer bei den Bots | Bisher verschwand Epic, sobald nichts Neues gratis war. Dann ließ sich aber auch kein Konto verbinden, bevor das nächste Spiel kommt |
+| 1.5.0 | Handyspiele und 100-%-Rabatte bei Epic nur auf Wunsch | Danach fragen viele in den Projekten anderer Abholer. Die Rabatte sind aber meist kleine Spiele, die nicht jeder in der Bibliothek will. Klappt eins nicht, kommt keine Nachricht |
+| 1.5.0 | Schatzgrube mit eigenem Gold statt Coins | Ein Spiel zum Klicken würde den Shop sonst entwerten. Jede Truhe bringt einen Coin, höchstens 20 am Tag. Der Server rechnet, der Browser zeigt Schläge nur früher an |
 | 1.4.0 | Eigener Abholer für Epic statt eines Bots | Epic fragt im Browser der Bots fast immer nach einem Captcha und lehnt die Lösung oft ab. LootPanel nimmt deshalb die Schnittstelle von Epics Launcher: kein Browser, kein Container, kein Passwort. Epic sieht das nicht vor, deshalb nur mit bestätigtem Hinweis. Verlangt Epic ein Captcha, bekommt der Nutzer den Link. Der Games Claimer kann Epic weiterhin |
 | 1.4.0 | Warum Epic und nicht Twitch oder Kick | Twitch verlangt einen Nachweis aus dem Browser, Kick prüft, ob ein echter Browser anfragt. Beides ginge nur mit Tarnung |
 | 1.4.0 | Punkte-Bots laufen auf Wunsch nur, wenn jemand live ist | Spart Speicher. Eine Abfrage für alle Bots alle zwei Minuten, ohne Login. Zehn Minuten Nachlauf, weil Streams oft kurz abreißen |
@@ -54,7 +58,12 @@ Wie einzelne Änderungen gebaut sind, steht in den `design.md` unter [`openspec/
 
 | Was | Warum |
 |---|---|
-| Die übrigen Bots selbst nachbauen | Ihr Wert ist, dass jemand sie fast jede Woche an geänderte Webseiten anpasst. Der Kick-Miner müsste außerdem einen Browser nachahmen. Beides könnten wir nicht besser. LootPanel macht deshalb nur selbst, was ohne Browser geht, bisher Epic |
+| Die übrigen Bots selbst nachbauen | Ihr Wert ist, dass jemand sie fast jede Woche an geänderte Webseiten anpasst. Der Kick-Miner müsste außerdem einen Browser nachahmen. Beides könnten wir nicht besser. LootPanel macht deshalb nur selbst, was ohne Browser geht, bisher Epic und GOG |
+| Eigener Abholer für Prime Gaming | Die Liste geht ohne Login, das Abholen nur mit den Cookies von Amazon. Ob der Login des Spiele-Launchers reicht, hat noch niemand gezeigt, und am Konto hängen Einkäufe. Der Games Claimer kann es |
+| Eigener Abholer für Steam | Kann der Steam-Bot schon ohne Browser |
+| Eigener Abholer für itch.io, IndieGala, Ubisoft und Microsoft | Kein Login für Programme. Es ginge nur mit kopierten Cookies oder am Schutz vor Bots vorbei |
+| Gratis-Assets bei Fab | Laufen über Epics Kasse mit Captcha, und vorher muss jeder selbst die Lizenz annehmen |
+| Bedingungen von Stores automatisch annehmen | Das ist ein Vertrag, den schließt der Nutzer selbst |
 | Eigene Abspaltung des Games Claimers | 18 Versionen in fünf Monaten: Wir kämen mit dem Übernehmen nicht nach. Fehler besser dort melden |
 | Plugins für Gratis-Pakete bei Steam ([FreePackages](https://github.com/Citrinate/FreePackages), [ASFFreeGames](https://github.com/maxisoft/ASFFreeGames)) | Das eine flutet die Bibliothek, das andere liest Reddit und ist seit März 2025 ohne neue Version. Der eingebaute Befehl reicht |
 | Discord Quests | Discord verbietet automatisierte Nutzerkonten, 2026 wurden Konten dafür gesperrt |

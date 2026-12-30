@@ -1,5 +1,7 @@
 package io.github.cptobvs.lootpanel.epic
 
+import io.github.cptobvs.lootpanel.store.FreeOffer
+import io.github.cptobvs.lootpanel.store.UpcomingOffer
 import org.junit.jupiter.api.Test
 import org.springframework.http.MediaType
 import org.springframework.test.web.client.MockRestServiceServer
@@ -43,7 +45,7 @@ class EpicOffersTest {
         )
         repeat(2) {
             val free = offers.free()
-            assertEquals(listOf("One", "Two"), free.games.map(EpicGame::title))
+            assertEquals(listOf("One", "Two"), free.games.map(FreeOffer::title))
             val checkout = "https%3A%2F%2Fstore.epicgames.com%2Fpurchase%3Foffers%3D1-n1-a1%26offers%3D1-n1-b2"
             assertEquals("https://www.epicgames.com/id/login?redirectUrl=$checkout", free.claimUrl)
         }
@@ -63,9 +65,9 @@ class EpicOffersTest {
             server.expect(anything()).andRespond(withSuccess(answer, MediaType.APPLICATION_JSON))
         }
         val offers = EpicOffers(clock, builder)
-        assertEquals(listOf("Hidden"), offers.free().games.map(EpicGame::title))
+        assertEquals(listOf("Hidden"), offers.free().games.map(FreeOffer::title))
         assertContains(offers.free().claimUrl!!, "1-n2-real")
-        assertEquals("real", offers.claimable().single().first.id)
+        assertEquals("real", offers.claimable().single().id)
     }
 
     @Test
@@ -87,7 +89,7 @@ class EpicOffersTest {
             upcoming("Next, too", next),
             upcoming("Cheaper", "2026-01-11T16:00:00.000Z", percentage = 50),
         ).free()
-        assertEquals(listOf("Next", "Next, too").map { UpcomingEpicGame(it, Instant.parse(next)) }, free.next)
-        assertEquals(listOf("Now"), free.games.map(EpicGame::title))
+        assertEquals(listOf("Next", "Next, too").map { UpcomingOffer(it, Instant.parse(next)) }, free.next)
+        assertEquals(listOf("Now"), free.games.map(FreeOffer::title))
     }
 }

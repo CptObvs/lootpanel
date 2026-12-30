@@ -1,0 +1,109 @@
+package io.github.cptobvs.lootpanel.store
+
+import io.github.cptobvs.lootpanel.bot.GameStore
+import java.time.Instant
+
+/** The store does not accept the login any more, so the user has to log in again. */
+class StoreLoginEnded(code: String) : Exception(code)
+
+/**
+ * @property namespace only Epic has them
+ * @property isExtra one that the user has asked for in addition to the usual free games
+ */
+data class StoreOffer(
+    val title: String,
+    val id: String,
+    val endsAt: Instant,
+    val namespace: String = "",
+    val isExtra: Boolean = false,
+)
+
+data class FreeOffer(val title: String, val endsAt: Instant)
+
+data class UpcomingOffer(val title: String, val startsAt: Instant)
+
+/**
+ * @property claimUrl where users claim these games in their own browser, null if there are none
+ * @property next what is free next, several games if they start together
+ */
+data class StoreOffers(
+    val games: List<FreeOffer>,
+    val claimUrl: String?,
+    val next: List<UpcomingOffer> = emptyList(),
+)
+
+/**
+ * A login that waits for the user.
+ *
+ * @property url the login page of the store
+ * @property state part of the address afterwards, if the store supports it
+ * @property finish exchanges the code from that address
+ */
+class PendingLogin(val url: String, val state: String?, val finish: (code: String) -> StoreLogin)
+
+/** @property session what the store wants to keep about the login. Never store it unencrypted. */
+data class StoreLogin(val accountId: String, val name: String, val country: String, val session: StoreSession)
+
+/** @property renewAt when to exchange the tokens for new ones */
+class StoreSession(val text: String, val renewAt: Instant)
+
+sealed interface ClaimAnswer {
+    data object Accepted : ClaimAnswer
+
+    data object AlreadyOwned : ClaimAnswer
+
+    /** @property detail one of [ClaimDetail] */
+    data class Refused(val detail: String) : ClaimAnswer
+}
+
+/** Why a game is still open. The web app translates them, as those of the Games Claimer. */
+object ClaimDetail {
+    const val NO_ANSWER = "no answer"
+    const val UNCONFIRMED = "unconfirmed"
+    const val NOT_FREE = "not free"
+    const val BLOCKED = "blocked"
+    const val CAPTCHA = "challenge"
+    const val CHECKOUT = "checkout"
+    const val BASE_GAME = "base game"
+    const val TERMS = "terms"
+}
+
+/** One account at one store, for as long as its games are claimed. */
+interface StoreVisit {
+    /** Whether the game was there at the beginning of the visit. */
+    fun had(offer: StoreOffer): Boolean
+
+    /** Asked right before claiming, so that LootPanel never buys anything. */
+    fun isFree(offer: StoreOffer): Boolean
+
+    fun claim(offer: StoreOffer): ClaimAnswer
+
+    /** Whether the game is there by now. */
+    fun has(offer: StoreOffer): Boolean
+}
+
+/**
+ * A store where LootPanel claims like the store's own program. The user logs in on the store's own page, so LootPanel
+ * never sees a password. Where a store wants a captcha, it stays with the user.
+ */
+interface OwnStore {
+    val store: GameStore
+
+    /** Where the store sends the browser after the login. */
+    val redirect: String
+
+    fun startLogin(): PendingLogin
+
+    /** The old tokens may stop working at once. Fails with [StoreLoginEnded] if the user has to log in again. */
+    fun renew(session: String): StoreSession
+
+    fun logOut(session: String)
+
+    /** For everyone. Fails with a RestClientException if there is no answer. */
+    fun offers(): StoreOffers
+
+    /** What this account shall claim now. Fails with a RestClientException if there is no answer. */
+    fun offersFor(account: StoreAccount): List<StoreOffer>
+
+    fun visit(account: StoreAccount, session: String): StoreVisit
+}

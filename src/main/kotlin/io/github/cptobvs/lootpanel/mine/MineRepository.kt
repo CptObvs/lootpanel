@@ -1,0 +1,44 @@
+package io.github.cptobvs.lootpanel.mine
+
+import io.github.cptobvs.lootpanel.user.Flair
+import org.springframework.jdbc.core.simple.JdbcClient
+import org.springframework.stereotype.Repository
+
+@Repository
+class MineRepository(private val jdbc: JdbcClient) {
+    /** The state as JSON, a new one if there is none. Waits for other changes of this user. */
+    fun findLocked(userId: String, newState: () -> String): String {
+        val find = {
+            jdbc.sql("SELECT state FROM mines WHERE user_id = ? FOR UPDATE").param(userId)
+                .query(String::class.java).optional().orElse(null)
+        }
+        return find() ?: run {
+            jdbc.sql("INSERT INTO mines (user_id, state, best_depth) VALUES (?, ?, 1) ON CONFLICT DO NOTHING")
+                .params(userId, newState()).update()
+            find()!!
+        }
+    }
+
+    fun save(userId: String, state: String, depth: Int) {
+        jdbc.sql("UPDATE mines SET state = ?, best_depth = GREATEST(best_depth, ?) WHERE user_id = ?")
+            .params(state, depth, userId).update()
+    }
+
+    /** The deepest first. Not of blocked users, and of those who hide only for themselves. */
+    fun findBest(userId: String, count: Int): List<MineScore> = jdbc.sql(
+        """
+        SELECT username, flair, best_depth FROM mines JOIN users ON users.id = user_id
+        WHERE best_depth > 1 AND NOT blocked AND (on_leaderboard OR user_id = ?)
+        ORDER BY best_depth DESC, username LIMIT ?
+        """,
+    )
+        .params(userId, count)
+        .query { row, _ ->
+            MineScore(
+                username = row.getString("username"),
+                flair = row.getString("flair")?.let(Flair::valueOf),
+                depth = row.getInt("best_depth"),
+            )
+        }
+        .list()
+}

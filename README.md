@@ -46,7 +46,7 @@
 
 - **All in the browser:** start and set up bots, live console, statistics, in English and German
 - **For several people:** everyone has their own bots, new users need an invitation or your approval
-- **Epic without a bot:** LootPanel claims the free games itself once you connect your account
+- **Epic and GOG without a bot:** Log in once, and LootPanel claims the free games itself
 - **Coins:** Running bots earn them, thrifty ones twice as many. Spend them on keys in the shop or in the casino
 - **Repairs itself:** bots that crash or hang start again
 - **Free games at a glance:** what all stores give away right now, even without a bot ([source](https://www.gamerpower.com))
@@ -59,7 +59,7 @@
     <td width="50%" valign="top"><img src="docs/media/games.webp" alt=""><br><b>Your loot</b><br>What was claimed, from which store, and codes to redeem</td>
   </tr>
   <tr>
-    <td valign="top"><img src="docs/media/community.webp" alt=""><br><b>Community</b><br>Levels, badges, leaderboard, daily chest, casino, shop and chat</td>
+    <td valign="top"><img src="docs/media/community.webp" alt=""><br><b>Community</b><br>Levels, badges, leaderboard, daily chest, treasure mine, casino, shop and chat</td>
     <td valign="top" align="center"><img src="docs/media/phone.webp" width="240" alt=""><br><b>On the phone, too</b><br>Light and dark</td>
   </tr>
 </table>

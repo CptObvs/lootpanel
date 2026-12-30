@@ -2,11 +2,14 @@ package io.github.cptobvs.lootpanel.epic
 
 import com.fasterxml.jackson.annotation.JsonProperty
 import io.github.cptobvs.lootpanel.notification.PushEncryption
+import io.github.cptobvs.lootpanel.store.StoreLoginEnded
+import io.github.cptobvs.lootpanel.store.StoreOffer
 import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpStatusCode
 import org.springframework.http.MediaType
 import org.springframework.stereotype.Component
 import org.springframework.util.LinkedMultiValueMap
+import org.springframework.web.client.HttpClientErrorException
 import org.springframework.web.client.RestClient
 import org.springframework.web.client.RestClientException
 import org.springframework.web.client.RestClientResponseException
@@ -20,9 +23,6 @@ import java.security.MessageDigest
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
-
-/** Epic does not accept the login any more, so the user has to log in again. */
-class EpicLoginEnded(code: String) : Exception(code)
 
 /** @property renewAt when to exchange the tokens for new ones */
 data class EpicTokens(val accountId: String, val session: EpicSession, val renewAt: Instant)
@@ -97,7 +97,7 @@ class EpicClient(private val json: JsonMapper, private val clock: Clock, builder
         get<EpicProfile>("$ACCOUNT/public/account/$accountId", session)
 
     /** Asked right before claiming, so that LootPanel never buys anything. */
-    fun details(offer: EpicOffers.Offer, country: String): EpicOfferDetails {
+    fun details(offer: StoreOffer, country: String): EpicOfferDetails {
         val variables = mapOf("namespace" to offer.namespace, "id" to offer.id, "country" to country)
         val found = http.post().uri(EpicOffers.SEARCH_URL).body(mapOf("query" to OFFER, "variables" to variables))
             .retrieve().body<Answer>()?.data?.catalog?.offer ?: throw RestClientException("no offer")
@@ -120,14 +120,24 @@ class EpicClient(private val json: JsonMapper, private val clock: Clock, builder
         return items
     }
 
-    /** Returns what Epic has decided, in upper case. Only counts once the game is in the library. */
-    fun claim(accountId: String, session: EpicSession, offer: EpicOffers.Offer): String {
+    /** Returns what Epic has decided, or its reason against it, in upper case. Success only counts in the library. */
+    fun claim(accountId: String, session: EpicSession, offer: StoreOffer): String {
         val line = mapOf("offerId" to offer.id, "quantity" to 1, "namespace" to offer.namespace)
-        return http.post().uri("$PURCHASES/identities/$accountId/quickPurchase")
+        val answer = try {
+            purchase(accountId, session, line)
+        } catch (e: HttpClientErrorException) {
+            // All others are about the login or the number of requests.
+            errorCode(e)?.takeIf { e.statusCode in DECISIONS } ?: throw e
+        }
+        // It gets into the log.
+        return answer.uppercase().filter { it.isLetter() || it in "._" }.take(MAX_ANSWER)
+    }
+
+    private fun purchase(accountId: String, session: EpicSession, line: Map<String, Any>): String =
+        http.post().uri("$PURCHASES/identities/$accountId/quickPurchase")
             .headers { it.setBearerAuth(session.accessToken) }
             .body(mapOf("salesChannel" to "Linux-Store-EGSLauncherV2", "lineOffers" to listOf(line)))
-            .retrieve().body<Purchase>()?.status.orEmpty().uppercase()
-    }
+            .retrieve().body<Purchase>()?.status.orEmpty()
 
     fun logOut(session: EpicSession) {
         http.delete().uri("$ACCOUNT/oauth/sessions/kill/{token}", session.accessToken)
@@ -161,14 +171,13 @@ class EpicClient(private val json: JsonMapper, private val clock: Clock, builder
     }
 
     /** Epic's own errors are JSON. Everything else is a failure on the way, after which the login still works. */
-    private fun failure(e: RestClientResponseException): Exception {
-        if (e.statusCode !in REFUSALS) return e
-        val code = try {
-            json.readValue<EpicError>(e.responseBodyAsString).code
-        } catch (_: JacksonException) {
-            null
-        }
-        return if (code == null) e else EpicLoginEnded(code)
+    private fun failure(e: RestClientResponseException): Exception =
+        errorCode(e)?.takeIf { e.statusCode in REFUSALS }?.let(::StoreLoginEnded) ?: e
+
+    private fun errorCode(e: RestClientResponseException): String? = try {
+        json.readValue<EpicError>(e.responseBodyAsString).code
+    } catch (_: JacksonException) {
+        null
     }
 
     private fun Token.toTokens(key: LoginKey): EpicTokens {
@@ -241,6 +250,10 @@ class EpicClient(private val json: JsonMapper, private val clock: Clock, builder
             "price(country: \$country) { totalPrice { originalPrice discountPrice } } } } }"
         private const val PAGE = 1000
         private const val MAX_ITEMS = 50_000
+        private const val MAX_ANSWER = 100
         private val REFUSALS = listOf(400, 401, 403).map(HttpStatusCode::valueOf)
+
+        /** With these, Epic says something about the game. */
+        private val DECISIONS = listOf(400, 403, 409, 422).map(HttpStatusCode::valueOf)
     }
 }

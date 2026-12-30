@@ -1,0 +1,113 @@
+package io.github.cptobvs.lootpanel.epic
+
+import io.github.cptobvs.lootpanel.bot.GameStore
+import io.github.cptobvs.lootpanel.store.ClaimAnswer
+import io.github.cptobvs.lootpanel.store.ClaimDetail
+import io.github.cptobvs.lootpanel.store.OwnStore
+import io.github.cptobvs.lootpanel.store.PendingLogin
+import io.github.cptobvs.lootpanel.store.StoreAccount
+import io.github.cptobvs.lootpanel.store.StoreLogin
+import io.github.cptobvs.lootpanel.store.StoreOffer
+import io.github.cptobvs.lootpanel.store.StoreSession
+import io.github.cptobvs.lootpanel.store.StoreVisit
+import org.slf4j.LoggerFactory
+import org.springframework.stereotype.Component
+import tools.jackson.databind.json.JsonMapper
+import tools.jackson.module.kotlin.readValue
+
+/** Claims like the launcher of Epic. */
+@Component
+class EpicStore(
+    private val offers: EpicOffers,
+    private val client: EpicClient,
+    private val json: JsonMapper,
+) : OwnStore {
+    private val logger = LoggerFactory.getLogger(javaClass)
+
+    override val store = GameStore.EPIC
+    override val redirect = EpicClient.REDIRECT
+
+    override fun startLogin(): PendingLogin {
+        val state = randomText(STATE_BYTES)
+        val verifier = randomText(VERIFIER_BYTES)
+        val key = LoginKey()
+        return PendingLogin(client.loginUrl(state, verifier), state) { code ->
+            val tokens = client.login(code, verifier, key)
+            val profile = client.profile(tokens.accountId, tokens.session)
+            StoreLogin(tokens.accountId, profile.displayName, profile.country, tokens.toSession())
+        }
+    }
+
+    override fun renew(session: String) = client.renew(json.readValue(session)).toSession()
+
+    private fun EpicTokens.toSession() = StoreSession(json.writeValueAsString(session), renewAt)
+
+    override fun logOut(session: String) = client.logOut(json.readValue(session))
+
+    override fun offers() = offers.free()
+
+    override fun offersFor(account: StoreAccount): List<StoreOffer> {
+        val (mobile, discounts) = account.options
+        return offers.claimable()
+            .plus(if (mobile) offers.mobile(account.country) else emptyList())
+            .plus(if (discounts) offers.discounts(account.country) else emptyList())
+            .distinctBy(StoreOffer::id)
+    }
+
+    override fun visit(account: StoreAccount, session: String): StoreVisit = Visit(account, json.readValue(session))
+
+    private inner class Visit(private val account: StoreAccount, private val session: EpicSession) : StoreVisit {
+        private val before by lazy(::library)
+        private val details = mutableMapOf<String, EpicOfferDetails>()
+
+        private fun library() = client.library(account.accountId, session)
+
+        private fun detailsOf(offer: StoreOffer) =
+            details.getOrPut(offer.id) { client.details(offer, account.country) }
+
+        /** An edition only counts with everything in it, not because the user has the game already. */
+        private fun Set<EpicItem>.contain(offer: StoreOffer): Boolean {
+            val items = detailsOf(offer).items
+            return EpicItem(offer.namespace, offer.id) in this || (items.isNotEmpty() && containsAll(items))
+        }
+
+        override fun had(offer: StoreOffer) = before.contain(offer)
+
+        override fun isFree(offer: StoreOffer) = detailsOf(offer).isFree
+
+        override fun has(offer: StoreOffer): Boolean {
+            val now = library()
+            return now.contain(offer) || detailsOf(offer).items.any { it in now && it !in before }
+        }
+
+        override fun claim(offer: StoreOffer): ClaimAnswer =
+            when (val answer = client.claim(account.accountId, session, offer)) {
+                "SUCCESS" -> {
+                    ClaimAnswer.Accepted
+                }
+
+                "REACHED_PURCHASE_LIMIT" -> {
+                    ClaimAnswer.AlreadyOwned
+                }
+
+                else -> {
+                    logger.info("Epic answers {} for {}", answer, offer.title)
+                    val detail = REASONS.entries.find { it.key in answer }?.value
+                    ClaimAnswer.Refused(detail ?: ClaimDetail.BLOCKED)
+                }
+            }
+    }
+
+    private companion object {
+        const val STATE_BYTES = 24
+        const val VERIFIER_BYTES = 48
+
+        /** Parts of what Epic answers. */
+        val REASONS = mapOf(
+            "CAPTCHA" to ClaimDetail.CAPTCHA,
+            "CHECKOUT" to ClaimDetail.CHECKOUT,
+            "PREREQUISITE" to ClaimDetail.BASE_GAME,
+            "EULA" to ClaimDetail.TERMS,
+        )
+    }
+}

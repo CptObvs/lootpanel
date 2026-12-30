@@ -132,16 +132,16 @@ data class OfferMade(val username: String, val title: String) : Notification {
     override val german get() = "🪙 $username bietet $title für den Shop an. Das Angebot steht im Admin-Bereich."
 }
 
-data object EpicLoginNeeded : Notification {
+data class StoreLoginNeeded(val store: String) : Notification {
     override val kind get() = NotificationKind.LOGINS
-    override val text get() = "🔑 Epic Games: please log in again."
-    override val german get() = "🔑 Epic Games: Bitte logge dich neu ein."
+    override val text get() = "🔑 $store: please log in again."
+    override val german get() = "🔑 $store: Bitte logge dich neu ein."
 }
 
-data class EpicNeedsUser(val title: String) : Notification {
+data class ClaimItYourself(val title: String, val store: String) : Notification {
     override val kind get() = NotificationKind.GAMES
-    override val text get() = "🎮 $title is free at Epic, but you have to claim it yourself."
-    override val german get() = "🎮 $title ist gratis bei Epic, aber du musst es selbst abholen."
+    override val text get() = "🎮 $title is free at $store, but you have to claim it yourself."
+    override val german get() = "🎮 $title ist gratis bei $store, aber du musst es selbst abholen."
 }
 
 data object TestNotification : Notification {

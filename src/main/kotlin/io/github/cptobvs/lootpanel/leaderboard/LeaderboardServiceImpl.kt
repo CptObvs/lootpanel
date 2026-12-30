@@ -5,7 +5,6 @@ import io.github.cptobvs.lootpanel.coin.CoinSource
 import io.github.cptobvs.lootpanel.coin.Coins
 import io.github.cptobvs.lootpanel.common.BadGatewayException
 import io.github.cptobvs.lootpanel.config.AppProperties
-import io.github.cptobvs.lootpanel.epic.EpicRepository
 import io.github.cptobvs.lootpanel.instance.Instance
 import io.github.cptobvs.lootpanel.instance.InstanceRepository
 import io.github.cptobvs.lootpanel.results.ClaimedDrop
@@ -17,6 +16,7 @@ import io.github.cptobvs.lootpanel.results.GameState
 import io.github.cptobvs.lootpanel.results.GamesReader
 import io.github.cptobvs.lootpanel.results.PointsHistoryRepository
 import io.github.cptobvs.lootpanel.steam.SteamClaimRepository
+import io.github.cptobvs.lootpanel.store.StoreRepository
 import io.github.cptobvs.lootpanel.user.User
 import io.github.cptobvs.lootpanel.user.UserRepository
 import org.springframework.context.ApplicationEventPublisher
@@ -41,7 +41,7 @@ class LeaderboardServiceImpl(
     private val chests: OpenedChestRepository,
     private val gameRewards: GameRewardRepository,
     private val steamClaims: SteamClaimRepository,
-    private val epicAccounts: EpicRepository,
+    private val storeAccounts: StoreRepository,
     private val coins: Coins,
     private val events: ApplicationEventPublisher,
     private val properties: AppProperties,
@@ -110,7 +110,7 @@ class LeaderboardServiceImpl(
         val games = bots.filter { it.type == BotType.GAMES }
             .flatMap { gamesReader.read(it.id).games }
             .plus(bots.filter { it.type == BotType.STEAM }.flatMap { steamClaims.findAll(it.id) })
-            .plus(epicAccounts.findGames(user.id))
+            .plus(storeAccounts.findGames(user.id))
             .filter { it.state == GameState.CLAIMED }
             .distinctBy { it.store to it.title }
         val drops = bots.flatMap(::drops)
