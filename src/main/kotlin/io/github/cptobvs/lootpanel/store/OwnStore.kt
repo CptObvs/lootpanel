@@ -32,14 +32,27 @@ data class StoreOffers(
     val next: List<UpcomingOffer> = emptyList(),
 )
 
+/** A login that waits for the user. */
+sealed interface PendingLogin {
+    /** The login page of the store. */
+    val url: String
+}
+
 /**
- * A login that waits for the user.
+ * The user brings back the address of the page after the login.
  *
- * @property url the login page of the store
- * @property state part of the address afterwards, if the store supports it
+ * @property state part of that address, if the store supports it
  * @property finish exchanges the code from that address
  */
-class PendingLogin(val url: String, val state: String?, val finish: (code: String) -> StoreLogin)
+class AddressLogin(override val url: String, val state: String?, val finish: (code: String) -> StoreLogin) :
+    PendingLogin
+
+/**
+ * The user only confirms the login at the store.
+ *
+ * @property ask null until then. Fails with [StoreLoginEnded] if it is too late.
+ */
+class ConfirmedLogin(override val url: String, val ask: () -> StoreLogin?) : PendingLogin
 
 /** @property session what the store wants to keep about the login. Never store it unencrypted. */
 data class StoreLogin(val accountId: String, val name: String, val country: String, val session: StoreSession)
@@ -92,6 +105,7 @@ interface OwnStore {
     /** Where the store sends the browser after the login. */
     val redirect: String
 
+    /** Fails with a RestClientException if there is no answer. */
     fun startLogin(): PendingLogin
 
     /** The old tokens may stop working at once. Fails with [StoreLoginEnded] if the user has to log in again. */

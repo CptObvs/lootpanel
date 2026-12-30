@@ -27,6 +27,9 @@ import java.time.Instant
 /** @property renewAt when to exchange the tokens for new ones */
 data class EpicTokens(val accountId: String, val session: EpicSession, val renewAt: Instant)
 
+/** Lets a user log in with one click. Only the address is for the user. */
+class EpicCode(val url: String, val secret: String)
+
 data class EpicProfile(
     @param:JsonProperty("displayName") val displayName: String,
     val country: String,
@@ -45,6 +48,36 @@ data class EpicOfferDetails(val isFree: Boolean, val items: List<EpicItem>)
 @Component
 class EpicClient(private val json: JsonMapper, private val clock: Clock, builder: RestClient.Builder) {
     private val http = builder.defaultHeader(HttpHeaders.USER_AGENT, "LootPanel").build()
+
+    /** Epic's launcher may not ask for one, so this starts like a game on a console. */
+    fun requestCode(): EpicCode {
+        val app = postForm<AppToken>("oauth/token", "grant_type" to "client_credentials") {
+            it.setBasicAuth(CONSOLE_ID, CONSOLE_SECRET)
+        }
+        val answer = postForm<Code>("oauth/deviceAuthorization", "prompt" to "login") {
+            it.setBearerAuth(app.accessToken)
+        }
+        return EpicCode(answer.url, answer.secret)
+    }
+
+    /** A token for [exchange]. Null until the user has confirmed the [code], and works only once after that. */
+    fun confirm(code: EpicCode): String? = try {
+        postForm<Token>("oauth/token", "grant_type" to "device_code", "device_code" to code.secret) {
+            it.setBasicAuth(CONSOLE_ID, CONSOLE_SECRET)
+        }.accessToken
+    } catch (e: RestClientResponseException) {
+        if (errorCode(e) != PENDING) throw failure(e)
+        null
+    }
+
+    private inline fun <reified T : Any> postForm(
+        path: String,
+        vararg fields: Pair<String, String>,
+        noinline login: (HttpHeaders) -> Unit,
+    ): T = http.post().uri("$ACCOUNT/$path").headers(login)
+        .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+        .body(LinkedMultiValueMap<String, String>().apply { setAll(fields.toMap()) })
+        .retrieve().body<T>() ?: throw RestClientException("no answer")
 
     /** Afterwards Epic sends the browser to [REDIRECT], where nobody answers. The address has the code. */
     fun loginUrl(state: String, verifier: String): String {
@@ -70,10 +103,17 @@ class EpicClient(private val json: JsonMapper, private val clock: Clock, builder
             "redirect_uri" to REDIRECT,
             "token_type" to "eas",
         )
-        // Only the second kind of token may claim games.
-        val exchange = http.get().uri("$ACCOUNT/oauth/exchange?consumingClientId=$CLIENT_ID")
-            .headers { it.setBearerAuth(first.accessToken) }.retrieve().body<Exchange>()
-            ?: throw RestClientException("no code")
+        return exchange(first.accessToken, key)
+    }
+
+    /** Only the second kind of token may claim games. */
+    fun exchange(first: String, key: LoginKey): EpicTokens {
+        val exchange = try {
+            http.get().uri("$ACCOUNT/oauth/exchange?consumingClientId=$CLIENT_ID")
+                .headers { it.setBearerAuth(first) }.retrieve().body<Exchange>()
+        } catch (e: RestClientResponseException) {
+            throw failure(e)
+        } ?: throw RestClientException("no code")
         return token(
             key,
             "grant_type" to "exchange_code",
@@ -197,6 +237,15 @@ class EpicClient(private val json: JsonMapper, private val clock: Clock, builder
         @param:JsonProperty("account_id") val accountId: String,
     )
 
+    private data class AppToken(
+        @param:JsonProperty("access_token") val accessToken: String,
+    )
+
+    private data class Code(
+        @param:JsonProperty("verification_uri_complete") val url: String,
+        @param:JsonProperty("device_code") val secret: String,
+    )
+
     private data class EpicError(
         @param:JsonProperty("errorCode") val code: String?,
     )
@@ -241,6 +290,11 @@ class EpicClient(private val json: JsonMapper, private val clock: Clock, builder
         /** Those of Epic's launcher. They are the same for everyone, so they are no secret. */
         private const val CLIENT_ID = "c85f4c6238b04d3399bc0080e83b83fc"
         private const val CLIENT_SECRET = "1371757d-23ee-4676-90cc-f6948e98b7ed"
+
+        /** Those of Fortnite on a console, also the same for everyone. */
+        private const val CONSOLE_ID = "98f7e42c2e3a4f86a74eb43fbb41ed39"
+        private const val CONSOLE_SECRET = "0a2449a2-001a-451e-afec-3e812901c4d7"
+        private const val PENDING = "errors.com.epicgames.account.oauth.authorization_pending"
         private const val ACCOUNT = "https://account-public-service-prod03.ol.epicgames.com/account/api"
         private const val ENTITLEMENTS = "https://entitlement-public-service-prod08.ol.epicgames.com/entitlement/api"
         private const val PURCHASES =

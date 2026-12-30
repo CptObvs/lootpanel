@@ -43,10 +43,10 @@ Fragt ein Store beim Abholen nach einem Captcha, zeigt das Panel „Captcha lös
 
 Unter „Bots“ lässt sich mit „Automatisch abholen“ ein Konto bei Epic oder GOG verbinden. LootPanel prüft dann alle 15 Minuten und holt die Gratisspiele selbst ab, ohne Bot und ohne Browser. Einmal einloggen reicht: Den Login erneuert LootPanel, solange der Store ihn annimmt. Endet er, kommt eine Nachricht.
 
-1. Hinweis bestätigen, den Store öffnen und im eigenen Browser einloggen.
-2. Danach erscheint eine Seite, die leer ist oder nicht lädt. Das ist richtig so. Ihre Adresse gehört in das Feld darunter.
+- **Epic:** Hinweis bestätigen, Epic öffnen, einloggen und bestätigen. LootPanel merkt das selbst. Vielleicht nennt Epic dabei „Fortnite“, das ist richtig so. Nie einen Link bestätigen, den jemand anderes geschickt hat: Sonst holt LootPanel die Spiele für dessen Nutzer ab.
+- **GOG:** Hinweis bestätigen, GOG öffnen und einloggen. Danach erscheint eine leere Seite. Ihre Adresse gehört in das Feld darunter, dann verbindet sich LootPanel.
 
-- **Die Stores sehen das nicht vor.** LootPanel meldet sich so an wie der Launcher von Epic oder GOG Galaxy. Eine Sperre ist unwahrscheinlich, aber möglich.
+- **Die Stores sehen das nicht vor.** LootPanel meldet sich so an wie Programme von Epic oder GOG Galaxy. Eine Sperre ist unwahrscheinlich, aber möglich.
 - **Mehr von Epic:** Wer die Zeile des Kontos aufklappt, kann Handyspiele und alles mit 100 % Rabatt dazunehmen. DLCs holt LootPanel nicht.
 - **Captchas löst LootPanel nicht.** Verlangt ein Store eins, kommt eine Nachricht, und „Selbst abholen“ öffnet den Store im eigenen Browser.
 - **Gekauft wird nie etwas.** Bei Epic prüft LootPanel direkt vor dem Abholen, ob das Spiel 0 € kostet. Bei GOG holt es nur das Geschenk der Startseite.

@@ -1,11 +1,11 @@
 package io.github.cptobvs.lootpanel.gog
 
 import io.github.cptobvs.lootpanel.bot.GameStore
+import io.github.cptobvs.lootpanel.store.AddressLogin
 import io.github.cptobvs.lootpanel.store.ClaimAnswer
 import io.github.cptobvs.lootpanel.store.ClaimDetail
 import io.github.cptobvs.lootpanel.store.FreeOffer
 import io.github.cptobvs.lootpanel.store.OwnStore
-import io.github.cptobvs.lootpanel.store.PendingLogin
 import io.github.cptobvs.lootpanel.store.Remembered
 import io.github.cptobvs.lootpanel.store.StoreAccount
 import io.github.cptobvs.lootpanel.store.StoreLogin
@@ -34,7 +34,7 @@ class GogStore(private val client: GogClient, private val json: JsonMapper, priv
     override val store = GameStore.GOG
     override val redirect = GogClient.REDIRECT
 
-    override fun startLogin() = PendingLogin(client.loginUrl, state = null) { code ->
+    override fun startLogin() = AddressLogin(client.loginUrl, state = null) { code ->
         val tokens = client.login(code)
         val user = client.user(tokens.accessToken)
         val id = user.id?.takeIf { user.isLoggedIn } ?: throw StoreLoginEnded("not logged in")

@@ -30,8 +30,11 @@ data class StoreAccountResponse(
  */
 data class StoreOptions(val mobile: Boolean, val discounts: Boolean)
 
-/** @property redirect how the address of the page after the login starts */
-data class StoreLoginResponse(val url: String, val redirect: String)
+/** @property redirect how the address of the page after the login starts. Null if confirming at the store is enough. */
+data class StoreLoginResponse(val url: String, val redirect: String?)
+
+/** @property connected false as long as the user has not confirmed */
+data class StoreLoginState(val connected: Boolean)
 
 /** @property address the one of the page after the login */
 data class StoreLoginRequest(val address: String)
@@ -43,6 +46,9 @@ interface StoreService {
     fun startLogin(userId: String, store: String): StoreLoginResponse
 
     fun finishLogin(userId: String, store: String, address: String)
+
+    /** Connects the account if the user has confirmed the login at the store. */
+    fun checkLogin(userId: String, store: String): StoreLoginState
 
     fun setOptions(userId: String, store: String, options: StoreOptions)
 

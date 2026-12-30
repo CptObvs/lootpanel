@@ -1,8 +1,11 @@
 package io.github.cptobvs.lootpanel.store
 
-import com.jayway.jsonpath.JsonPath
 import io.github.cptobvs.lootpanel.IntegrationTest
 import io.github.cptobvs.lootpanel.bot.GameStore
+import io.github.cptobvs.lootpanel.common.BadGatewayException
+import io.github.cptobvs.lootpanel.common.BadRequestException
+import io.github.cptobvs.lootpanel.common.ConflictException
+import io.github.cptobvs.lootpanel.common.TooManyRequestsException
 import io.github.cptobvs.lootpanel.epic.EpicClient
 import io.github.cptobvs.lootpanel.epic.EpicOffers
 import io.github.cptobvs.lootpanel.epic.EpicStore
@@ -37,6 +40,7 @@ import java.time.ZoneId
 import java.time.ZoneOffset
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -70,6 +74,7 @@ class StoreClaimerTest : IntegrationTest() {
     private var grantsGame = true
     private val failures = mutableMapOf<String, Pair<HttpStatus, String>>()
     private var nonce: String? = null
+    private var isConfirmed = true
     private var logins = 0
     private var editionOf = listOf("i1")
     private var isClaimedAtGog = false
@@ -98,7 +103,12 @@ class StoreClaimerTest : IntegrationTest() {
                 "discountSetting": {"discountPercentage": 0}}]}]}}]}}}}"""
             }
 
+            path.endsWith("/deviceAuthorization") -> {
+                """{"verification_uri_complete": "https://epic.test/activate?userCode=AB", "device_code": "d1"}"""
+            }
+
             path.endsWith("/token") -> {
+                if ("device_code" in request.bodyAsString && !isConfirmed) return HttpStatus.BAD_REQUEST to PENDING
                 """{"access_token": "secret-access-${++logins}",
                 "refresh_token": "secret-refresh", "expires_in": 7200, "account_id": "e1"}"""
             }
@@ -210,11 +220,19 @@ class StoreClaimerTest : IntegrationTest() {
         service.all(userId).single { it.store == store }.account
 
     private fun logIn(userId: String = user.id) {
-        val url = service.startLogin(userId, "epic").url
-        val state = Regex("state=([^&]+)").find(url)!!.groupValues[1]
-        service.finishLogin(userId, "epic", "${EpicClient.REDIRECT}?code=c1&state=$state")
+        service.startLogin(userId, "epic")
+        assertTrue(service.checkLogin(userId, "epic").connected)
         // The check after the login runs in the background, and only one at a time.
         claimer.check(epic, userId)
+    }
+
+    /** Returns the state of a login whose address the user has to bring back. */
+    private fun startWithoutCode(): String {
+        failures["deviceAuthorization"] = HttpStatus.FORBIDDEN to "{}"
+        val login = service.startLogin(user.id, "epic")
+        assertEquals(EpicClient.REDIRECT, login.redirect)
+        assertContains(login.url, "redirect_uri=http%3A%2F%2F127.0.0.1%3A34112%2Flauncher%2Fauthorized")
+        return Regex("state=([^&]+)").find(login.url)!!.groupValues[1]
     }
 
     private fun claim() = accounts.findClaims(user.id, GameStore.EPIC).single()
@@ -347,10 +365,15 @@ class StoreClaimerTest : IntegrationTest() {
 
     @Test
     fun `answers with the nonce that Epic wants`() {
+        val state = startWithoutCode()
         nonce = "abc"
         failures["/token"] = HttpStatus.BAD_REQUEST to """{"errorCode": "use_dpop_nonce"}"""
-        assertTrue(runCatching { logIn() }.isFailure)
-        assertEquals(2, count(" token "))
+        assertTrue(
+            runCatching {
+                service.finishLogin(user.id, "epic", "${EpicClient.REDIRECT}?code=c1&state=$state")
+            }.isFailure,
+        )
+        assertEquals(2, count("grant_type=authorization_code"))
     }
 
     @Test
@@ -368,22 +391,52 @@ class StoreClaimerTest : IntegrationTest() {
     @Test
     fun `only accepts the address of the own login`() {
         put("/stores/epic/login", user, """{"address": "x"}""").andExpect { status { isConflict() } }
-        val url: String = JsonPath.read(
-            post("/stores/epic/login", user).andReturn().response.contentAsString,
-            "$.url",
-        )
-        assertContains(url, "redirect_uri=http%3A%2F%2F127.0.0.1%3A34112%2Flauncher%2Fauthorized")
-        val state = Regex("state=([^&]+)").find(url)!!.groupValues[1]
+        post("/stores/epic/login/check", user).andExpect { status { isConflict() } }
+        val state = startWithoutCode()
         listOf(
             "nonsense",
             "http://127.0.0.1:34112/launcher/authorized?code=c&state=other",
             "https://evil.test/launcher/authorized?code=c&state=$state",
             "${EpicClient.REDIRECT}?state=$state",
         ).forEach {
-            put("/stores/epic/login", user, """{"address": "$it"}""").andExpect { status { isBadRequest() } }
+            assertFailsWith<BadRequestException> { service.finishLogin(user.id, "epic", it) }
         }
+        service.finishLogin(user.id, "epic", "${EpicClient.REDIRECT}?code=c&state=$state")
+        assertEquals("Alice", account()?.name)
         post("/stores/steam/login", user).andExpect { status { isNotFound() } }
         get("/stores", null).andExpect { status { isUnauthorized() } }
+    }
+
+    @Test
+    fun `connects once the user has confirmed`() {
+        isConfirmed = false
+        assertNull(service.startLogin(user.id, "epic").redirect)
+        assertFalse(service.checkLogin(user.id, "epic").connected)
+        isConfirmed = true
+        // Epic is not asked more often than it wants.
+        assertFalse(service.checkLogin(user.id, "epic").connected)
+        assertEquals(1, count("grant_type=device_code"))
+        clock.now += Duration.ofSeconds(10)
+        failures["/exchange"] = HttpStatus.BAD_GATEWAY to ""
+        assertFalse(service.checkLogin(user.id, "epic").connected)
+        failures.clear()
+        clock.now += Duration.ofSeconds(10)
+        assertTrue(service.checkLogin(user.id, "epic").connected)
+        assertEquals("Alice", account()?.name)
+        // The first answer may have been lost, but Epic takes the code only once.
+        assertTrue(service.checkLogin(user.id, "epic").connected)
+        assertEquals(2, count("grant_type=device_code"))
+    }
+
+    @Test
+    fun `starts again when the code has ended`() {
+        service.startLogin(user.id, "epic")
+        failures["/token"] = HttpStatus.BAD_REQUEST to """{"errorCode": "errors.com.epicgames.not_found"}"""
+        assertFailsWith<BadGatewayException> { service.checkLogin(user.id, "epic") }
+        assertFailsWith<ConflictException> { service.checkLogin(user.id, "epic") }
+        repeat(9) { val _ = service.startLogin(user.id, "gog") }
+        repeat(9) { val _ = service.startLogin(user.id, "epic") }
+        assertFailsWith<TooManyRequestsException> { service.startLogin(user.id, "epic") }
     }
 
     @Test
@@ -500,6 +553,7 @@ class StoreClaimerTest : IntegrationTest() {
     }
 
     private companion object {
+        const val PENDING = """{"errorCode": "errors.com.epicgames.account.oauth.authorization_pending"}"""
         const val SEARCH_ANSWER = """{"data": {"Catalog": {"searchStore": {"elements": [
             {"title": "Tiny Train", "id": "o2", "namespace": "n1", "offerType": "BASE_GAME",
             "price": {"lineOffers": [{"appliedRules": [{"endDate": "2026-01-12T00:00:00Z"}]}]}},

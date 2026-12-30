@@ -8,6 +8,8 @@ Wie einzelne Änderungen gebaut sind, steht in den `design.md` unter [`openspec/
 
 | Seit | Was | Warum |
 |---|---|---|
+| 1.5.0 | Bei Epic nur noch einloggen und bestätigen, keine Adresse mehr einfügen | Epic hat dafür einen Login mit Code, wie bei Spielkonsolen. Der Launcher darf ihn nicht nutzen, deshalb beginnt LootPanel ihn mit der Kennung von Fortnite auf der Switch und wechselt danach zum Launcher. Epic nennt beim Bestätigen deshalb vielleicht „Fortnite“. Gibt Epic eines Tages keinen Code mehr heraus, kommt von allein wieder das Einfügen |
+| 1.5.0 | Bei GOG bleibt das Einfügen, verbindet aber sofort | GOG hat keinen Login mit Code. Die Adresse automatisch abzufangen ginge nur mit einer Browser-Erweiterung, die jeder installieren müsste |
 | 1.5.0 | Eigener Abholer auch für GOG, gemeinsamer Unterbau für alle Stores | GOGs Webseite holt Geschenke mit einem Login ab, wie ihn auch GOG Galaxy bekommt. Ein neuer Store ist jetzt eine Klasse, die `OwnStore` umsetzt. Ob GOG den Login von Galaxy dafür annimmt, zeigt erst ein echtes Konto. Wenn nicht, bekommt der Nutzer den Link |
 | 1.5.0 | Die Zeilen der Stores stehen immer bei den Bots | Bisher verschwand Epic, sobald nichts Neues gratis war. Dann ließ sich aber auch kein Konto verbinden, bevor das nächste Spiel kommt |
 | 1.5.0 | Handyspiele und 100-%-Rabatte bei Epic nur auf Wunsch | Danach fragen viele in den Projekten anderer Abholer. Die Rabatte sind aber meist kleine Spiele, die nicht jeder in der Bibliothek will. Klappt eins nicht, kommt keine Nachricht |
@@ -61,7 +63,7 @@ Wie einzelne Änderungen gebaut sind, steht in den `design.md` unter [`openspec/
 | Die übrigen Bots selbst nachbauen | Ihr Wert ist, dass jemand sie fast jede Woche an geänderte Webseiten anpasst. Der Kick-Miner müsste außerdem einen Browser nachahmen. Beides könnten wir nicht besser. LootPanel macht deshalb nur selbst, was ohne Browser geht, bisher Epic und GOG |
 | Eigener Abholer für Prime Gaming | Die Liste geht ohne Login, das Abholen nur mit den Cookies von Amazon. Ob der Login des Spiele-Launchers reicht, hat noch niemand gezeigt, und am Konto hängen Einkäufe. Der Games Claimer kann es |
 | Eigener Abholer für Steam | Kann der Steam-Bot schon ohne Browser |
-| Eigener Abholer für itch.io, IndieGala, Ubisoft und Microsoft | Kein Login für Programme. Es ginge nur mit kopierten Cookies oder am Schutz vor Bots vorbei |
+| Eigener Abholer für itch.io, IndieGala, Ubisoft und Microsoft | Kein Login, den LootPanel nutzen könnte: itch.io hat seinen Login mit Code für die eigene App abgeschaltet, IndieGala verlangt das Passwort. Sonst ginge es nur mit kopierten Cookies oder am Schutz vor Bots vorbei |
 | Gratis-Assets bei Fab | Laufen über Epics Kasse mit Captcha, und vorher muss jeder selbst die Lizenz annehmen |
 | Bedingungen von Stores automatisch annehmen | Das ist ein Vertrag, den schließt der Nutzer selbst |
 | Eigene Abspaltung des Games Claimers | 18 Versionen in fünf Monaten: Wir kämen mit dem Übernehmen nicht nach. Fehler besser dort melden |

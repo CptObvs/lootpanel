@@ -55,7 +55,7 @@ openspec archive add-something      # nach dem Umsetzen, übernimmt die Specs
 
 **Neuer Store für den Games Claimer:** Konstante in `GameStore` mit dem Namen, den der Bot in `STORES` erwartet, dem aus seiner Ausgabe, der Login-Seite und dem Browserprofil. `StoreLogins` liest aus der Ausgabe, welcher Store auf den Login wartet. In der Oberfläche ein Eintrag in `stores.ts`.
 
-**Eigener Abholer:** `EpicClient` und `GogClient` sprechen wie die Launcher der Stores, nichts davon ist dokumentiert. Schlägt einer fehl, erst die Antwort ansehen (geloggt werden nur Status und Gründe, nie Inhalte). Captchas nie umgehen: Dann bekommt der Nutzer den Link. Ein neuer Store ist eine Klasse, die `OwnStore` umsetzt, sofern er einen Login für Programme hat.
+**Eigener Abholer:** `EpicClient` und `GogClient` sprechen wie die Launcher der Stores, nichts davon ist dokumentiert. Schlägt einer fehl, erst die Antwort ansehen (geloggt werden nur Status und Gründe, nie Inhalte). Den Login bei Epic beginnt `requestCode`. Gibt Epic keinen Code heraus, bleibt der Weg über die Adresse. Captchas nie umgehen: Dann bekommt der Nutzer den Link. Ein neuer Store ist eine Klasse, die `OwnStore` umsetzt, sofern er einen Login für Programme hat.
 
 **Schatzgrube:** Preise und Werte stehen in `Mine`. Der Browser rechnet zwischen zwei Antworten mit (`mine-game.ts`), das letzte Wort hat der Server.
 
@@ -116,6 +116,7 @@ Beim ersten Einsatz auf dem Server prüfen:
 - [ ] „Abos zuerst“ beim Punkte-Miner und die neuen Einstellungen des Kick-Miners
 - [ ] Logins bei den Stores des Games Claimers und ein abgeholtes Spiel
 - [x] Epic-Konto verbinden, ein Spiel abholen, Login nach einigen Stunden noch gültig
+- [ ] Epic-Login mit Bestätigen: danach ein Spiel abholen und Login nach einigen Stunden noch gültig
 - [ ] GOG-Konto verbinden: Nimmt GOG den Login von Galaxy beim Abholen an? Sonst steht „GOG answers“ oder „GOG refuses“ im Log
 - [ ] Handyspiele und 100-%-Rabatte bei Epic
 - [ ] Punkte-Bot, der nur läuft, wenn jemand live ist

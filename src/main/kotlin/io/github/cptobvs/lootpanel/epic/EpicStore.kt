@@ -1,8 +1,10 @@
 package io.github.cptobvs.lootpanel.epic
 
 import io.github.cptobvs.lootpanel.bot.GameStore
+import io.github.cptobvs.lootpanel.store.AddressLogin
 import io.github.cptobvs.lootpanel.store.ClaimAnswer
 import io.github.cptobvs.lootpanel.store.ClaimDetail
+import io.github.cptobvs.lootpanel.store.ConfirmedLogin
 import io.github.cptobvs.lootpanel.store.OwnStore
 import io.github.cptobvs.lootpanel.store.PendingLogin
 import io.github.cptobvs.lootpanel.store.StoreAccount
@@ -12,6 +14,7 @@ import io.github.cptobvs.lootpanel.store.StoreSession
 import io.github.cptobvs.lootpanel.store.StoreVisit
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Component
+import org.springframework.web.client.RestClientException
 import tools.jackson.databind.json.JsonMapper
 import tools.jackson.module.kotlin.readValue
 
@@ -27,15 +30,33 @@ class EpicStore(
     override val store = GameStore.EPIC
     override val redirect = EpicClient.REDIRECT
 
-    override fun startLogin(): PendingLogin {
+    /** Epic does not promise the login with a code, so the other one stays as a replacement. */
+    override fun startLogin(): PendingLogin = try {
+        val code = client.requestCode()
+        val key = LoginKey()
+        // Epic tells it only once, but what follows may fail for a moment.
+        var confirmed: String? = null
+        ConfirmedLogin(code.url) {
+            confirmed = confirmed ?: client.confirm(code)
+            confirmed?.let { client.exchange(it, key).toLogin() }
+        }
+    } catch (e: RestClientException) {
+        logger.warn("Epic has no code for a login: {}", e.javaClass.simpleName)
+        startAddressLogin()
+    }
+
+    private fun startAddressLogin(): AddressLogin {
         val state = randomText(STATE_BYTES)
         val verifier = randomText(VERIFIER_BYTES)
         val key = LoginKey()
-        return PendingLogin(client.loginUrl(state, verifier), state) { code ->
-            val tokens = client.login(code, verifier, key)
-            val profile = client.profile(tokens.accountId, tokens.session)
-            StoreLogin(tokens.accountId, profile.displayName, profile.country, tokens.toSession())
+        return AddressLogin(client.loginUrl(state, verifier), state) { code ->
+            client.login(code, verifier, key).toLogin()
         }
+    }
+
+    private fun EpicTokens.toLogin(): StoreLogin {
+        val profile = client.profile(accountId, session)
+        return StoreLogin(accountId, profile.displayName, profile.country, toSession())
     }
 
     override fun renew(session: String) = client.renew(json.readValue(session)).toSession()

@@ -32,7 +32,7 @@ class StoreController(private val stores: StoreService) {
         @PathVariable store: String,
     ) = stores.startLogin(user.id, store)
 
-    /** After the login the browser shows an empty page. Its address finishes the login. */
+    /** Only for logins with a redirect: the browser then shows an empty page, whose address finishes the login. */
     @PutMapping("/{store}/login")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     fun finishStoreLogin(
@@ -40,6 +40,13 @@ class StoreController(private val stores: StoreService) {
         @PathVariable store: String,
         @RequestBody request: StoreLoginRequest,
     ) = stores.finishLogin(user.id, store, request.address)
+
+    /** Asked again and again while the user confirms the login at the store. */
+    @PostMapping("/{store}/login/check")
+    fun checkStoreLogin(
+        @AuthenticationPrincipal user: CurrentUser,
+        @PathVariable store: String,
+    ) = stores.checkLogin(user.id, store)
 
     @PutMapping("/{store}/options")
     @ResponseStatus(HttpStatus.NO_CONTENT)
