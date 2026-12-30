@@ -69,11 +69,9 @@ class InstanceLifecycleImpl(
                 // Its owner may have stopped it meanwhile.
                 if (isResumed && !it.startsByItself) throw ConflictException("The bot is ${it.status.value}")
                 it.markAsStarting(clock.instant(), allocatePort(it), loginStore)
-                // As with restarts, only the owner extends the time.
-                if (!isResumed) {
-                    it.expiresAt = settings.get().expiryFrom(clock.instant())
-                    it.retries = 0
-                }
+                // As with restarts, only the owner extends the time. Bots that LootPanel has created have none yet.
+                if (!isResumed || it.expiresAt == null) it.expiresAt = settings.get().expiryFrom(clock.instant())
+                if (!isResumed) it.retries = 0
             }
         }
         inBackground(instance) { launch(instance) }

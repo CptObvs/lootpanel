@@ -9,6 +9,8 @@ import io.github.cptobvs.lootpanel.results.DailyPoints
 import io.github.cptobvs.lootpanel.results.PointsHistoryRepository
 import io.github.cptobvs.lootpanel.results.RedeemedCodeRepository
 import io.github.cptobvs.lootpanel.security.AuthService
+import io.github.cptobvs.lootpanel.store.StoreAccount
+import io.github.cptobvs.lootpanel.store.StoreRepository
 import io.github.cptobvs.lootpanel.user.Permission
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
@@ -30,6 +32,7 @@ class LocalProfileTest(
     @Autowired private val points: PointsHistoryRepository,
     @Autowired private val games: ClaimedGameRepository,
     @Autowired private val codes: RedeemedCodeRepository,
+    @Autowired private val accounts: StoreRepository,
 ) {
     @Test
     fun `runs without a database server`() {
@@ -50,5 +53,8 @@ class LocalProfileTest(
         assertFalse(games.add(bot.id, GameStore.EPIC, "Game"))
         repeat(2) { codes.add(bot.id, "ABC") }
         assertEquals(setOf("ABC"), codes.findAll(bot.id))
+        accounts.save(StoreAccount(bot.id, GameStore.EPIC, "e1", "Alice", "DE", null, Instant.now()))
+        assertEquals("Alice", accounts.find(bot.id, GameStore.EPIC)?.displayName)
+        assertTrue(accounts.isTaken(GameStore.EPIC, "e1", "other"))
     }
 }

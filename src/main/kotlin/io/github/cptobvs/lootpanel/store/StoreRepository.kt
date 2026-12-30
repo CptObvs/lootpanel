@@ -12,15 +12,13 @@ import java.time.ZoneOffset
 
 /** @property session encrypted, null once the user has to log in again */
 data class StoreAccount(
-    val userId: String,
+    val botId: String,
     val store: GameStore,
     val accountId: String,
     val displayName: String,
     val country: String,
     val session: String?,
     val renewAt: Instant,
-    val lastCheckedAt: Instant?,
-    val options: StoreOptions,
 )
 
 /** @property onlyLook do not try to claim it again, only look whether the user has */
@@ -34,67 +32,54 @@ data class StoreClaim(
     val nextTryAt: Instant,
 )
 
-/** The accounts of the users at the stores and what LootPanel has claimed for them. */
+/** The accounts of the bots at the stores where LootPanel claims itself, and what it has claimed there. */
 @Repository
 class StoreRepository(private val jdbc: JdbcClient) {
-    fun find(userId: String, store: GameStore): StoreAccount? =
-        jdbc.sql("SELECT * FROM store_accounts WHERE user_id = ? AND store = ?").params(userId, store.name)
-            .query { row, _ -> account(row) }.optional().orElse(null)
+    fun findAll(botId: String): List<StoreAccount> =
+        jdbc.sql("SELECT * FROM bot_accounts WHERE instance_id = ? ORDER BY store").param(botId)
+            .query { row, _ -> account(row) }.list()
 
-    /** Those that are logged in, without blocked users. */
-    fun findActive(): List<StoreAccount> = jdbc.sql(
-        """
-        SELECT store_accounts.* FROM store_accounts JOIN users ON users.id = user_id
-        WHERE session IS NOT NULL AND NOT blocked
-        """,
-    ).query { row, _ -> account(row) }.list()
+    fun find(botId: String, store: GameStore): StoreAccount? = findAll(botId).find { it.store == store }
 
-    fun isTaken(store: GameStore, accountId: String, userId: String): Boolean =
-        jdbc.sql("SELECT count(*) FROM store_accounts WHERE store = ? AND account_id = ? AND user_id <> ?")
-            .params(store.name, accountId, userId).query(Int::class.java).single() > 0
+    /** Whether another bot claims for the same account. */
+    fun isTaken(store: GameStore, accountId: String, botId: String): Boolean =
+        jdbc.sql("SELECT count(*) FROM bot_accounts WHERE store = ? AND account_id = ? AND instance_id <> ?")
+            .params(store.name, accountId, botId).query(Int::class.java).single() > 0
 
     /** What was claimed for another account does not count for this one. */
     fun save(account: StoreAccount) {
-        if (find(account.userId, account.store)?.accountId != account.accountId) {
-            jdbc.sql("DELETE FROM store_claims WHERE user_id = ? AND store = ?")
-                .params(account.userId, account.store.name).update()
+        if (find(account.botId, account.store)?.accountId != account.accountId) {
+            jdbc.sql("DELETE FROM bot_claims WHERE instance_id = ? AND store = ?")
+                .params(account.botId, account.store.name).update()
         }
-        delete(account.userId, account.store)
+        delete(account.botId, account.store)
         jdbc.sql(
             """
-            INSERT INTO store_accounts (user_id, store, account_id, display_name, country, session, renew_at,
-                claims_mobile, claims_discounts)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO bot_accounts (instance_id, store, account_id, display_name, country, session, renew_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
             """,
         ).params(
             listOf(
-                account.userId,
+                account.botId,
                 account.store.name,
                 account.accountId,
                 account.displayName,
                 account.country,
                 account.session,
                 account.renewAt.atOffset(ZoneOffset.UTC),
-                account.options.mobile,
-                account.options.discounts,
             ),
         ).update()
     }
 
-    fun delete(userId: String, store: GameStore) {
-        jdbc.sql("DELETE FROM store_accounts WHERE user_id = ? AND store = ?").params(userId, store.name).update()
+    fun delete(botId: String, store: GameStore) {
+        jdbc.sql("DELETE FROM bot_accounts WHERE instance_id = ? AND store = ?").params(botId, store.name).update()
     }
-
-    /** Returns false without an account. */
-    fun setOptions(userId: String, store: GameStore, options: StoreOptions): Boolean = jdbc.sql(
-        "UPDATE store_accounts SET claims_mobile = ?, claims_discounts = ? WHERE user_id = ? AND store = ?",
-    ).params(options.mobile, options.discounts, userId, store.name).update() > 0
 
     /** Only if nobody has logged in again meanwhile. Returns false otherwise. */
     fun replaceSession(account: StoreAccount, session: String?, renewAt: Instant): Boolean = jdbc.sql(
-        "UPDATE store_accounts SET session = ?, renew_at = ? WHERE user_id = ? AND store = ? AND session = ?",
+        "UPDATE bot_accounts SET session = ?, renew_at = ? WHERE instance_id = ? AND store = ? AND session = ?",
     ).params(
-        listOf(session, renewAt.atOffset(ZoneOffset.UTC), account.userId, account.store.name, account.session),
+        listOf(session, renewAt.atOffset(ZoneOffset.UTC), account.botId, account.store.name, account.session),
     ).update() > 0
 
     /** The next check gets new tokens. */
@@ -102,15 +87,10 @@ class StoreRepository(private val jdbc: JdbcClient) {
         val _ = replaceSession(account, account.session, now)
     }
 
-    fun markAsChecked(account: StoreAccount, time: Instant) {
-        jdbc.sql("UPDATE store_accounts SET last_checked_at = ? WHERE user_id = ? AND store = ?")
-            .params(time.atOffset(ZoneOffset.UTC), account.userId, account.store.name).update()
-    }
-
     /** The newest first. */
-    fun findClaims(userId: String, store: GameStore): List<StoreClaim> =
-        jdbc.sql("SELECT * FROM store_claims WHERE user_id = ? AND store = ? ORDER BY tried_at DESC, title")
-            .params(userId, store.name)
+    fun findClaims(botId: String, store: GameStore): List<StoreClaim> =
+        jdbc.sql("SELECT * FROM bot_claims WHERE instance_id = ? AND store = ? ORDER BY tried_at DESC, title")
+            .params(botId, store.name)
             .query { row, _ ->
                 StoreClaim(
                     offerId = row.getString("offer_id"),
@@ -118,15 +98,15 @@ class StoreRepository(private val jdbc: JdbcClient) {
                     state = GameState.valueOf(row.getString("state")),
                     detail = row.getString("detail"),
                     onlyLook = row.getBoolean("only_look"),
-                    triedAt = row.instant("tried_at")!!,
-                    nextTryAt = row.instant("next_try_at")!!,
+                    triedAt = row.instant("tried_at"),
+                    nextTryAt = row.instant("next_try_at"),
                 )
             }
             .list()
 
-    /** The claims at all stores in the same form as the games of the bots, the newest first. */
-    fun findGames(userId: String): List<FreeGame> =
-        jdbc.sql("SELECT * FROM store_claims WHERE user_id = ? ORDER BY tried_at DESC, title").param(userId)
+    /** The claims at all stores in the same form as the games that the bot finds in its browser. */
+    fun findGames(botId: String): List<FreeGame> =
+        jdbc.sql("SELECT * FROM bot_claims WHERE instance_id = ? ORDER BY tried_at DESC, title").param(botId)
             .query { row, _ ->
                 FreeGame(
                     title = row.getString("title"),
@@ -134,7 +114,7 @@ class StoreRepository(private val jdbc: JdbcClient) {
                     state = GameState.valueOf(row.getString("state")),
                     detail = row.getString("detail"),
                     url = null,
-                    time = row.instant("tried_at")!!,
+                    time = row.instant("tried_at"),
                     code = null,
                     redeemOn = null,
                 )
@@ -143,17 +123,18 @@ class StoreRepository(private val jdbc: JdbcClient) {
 
     /** Not if the user has connected another account meanwhile. */
     fun saveClaim(account: StoreAccount, claim: StoreClaim) {
-        val (userId, store) = account
-        if (find(userId, store)?.accountId != account.accountId) return
-        jdbc.sql("DELETE FROM store_claims WHERE user_id = ? AND store = ? AND offer_id = ?")
-            .params(userId, store.name, claim.offerId).update()
+        val (botId, store) = account
+        if (find(botId, store)?.accountId != account.accountId) return
+        jdbc.sql("DELETE FROM bot_claims WHERE instance_id = ? AND store = ? AND offer_id = ?")
+            .params(botId, store.name, claim.offerId).update()
         jdbc.sql(
             """
-            INSERT INTO store_claims (user_id, store, offer_id, title, state, detail, only_look, tried_at, next_try_at)
+            INSERT INTO bot_claims (instance_id, store, offer_id, title, state, detail, only_look, tried_at,
+                next_try_at)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
         ).params(
-            userId,
+            botId,
             store.name,
             claim.offerId,
             claim.title,
@@ -166,16 +147,14 @@ class StoreRepository(private val jdbc: JdbcClient) {
     }
 
     private fun account(row: ResultSet) = StoreAccount(
-        userId = row.getString("user_id"),
+        botId = row.getString("instance_id"),
         store = GameStore.valueOf(row.getString("store")),
         accountId = row.getString("account_id"),
         displayName = row.getString("display_name"),
         country = row.getString("country"),
         session = row.getString("session"),
-        renewAt = row.instant("renew_at")!!,
-        lastCheckedAt = row.instant("last_checked_at"),
-        options = StoreOptions(row.getBoolean("claims_mobile"), row.getBoolean("claims_discounts")),
+        renewAt = row.instant("renew_at"),
     )
 
-    private fun ResultSet.instant(column: String) = getObject(column, OffsetDateTime::class.java)?.toInstant()
+    private fun ResultSet.instant(column: String) = getObject(column, OffsetDateTime::class.java).toInstant()
 }

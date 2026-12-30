@@ -46,7 +46,7 @@
 
 - **Alles im Browser:** Bots starten und einstellen, Live-Konsole, Statistik, auf Deutsch und Englisch
 - **Für mehrere Leute:** Jeder hat eigene Bots, neue Nutzer brauchen eine Einladung oder deine Freigabe
-- **Epic und GOG ganz ohne Bot:** Einmal einloggen, danach holt LootPanel die Gratisspiele selbst ab
+- **Epic und GOG ohne Browser im Hintergrund:** Einmal im eigenen Browser einloggen, danach holt der Bot dort alles direkt ab
 - **Coins:** Laufende Bots verdienen sie, sparsame doppelt. Ausgeben im Shop für Keys oder im Casino
 - **Repariert sich:** Abgestürzte und hängende Bots starten von selbst neu
 - **Gratisspiele auf einen Blick:** was alle Stores gerade verschenken, auch ohne Bot ([Quelle](https://www.gamerpower.com))

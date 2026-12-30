@@ -46,7 +46,7 @@
 
 - **All in the browser:** start and set up bots, live console, statistics, in English and German
 - **For several people:** everyone has their own bots, new users need an invitation or your approval
-- **Epic and GOG without a bot:** Log in once, and LootPanel claims the free games itself
+- **Epic and GOG without a browser in the background:** Log in once in your own, then the bot claims there directly
 - **Coins:** Running bots earn them, thrifty ones twice as many. Spend them on keys in the shop or in the casino
 - **Repairs itself:** bots that crash or hang start again
 - **Free games at a glance:** what all stores give away right now, even without a bot ([source](https://www.gamerpower.com))

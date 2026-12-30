@@ -1,17 +1,16 @@
 package io.github.cptobvs.lootpanel.gog
 
 import io.github.cptobvs.lootpanel.bot.GameStore
+import io.github.cptobvs.lootpanel.instance.ClaimSettings
 import io.github.cptobvs.lootpanel.store.AddressLogin
 import io.github.cptobvs.lootpanel.store.ClaimAnswer
 import io.github.cptobvs.lootpanel.store.ClaimDetail
-import io.github.cptobvs.lootpanel.store.FreeOffer
 import io.github.cptobvs.lootpanel.store.OwnStore
 import io.github.cptobvs.lootpanel.store.Remembered
 import io.github.cptobvs.lootpanel.store.StoreAccount
 import io.github.cptobvs.lootpanel.store.StoreLogin
 import io.github.cptobvs.lootpanel.store.StoreLoginEnded
 import io.github.cptobvs.lootpanel.store.StoreOffer
-import io.github.cptobvs.lootpanel.store.StoreOffers
 import io.github.cptobvs.lootpanel.store.StoreSession
 import io.github.cptobvs.lootpanel.store.StoreVisit
 import org.slf4j.LoggerFactory
@@ -53,12 +52,9 @@ class GogStore(private val client: GogClient, private val json: JsonMapper, priv
 
     private fun giveaway() = known.get()?.takeIf { it.endsAt > clock.instant() }
 
-    override fun offers(): StoreOffers {
-        val game = giveaway() ?: return StoreOffers(emptyList(), claimUrl = null)
-        return StoreOffers(listOf(FreeOffer(game.title, game.endsAt)), claimUrl = "https://www.gog.com/#giveaway")
-    }
+    override fun claimUrls() = listOfNotNull(giveaway()).associate { it.title to "https://www.gog.com/#giveaway" }
 
-    override fun offersFor(account: StoreAccount) =
+    override fun offersFor(account: StoreAccount, wanted: ClaimSettings) =
         listOfNotNull(giveaway()).map { StoreOffer(it.title, it.id, it.endsAt) }
 
     override fun visit(account: StoreAccount, session: String): StoreVisit = Visit(tokens(session).accessToken)

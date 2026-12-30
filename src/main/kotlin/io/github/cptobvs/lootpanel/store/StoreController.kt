@@ -5,7 +5,6 @@ import io.swagger.v3.oas.annotations.tags.Tag
 import org.springframework.http.HttpStatus
 import org.springframework.security.core.annotation.AuthenticationPrincipal
 import org.springframework.web.bind.annotation.DeleteMapping
-import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.PutMapping
@@ -14,60 +13,42 @@ import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
 
-/** Only for the own accounts, also for admins. */
+/** The accounts of a games bot at the stores where LootPanel claims itself. */
 @Tag(name = "Stores")
 @RestController
-@RequestMapping("/stores")
+@RequestMapping("/instances/{id}/stores/{store}")
 class StoreController(private val stores: StoreService) {
-    /** What the stores give away right now, and the accounts for which LootPanel claims it. */
-    @GetMapping
-    fun getStores(
-        @AuthenticationPrincipal user: CurrentUser,
-    ) = stores.all(user.id)
-
     /** The store's own login page, for the browser of the user. */
-    @PostMapping("/{store}/login")
+    @PostMapping("/login")
     fun startStoreLogin(
-        @AuthenticationPrincipal user: CurrentUser,
+        @PathVariable id: String,
         @PathVariable store: String,
-    ) = stores.startLogin(user.id, store)
+        @AuthenticationPrincipal user: CurrentUser,
+    ) = stores.startLogin(id, user, store)
 
     /** Only for logins with a redirect: the browser then shows an empty page, whose address finishes the login. */
-    @PutMapping("/{store}/login")
+    @PutMapping("/login")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     fun finishStoreLogin(
-        @AuthenticationPrincipal user: CurrentUser,
+        @PathVariable id: String,
         @PathVariable store: String,
+        @AuthenticationPrincipal user: CurrentUser,
         @RequestBody request: StoreLoginRequest,
-    ) = stores.finishLogin(user.id, store, request.address)
+    ) = stores.finishLogin(id, user, store, request.address)
 
     /** Asked again and again while the user confirms the login at the store. */
-    @PostMapping("/{store}/login/check")
+    @PostMapping("/login/check")
     fun checkStoreLogin(
-        @AuthenticationPrincipal user: CurrentUser,
+        @PathVariable id: String,
         @PathVariable store: String,
-    ) = stores.checkLogin(user.id, store)
-
-    @PutMapping("/{store}/options")
-    @ResponseStatus(HttpStatus.NO_CONTENT)
-    fun setStoreOptions(
         @AuthenticationPrincipal user: CurrentUser,
-        @PathVariable store: String,
-        @RequestBody options: StoreOptions,
-    ) = stores.setOptions(user.id, store, options)
+    ) = stores.checkLogin(id, user, store)
 
-    /** Look for new games now. Runs in the background. */
-    @PostMapping("/{store}/check")
-    @ResponseStatus(HttpStatus.ACCEPTED)
-    fun checkStore(
-        @AuthenticationPrincipal user: CurrentUser,
-        @PathVariable store: String,
-    ) = stores.check(user.id, store)
-
-    @DeleteMapping("/{store}")
+    @DeleteMapping
     @ResponseStatus(HttpStatus.NO_CONTENT)
     fun disconnectStore(
-        @AuthenticationPrincipal user: CurrentUser,
+        @PathVariable id: String,
         @PathVariable store: String,
-    ) = stores.disconnect(user.id, store)
+        @AuthenticationPrincipal user: CurrentUser,
+    ) = stores.disconnect(id, user, store)
 }

@@ -1,11 +1,8 @@
 package io.github.cptobvs.lootpanel.epic
 
 import com.fasterxml.jackson.annotation.JsonProperty
-import io.github.cptobvs.lootpanel.store.FreeOffer
 import io.github.cptobvs.lootpanel.store.Remembered
 import io.github.cptobvs.lootpanel.store.StoreOffer
-import io.github.cptobvs.lootpanel.store.StoreOffers
-import io.github.cptobvs.lootpanel.store.UpcomingOffer
 import org.slf4j.LoggerFactory
 import org.springframework.http.HttpHeaders
 import org.springframework.stereotype.Component
@@ -17,10 +14,7 @@ import java.time.Clock
 import java.time.Duration
 import java.time.Instant
 
-/**
- * The games that Epic gives away right now. Users claim them with one click in their own browser, where they are
- * logged in anyway. Bots mostly get a captcha there.
- */
+/** The games that Epic gives away right now. */
 @Component
 class EpicOffers(private val clock: Clock, builder: RestClient.Builder) {
     private val logger = LoggerFactory.getLogger(javaClass)
@@ -89,14 +83,16 @@ class EpicOffers(private val clock: Clock, builder: RestClient.Builder) {
     }
 
     /** The free games of the week for phones. Each platform has its own offer for the same game. */
-    fun mobile(country: String): List<StoreOffer> = extras("mobile $country") {
-        PLATFORMS.flatMap { (platform, name) ->
-            val modules = http.get().uri(MOBILE_URL, country, platform).retrieve().body<Modules>()?.data.orEmpty()
-            modules.filter { it.type == "freeGame" }.flatMap { it.offers.orEmpty() }.mapNotNull { offer ->
-                val end = offer.content?.purchase.orEmpty().find { it.type == "Claim" }?.discount?.end
-                end?.let {
-                    StoreOffer("${offer.content?.title} ($name)", offer.id, it, offer.namespace, isExtra = true)
-                }
+    fun android(country: String) = mobile(country, "android", "Android")
+
+    fun ios(country: String) = mobile(country, "ios", "iOS")
+
+    private fun mobile(country: String, platform: String, name: String) = extras("$platform $country") {
+        val modules = http.get().uri(MOBILE_URL, country, platform).retrieve().body<Modules>()?.data.orEmpty()
+        modules.filter { it.type == "freeGame" }.flatMap { it.offers.orEmpty() }.mapNotNull { offer ->
+            val end = offer.content?.purchase.orEmpty().find { it.type == "Claim" }?.discount?.end
+            end?.let {
+                StoreOffer("${offer.content?.title} ($name)", offer.id, it, offer.namespace, isExtra = true)
             }
         }
     }
@@ -116,18 +112,11 @@ class EpicOffers(private val clock: Clock, builder: RestClient.Builder) {
         return offers
     }
 
-    fun free(): StoreOffers {
-        val now = clock.instant()
-        val offers = claimable()
-        val upcoming = all().mapNotNull { offer -> offer.freeFrom(now)?.let { UpcomingOffer(offer.title, it) } }
-        val query = offers.joinToString("&") { "offers=1-${it.namespace}-${it.id}" }
-        return StoreOffers(
-            games = offers.map { FreeOffer(it.title, it.endsAt) },
-            // The checkout only shows an error to those who are not logged in. This page forwards all others at once.
-            claimUrl = "https://www.epicgames.com/id/login?redirectUrl=${encode("$CHECKOUT?$query", Charsets.UTF_8)}"
-                .takeIf { offers.isNotEmpty() },
-            next = upcoming.filter { it.startsAt == upcoming.minOf(UpcomingOffer::startsAt) },
-        )
+    /** The checkout of each game, by title. */
+    fun claimUrls(): Map<String, String> = claimable().associate {
+        val checkout = encode("$CHECKOUT?offers=1-${it.namespace}-${it.id}", Charsets.UTF_8)
+        // The checkout only shows an error to those who are not logged in. This page forwards all others at once.
+        it.title to "https://www.epicgames.com/id/login?redirectUrl=$checkout"
     }
 
     private data class Modules(val data: List<Module>?)
@@ -181,9 +170,6 @@ class EpicOffers(private val clock: Clock, builder: RestClient.Builder) {
             .flatMap { it.periods.orEmpty() }.filter { it.discount?.percentage == 0 }
 
         fun freeUntil(now: Instant): Instant? = freePeriods.find { it.start <= now && now < it.end }?.end
-
-        /** When it will be free next. */
-        fun freeFrom(now: Instant): Instant? = freePeriods.map(Period::start).filter { it > now }.minOrNull()
     }
 
     /** Only the search has it. */
@@ -241,7 +227,6 @@ class EpicOffers(private val clock: Clock, builder: RestClient.Builder) {
         private const val MOBILE_URL =
             "https://egs-platform-service.store.epicgames.com/api/v2/public/discover/home" +
                 "?count=10&start=0&store=EGS&locale=en&country={country}&platform={platform}"
-        private val PLATFORMS = mapOf("android" to "Android", "ios" to "iOS")
         private val GAMES = setOf("BASE_GAME", "EDITION", "BUNDLE")
         private val ID = Regex("[A-Za-z0-9]+")
     }

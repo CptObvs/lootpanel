@@ -12,6 +12,8 @@ import io.github.cptobvs.lootpanel.docker.LocalImage
 import io.github.cptobvs.lootpanel.eventually
 import io.github.cptobvs.lootpanel.results.CodeReminder
 import io.github.cptobvs.lootpanel.settings.SettingsService
+import io.github.cptobvs.lootpanel.store.StoreAccount
+import io.github.cptobvs.lootpanel.store.StoreRepository
 import io.github.cptobvs.lootpanel.user.User
 import io.github.cptobvs.lootpanel.user.UserRole
 import org.junit.jupiter.api.BeforeEach
@@ -45,6 +47,8 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class InstanceTest : IntegrationTest() {
+    @Autowired private lateinit var accounts: StoreRepository
+
     @Autowired private lateinit var settings: SettingsService
 
     @Autowired private lateinit var monitor: InstanceMonitor
@@ -202,7 +206,8 @@ class InstanceTest : IntegrationTest() {
 
         fun environment() = docker.specs.getValue(bot.containerName).environment
         val expected = mapOf(
-            "STORES" to "gog,steam",
+            // LootPanel claims at GOG itself, although nobody has logged in there yet.
+            "STORES" to "steam",
             "SCHEDULER_HOURS" to "0",
             "SCHEDULER_FIXED_TIMES" to "19:30",
             "RUN_ON_STARTUP" to "true",
@@ -643,11 +648,45 @@ class InstanceTest : IntegrationTest() {
     }
 
     @Test
+    fun `leaves the stores to LootPanel where it claims itself`() {
+        fun connect(bot: Instance, store: GameStore) =
+            accounts.save(StoreAccount(bot.id, store, "account $store", "Alice", "DE", null, Instant.now()))
+        val bot = createBot("""{"miner_type": "GamesClaimer", "stores": ["epic", "gog", "steam"]}""")
+        connect(bot, GameStore.EPIC)
+
+        fun spec() = docker.specs.getValue(bot.containerName)
+        start(bot)
+        assertEquals("steam", spec().environment["STORES"])
+        assertEquals(emptyList(), spec().command)
+        get("/instances/${bot.id}", user).andExpect {
+            jsonPath("$.store_logins[0].state") { value("missed") }
+            jsonPath("$.store_logins[0].connected") { value(true) }
+        }
+        // Nothing of this concerns the container.
+        val discounts = """{"claim_settings": {"daily_at": "19:30", "epic_discounts": true, "epic_android": false}}"""
+        patch("/instances/${bot.id}", user, discounts).andExpect {
+            jsonPath("$.claim_settings.epic_discounts") { value(true) }
+            jsonPath("$.restart_required") { value(false) }
+        }
+        patch("/instances/${bot.id}", user, """{"stores": ["epic"]}""").andExpect {
+            jsonPath("$.restart_required") { value(true) }
+        }
+        post("/instances/${bot.id}/stop", user)
+        eventually { assertEquals(InstanceStatus.STOPPED, reload(bot).status) }
+        start(bot)
+        assertEquals("sh", spec().command.first())
+        assertEquals("", spec().environment["STORES"])
+    }
+
+    @Test
     fun `tells which store waits for a login`() {
-        val bot = start(createBot("""{"miner_type": "GamesClaimer", "stores": ["epic", "prime", "gog", "steam"]}"""))
-        assertEquals("prime,gog,steam,epic", docker.specs.getValue(bot.containerName).environment["STORES"])
+        val created =
+            createBot("""{"miner_type": "GamesClaimer", "stores": ["epic", "prime", "microsoft", "steam"]}""")
+        // Otherwise the bot leaves Epic to LootPanel.
+        val bot = start(instances.save(created.apply { signedInStores = listOf(GameStore.EPIC) }))
+        assertEquals("prime,microsoft,steam,epic", docker.specs.getValue(bot.containerName).environment["STORES"])
         val run = listOf(
-            "INFO     Starting claiming run… Epic Games, Prime Gaming, GOG, Steam",
+            "INFO     Starting claiming run… Epic Games, Prime Gaming, Microsoft, Steam",
             "INFO     [Epic] \uD83D\uDD13 Signed in as: m***",
             "INFO     [Epic] No free games found to claim.",
             "INFO     [Prime] Open http://localhost:7080/ to finish manually (waiting 1800s).",
@@ -680,7 +719,7 @@ class InstanceTest : IntegrationTest() {
         val onlyKept = "INFO     Waiting for you in noVNC until 14:45 UTC: once you connect, …"
         val kept = captcha + keeps("Don't") + keeps("Game") + "INFO     [Epic] Epic Games claimer finished."
         shows("epic captcha", output = kept)
-        val others = arrayOf("prime not_needed", "gog not_needed", "steam not_needed")
+        val others = arrayOf("prime not_needed", "microsoft not_needed", "steam not_needed")
         shows("epic captcha", *others, output = kept + onlyKept)
         val oneLeft =
             kept + onlyKept + "INFO     Nobody came for 'Don't' in noVNC, it waits for the next run." + onlyKept
@@ -698,13 +737,13 @@ class InstanceTest : IntegrationTest() {
         shows("epic signed_in", *others, output = blocked)
         val finished = run + listOf(
             "ERROR    [Prime] Aborting Prime Gaming flow due to login failure.",
-            "INFO     [GOG] Open http://localhost:7080/ to finish manually (waiting 1800s).",
-            "INFO     [GOG] Signed in as: unknown",
+            "INFO     [Microsoft] Open http://localhost:7080/ to finish manually (waiting 1800s).",
+            "INFO     [Microsoft] Signed in as: unknown",
             "INFO     [Steam] No free games found in the Steam store.",
             "INFO     Claiming run complete.",
         )
-        shows("epic signed_in", "prime missed", "gog signed_in", "steam not_needed", output = finished)
-        shows("epic signed_in", "gog signed_in", output = finished + run.first())
+        shows("epic signed_in", "prime missed", "microsoft signed_in", "steam not_needed", output = finished)
+        shows("epic signed_in", "microsoft signed_in", output = finished + run.first())
 
         post("/instances/${bot.id}/stop", user)
         eventually { assertEquals(InstanceStatus.STOPPED, reload(bot).status) }

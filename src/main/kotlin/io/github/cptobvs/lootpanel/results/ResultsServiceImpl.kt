@@ -8,9 +8,12 @@ import io.github.cptobvs.lootpanel.cover.CoverService
 import io.github.cptobvs.lootpanel.instance.InstanceService
 import io.github.cptobvs.lootpanel.instance.InstanceStatus
 import io.github.cptobvs.lootpanel.steam.SteamClaimRepository
+import io.github.cptobvs.lootpanel.store.StoreRepository
+import io.github.cptobvs.lootpanel.store.StoreService
 import io.github.cptobvs.lootpanel.user.CurrentUser
 import org.springframework.stereotype.Service
 import java.time.Clock
+import java.time.Instant
 import java.time.LocalDate
 
 @Service
@@ -26,6 +29,8 @@ class ResultsServiceImpl(
     private val clock: Clock,
     private val gamesReader: GamesReader,
     private val steamClaims: SteamClaimRepository,
+    private val stores: StoreService,
+    private val storeAccounts: StoreRepository,
 ) : ResultsService {
     override fun points(instanceId: String, user: CurrentUser): PointsResponse {
         val instance = instances.require(instanceId, user)
@@ -95,7 +100,20 @@ class ResultsServiceImpl(
             return FreeGamesResponse(accounts = emptyList(), games = steamClaims.findAll(instanceId))
         }
         instance.requireType(BotType.GAMES)
-        return gamesReader.read(instanceId)
+        val fromBot = gamesReader.read(instanceId)
+        val own = stores.games(instanceId)
+        val accounts = storeAccounts.findAll(instanceId).map { StoreAccount(it.store, it.displayName) }
+        return FreeGamesResponse(
+            accounts = accounts + fromBot.accounts.filter { old -> accounts.none { it.store == old.store } },
+            games = merge(own, fromBot.games),
+        )
+    }
+
+    /** A store may first have been one of the bot's browser. What was claimed counts more than a later look. */
+    private fun merge(own: List<FreeGame>, fromBot: List<FreeGame>): List<FreeGame> {
+        fun List<FreeGame>.find(game: FreeGame) = find { it.store == game.store && it.title == game.title }
+        val news = own.filter { (fromBot.find(it)?.state ?: GameState.OPEN) == GameState.OPEN }
+        return (news + fromBot.filter { news.find(it) == null }).sortedByDescending { it.time ?: Instant.MIN }
     }
 
     private fun coverUrl(game: FreeGame) = covers.pathFor(CoverRequest(game.store, game.title, game.url))

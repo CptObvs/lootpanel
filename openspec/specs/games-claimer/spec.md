@@ -6,14 +6,18 @@ Claim games that stores give away for a while, and keep the codes.
 ## Requirements
 
 ### Requirement: One bot for all stores
-One bot SHALL claim from all stores its owner chose, every few hours or once a day at a fixed time. Admins set the shortest interval.
+One bot SHALL claim from all stores its owner chose, with one switch, one place for the logins and one list. In its browser it looks every few hours or once a day at a fixed time, and admins set the shortest interval. Where LootPanel claims itself, it looks every few minutes.
 
 #### Scenario: A daily time
 - **WHEN** the owner chooses 18:00
-- **THEN** the bot claims every day at 18:00
+- **THEN** the browser of the bot claims every day at 18:00
+
+#### Scenario: No store needs the browser
+- **WHEN** the owner has only chosen stores where LootPanel claims itself
+- **THEN** the bot runs without opening a browser
 
 ### Requirement: Guided store logins
-The panel SHALL lead the owner through one login after another in the browser of the bot and SHALL NOT store the passwords of the stores.
+The panel SHALL lead the owner through one login after another: in the owner's own browser where LootPanel claims itself, otherwise in the browser of the bot. It SHALL NOT store the passwords of the stores.
 
 #### Scenario: A login expires
 - **WHEN** a store asks for a login again
@@ -23,8 +27,12 @@ The panel SHALL lead the owner through one login after another in the browser of
 - **WHEN** the waiting time of the bot is over
 - **THEN** the bot goes on with the other stores
 
+#### Scenario: A new bot
+- **WHEN** the owner has logged in to the last chosen store
+- **THEN** the bot starts by itself
+
 ### Requirement: Captchas are solved by people
-LootPanel SHALL NOT solve captchas by itself. It asks the owner, and offers a link that claims the free games of Epic in the owner's own browser.
+LootPanel SHALL NOT solve captchas by itself. It asks the owner, and at Epic offers the login without the browser of the bot.
 
 #### Scenario: A store asks for a captcha
 - **WHEN** the bot meets a captcha while claiming
@@ -40,13 +48,6 @@ Codes, for example from Prime Gaming, SHALL stay in the list until the owner mar
 #### Scenario: A forgotten code
 - **WHEN** a code is not marked as redeemed after three days
 - **THEN** the owner gets one notification that names the game
-
-### Requirement: What Epic gives away next
-The link to the free games of Epic SHALL also say what is free next and when, if Epic has announced it.
-
-#### Scenario: A week with an announcement
-- **WHEN** Epic has announced the next free games
-- **THEN** the panel names those that start first, but does not link them yet
 
 ### Requirement: The login browser works like that of the bot
 The browser for logins SHALL offer the same abilities as the one the bot claims with, and SHALL NOT pretend to be another device.

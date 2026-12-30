@@ -3,6 +3,8 @@ package io.github.cptobvs.lootpanel.instance
 import com.fasterxml.jackson.annotation.JsonValue
 import io.github.cptobvs.lootpanel.bot.GameStore
 import io.github.cptobvs.lootpanel.common.NamedValue
+import io.github.cptobvs.lootpanel.store.StoreAccount
+import io.github.cptobvs.lootpanel.store.StoreRepository
 import org.springframework.stereotype.Component
 
 enum class LoginState(
@@ -22,17 +24,24 @@ enum class LoginState(
     NOT_NEEDED("not_needed"),
 }
 
-data class StoreLogin(val store: GameStore, val state: LoginState)
+/** @property connected LootPanel itself is logged in there, so the bot does not need its browser */
+data class StoreLogin(val store: GameStore, val state: LoginState, val connected: Boolean = false)
 
 /** Logins of the games bots. What the running ones tell about them is kept here, by instance. */
 @Component
-class StoreLogins {
+class StoreLogins(private val accounts: StoreRepository) {
     private val told = PerRun<List<StoreLogin>>()
 
     /** What the bot tells, and otherwise what is known from before. */
     operator fun get(instance: Instance): List<StoreLogin> {
+        if (instance.stores.isEmpty()) return emptyList()
+        val connected = accounts.findAll(instance.id).associateBy(StoreAccount::store)
         val fromOutput = told[instance].orEmpty().associateBy(StoreLogin::store)
         return instance.stores.mapNotNull { store ->
+            connected[store]?.let {
+                val state = if (it.session == null) LoginState.MISSED else LoginState.SIGNED_IN
+                return@mapNotNull StoreLogin(store, state, connected = true)
+            }
             val known = StoreLogin(store, LoginState.SIGNED_IN).takeIf { store in instance.signedInStores }
             fromOutput[store]?.takeIf { it.state != LoginState.NOT_NEEDED } ?: known ?: fromOutput[store]
         }

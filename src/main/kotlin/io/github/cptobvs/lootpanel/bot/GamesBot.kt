@@ -4,14 +4,19 @@ import io.github.cptobvs.lootpanel.config.AppProperties
 import io.github.cptobvs.lootpanel.instance.ClaimSettings
 import io.github.cptobvs.lootpanel.instance.Instance
 import io.github.cptobvs.lootpanel.settings.SettingsService
+import io.github.cptobvs.lootpanel.store.BrowserStores
 import org.springframework.stereotype.Component
 import java.time.Duration
 
-/** Claims paid games while they are free to keep, with Free-Games-Claimer-Remaster. */
+/**
+ * Claims paid games while they are free to keep. Free-Games-Claimer-Remaster does it at the stores that need a browser,
+ * LootPanel at the others.
+ */
 @Component
 class GamesBot(
     properties: AppProperties,
     private val panelSettings: SettingsService,
+    private val browserStores: BrowserStores,
 ) : BrowserBot(properties.bots) {
     override val type = BotType.GAMES
     override val displayName = "Games Claimer"
@@ -22,7 +27,8 @@ class GamesBot(
     override fun environment(instance: Instance) = buildMap {
         val wanted = instance.claimSettings ?: ClaimSettings()
         // The bot can wait long for a captcha of Epic, and the other stores would wait with it.
-        put("STORES", instance.stores.sortedBy { it == GameStore.EPIC }.joinToString(",", transform = GameStore::value))
+        val stores = browserStores[instance].sortedBy { it == GameStore.EPIC }
+        put("STORES", stores.joinToString(",", transform = GameStore::value))
         putAll(schedule(wanted))
         // Each visit of a store can lead to a captcha.
         put("RUN_ON_STARTUP", (wanted.searchOnStart || instance.mustSearchOnStart).toString())
@@ -38,9 +44,13 @@ class GamesBot(
         listOf("LOGIN_REQUEST", "ERRORS", "UPDATES", "SUMMARY").forEach { put("NOTIFY_$it", "false") }
     }
 
-    /** Instead of the bot, only its browser with the login page of a store. The bot finds the login there later. */
+    /**
+     * Instead of the bot, only its browser with the login page of a store. The bot finds the login there later.
+     * Nothing at all while LootPanel claims at every store itself.
+     */
     override fun command(instance: Instance): List<String> {
-        val store = instance.loginStore ?: return emptyList()
+        val store = instance.loginStore
+            ?: return if (browserStores[instance].isEmpty()) listOf("sh", "-c", DO_NOTHING) else emptyList()
         val profile = "$dataPath/browser/${store.browserProfile}"
         return listOf("sh", "-c", OPEN_BROWSER, "browser", "$profile/Default/Cookies") +
             BROWSER_OPTIONS + "--user-data-dir=$profile" + store.loginUrl
@@ -60,6 +70,13 @@ class GamesBot(
     }
 
     private companion object {
+        // shortcut: an idle container keeps starting and stopping the same for all bots, do without once its memory matters
+        val DO_NOTHING = """
+            echo "LootPanel claims at the stores of this bot itself, so its browser stays closed."
+            trap 'exit 0' TERM
+            while :; do sleep 3600 & wait; done
+        """.trimIndent()
+
         /**
          * Chrome writes new cookies only every 30 seconds and loses the rest when it is stopped, and with them the
          * login. So it does not get the signal itself (setsid) but ends once the file has changed or the time is over.

@@ -1,6 +1,7 @@
 package io.github.cptobvs.lootpanel.store
 
 import io.github.cptobvs.lootpanel.bot.GameStore
+import io.github.cptobvs.lootpanel.instance.ClaimSettings
 import java.time.Instant
 
 /** The store does not accept the login any more, so the user has to log in again. */
@@ -16,20 +17,6 @@ data class StoreOffer(
     val endsAt: Instant,
     val namespace: String = "",
     val isExtra: Boolean = false,
-)
-
-data class FreeOffer(val title: String, val endsAt: Instant)
-
-data class UpcomingOffer(val title: String, val startsAt: Instant)
-
-/**
- * @property claimUrl where users claim these games in their own browser, null if there are none
- * @property next what is free next, several games if they start together
- */
-data class StoreOffers(
-    val games: List<FreeOffer>,
-    val claimUrl: String?,
-    val next: List<UpcomingOffer> = emptyList(),
 )
 
 /** A login that waits for the user. */
@@ -113,11 +100,14 @@ interface OwnStore {
 
     fun logOut(session: String)
 
-    /** For everyone. Fails with a RestClientException if there is no answer. */
-    fun offers(): StoreOffers
+    /**
+     * Where users claim the current games in their own browser, by title. Fails with a RestClientException if there is
+     * no answer.
+     */
+    fun claimUrls(): Map<String, String>
 
     /** What this account shall claim now. Fails with a RestClientException if there is no answer. */
-    fun offersFor(account: StoreAccount): List<StoreOffer>
+    fun offersFor(account: StoreAccount, wanted: ClaimSettings): List<StoreOffer>
 
     fun visit(account: StoreAccount, session: String): StoreVisit
 }

@@ -13,6 +13,7 @@ import io.github.cptobvs.lootpanel.instance.StoreLogin
 import io.github.cptobvs.lootpanel.instance.StoreLogins
 import io.github.cptobvs.lootpanel.notification.StoreNeedsUser
 import io.github.cptobvs.lootpanel.notification.UserNotification
+import io.github.cptobvs.lootpanel.store.BrowserStores
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Component
 import org.springframework.transaction.support.TransactionTemplate
@@ -24,6 +25,7 @@ import java.time.Duration
 class StoreLoginWatcher(
     private val console: ConsoleService,
     private val logins: StoreLogins,
+    private val browserStores: BrowserStores,
     private val instances: InstanceRepository,
     private val lifecycle: InstanceLifecycle,
     private val bots: Bots,
@@ -35,7 +37,7 @@ class StoreLoginWatcher(
 
     override fun check(instance: Instance) {
         if (instance.loginStore != null) return endForgottenLogin(instance)
-        val found = StoreLogins.find(console.recentLines(instance, RECENT_LINES), instance.stores)
+        val found = StoreLogins.find(console.recentLines(instance, RECENT_LINES), browserStores[instance])
         val known = logins[instance].thatNeedUser()
         if (!logins.update(instance, found)) return
         (found.thatNeedUser() - known).forEach {
@@ -45,6 +47,8 @@ class StoreLoginWatcher(
         transaction.executeWithoutResult {
             val current = instances.findLockedById(instance.id) ?: return@executeWithoutResult
             val missed = found.storesIn(LoginState.MISSED)
+            // From now on LootPanel wants to claim there itself, but the container still tries until its next start.
+            if (missed.any { !it.needsBrowser }) current.settingsChangedAt = clock.instant()
             current.signedInStores = (current.signedInStores + found.storesIn(LoginState.SIGNED_IN) - missed).distinct()
             events.publishEvent(InstanceChanged(current))
         }

@@ -9,8 +9,15 @@ import io.github.cptobvs.lootpanel.common.TooManyRequestsException
 import io.github.cptobvs.lootpanel.epic.EpicClient
 import io.github.cptobvs.lootpanel.epic.EpicOffers
 import io.github.cptobvs.lootpanel.epic.EpicStore
+import io.github.cptobvs.lootpanel.eventually
 import io.github.cptobvs.lootpanel.gog.GogClient
 import io.github.cptobvs.lootpanel.gog.GogStore
+import io.github.cptobvs.lootpanel.instance.ClaimSettings
+import io.github.cptobvs.lootpanel.instance.Instance
+import io.github.cptobvs.lootpanel.instance.InstanceChanged
+import io.github.cptobvs.lootpanel.instance.InstanceLifecycle
+import io.github.cptobvs.lootpanel.instance.InstanceService
+import io.github.cptobvs.lootpanel.instance.InstanceUpdates
 import io.github.cptobvs.lootpanel.notification.ClaimItYourself
 import io.github.cptobvs.lootpanel.notification.GamesClaimed
 import io.github.cptobvs.lootpanel.notification.Notification
@@ -18,6 +25,8 @@ import io.github.cptobvs.lootpanel.notification.StoreLoginNeeded
 import io.github.cptobvs.lootpanel.notification.UserNotification
 import io.github.cptobvs.lootpanel.results.GameState
 import io.github.cptobvs.lootpanel.user.User
+import io.github.cptobvs.lootpanel.user.UserRole
+import io.github.cptobvs.lootpanel.user.toCurrentUser
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
@@ -42,6 +51,7 @@ import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -54,6 +64,14 @@ class StoreClaimerTest : IntegrationTest() {
     @Autowired private lateinit var json: JsonMapper
 
     @Autowired private lateinit var transactions: TransactionTemplate
+
+    @Autowired private lateinit var browserStores: BrowserStores
+
+    @Autowired private lateinit var bots: InstanceService
+
+    @Autowired private lateinit var lifecycle: InstanceLifecycle
+
+    @Autowired private lateinit var updates: InstanceUpdates
 
     @Autowired private lateinit var applicationTaskExecutor: AsyncTaskExecutor
 
@@ -85,6 +103,7 @@ class StoreClaimerTest : IntegrationTest() {
     private var gogRefusal = "<html>"
 
     private lateinit var user: User
+    private lateinit var bot: Instance
     private lateinit var claimer: StoreClaimer
     private lateinit var service: StoreServiceImpl
     private lateinit var epic: OwnStore
@@ -189,16 +208,37 @@ class StoreClaimerTest : IntegrationTest() {
     }
 
     private fun logInToGog() {
-        service.startLogin(user.id, "gog")
-        service.finishLogin(user.id, "gog", "https://embed.gog.com/on_login_success?origin=client&code=c1")
-        claimer.check(gog, user.id)
+        service.startLogin(bot.id, user.toCurrentUser(), "gog")
+        service.finishLogin(
+            bot.id,
+            user.toCurrentUser(),
+            "gog",
+            "https://embed.gog.com/on_login_success?origin=client&code=c1",
+        )
+        claimer.check(gog, bot)
     }
 
-    private fun claimAtGog() = accounts.findClaims(user.id, GameStore.GOG).single()
+    private fun claimAtGog() = accounts.findClaims(bot.id, GameStore.GOG).single()
+
+    private fun createBot(owner: User, wanted: ClaimSettings = ClaimSettings(epicAndroid = false, epicIos = false)) =
+        instances.save(
+            Instance(
+                owner.id,
+                "GamesClaimer",
+                null,
+                null,
+                emptyList(),
+                listOf(GameStore.EPIC, GameStore.GOG, GameStore.STEAM),
+                null,
+                wanted,
+                Instant.now(),
+            ),
+        )
 
     @BeforeEach
     fun setUpEpic() {
         user = createUser("alice")
+        bot = createBot(user)
         val builder = RestClient.builder()
         MockRestServiceServer.bindTo(builder).build().expect(manyTimes(), anything()).andRespond { request ->
             val (status, body) = answer(request as MockClientHttpRequest)
@@ -207,35 +247,46 @@ class StoreClaimerTest : IntegrationTest() {
                 nonce?.takeIf { status.isError }?.let { headers.add("DPoP-Nonce", it) }
             }
         }
-        val events = ApplicationEventPublisher { news += (it as UserNotification).notification }
+        val events = ApplicationEventPublisher { (it as? UserNotification)?.let { sent -> news += sent.notification } }
         epic = EpicStore(EpicOffers(clock, builder.clone()), EpicClient(json, clock, builder.clone()), json)
         gog = GogStore(GogClient(builder.clone()), json, clock)
         val stores = listOf(epic, gog)
-        claimer = StoreClaimer(stores, accounts, cipher, events, applicationTaskExecutor, clock)
-        service =
-            StoreServiceImpl(stores, accounts, claimer, cipher, transactions, applicationTaskExecutor, clock)
+        claimer =
+            StoreClaimer(stores, accounts, cipher, instances, updates, events, applicationTaskExecutor, clock)
+        service = StoreServiceImpl(
+            stores,
+            accounts,
+            browserStores,
+            claimer,
+            cipher,
+            bots,
+            instances,
+            lifecycle,
+            events,
+            transactions,
+            applicationTaskExecutor,
+            clock,
+        )
     }
 
-    private fun account(userId: String = user.id, store: GameStore = GameStore.EPIC) =
-        service.all(userId).single { it.store == store }.account
+    private fun account(store: GameStore = GameStore.EPIC) = accounts.find(bot.id, store)
 
-    private fun logIn(userId: String = user.id) {
-        service.startLogin(userId, "epic")
-        assertTrue(service.checkLogin(userId, "epic").connected)
-        // The check after the login runs in the background, and only one at a time.
-        claimer.check(epic, userId)
+    private fun logIn(bot: Instance = this.bot, owner: User = user) {
+        service.startLogin(bot.id, owner.toCurrentUser(), "epic")
+        assertTrue(service.checkLogin(bot.id, owner.toCurrentUser(), "epic").connected)
+        claimer.check(epic, bot)
     }
 
     /** Returns the state of a login whose address the user has to bring back. */
     private fun startWithoutCode(): String {
         failures["deviceAuthorization"] = HttpStatus.FORBIDDEN to "{}"
-        val login = service.startLogin(user.id, "epic")
+        val login = service.startLogin(bot.id, user.toCurrentUser(), "epic")
         assertEquals(EpicClient.REDIRECT, login.redirect)
         assertContains(login.url, "redirect_uri=http%3A%2F%2F127.0.0.1%3A34112%2Flauncher%2Fauthorized")
         return Regex("state=([^&]+)").find(login.url)!!.groupValues[1]
     }
 
-    private fun claim() = accounts.findClaims(user.id, GameStore.EPIC).single()
+    private fun claim() = accounts.findClaims(bot.id, GameStore.EPIC).single()
 
     private fun count(path: String) = requests.count { path in it }
 
@@ -245,12 +296,12 @@ class StoreClaimerTest : IntegrationTest() {
         assertEquals(GameState.CLAIMED, claim().state)
         assertEquals(listOf<Notification>(GamesClaimed(listOf("Star Ferry"))), news)
         val account = account()!!
-        assertEquals("Alice", account.name)
-        assertTrue(account.signedIn)
+        assertEquals("Alice", account.displayName)
+        assertNotNull(account.session)
         // Neither the tokens nor the address are readable in the database.
-        val stored = jdbc.sql("SELECT * FROM store_accounts").query().listOfRows().toString()
+        val stored = jdbc.sql("SELECT * FROM bot_accounts").query().listOfRows().toString()
         assertFalse("secret" in stored || "epic.test" in stored)
-        claimer.check(epic, user.id)
+        claimer.check(epic, bot)
         assertEquals(1, count("quickPurchase"))
     }
 
@@ -279,12 +330,12 @@ class StoreClaimerTest : IntegrationTest() {
         assertEquals("challenge", claim().detail)
         val tries = count("quickPurchase")
         clock.now += Duration.ofHours(7)
-        claimer.check(epic, user.id)
+        claimer.check(epic, bot)
         assertEquals(tries, count("quickPurchase"))
         assertEquals(listOf<Notification>(ClaimItYourself("Star Ferry", "Epic")), news)
         library = OWNED
         clock.now += Duration.ofHours(7)
-        claimer.check(epic, user.id)
+        claimer.check(epic, bot)
         assertEquals(GameState.CLAIMED, claim().state)
         assertEquals(GamesClaimed(listOf("Star Ferry")), news.last())
     }
@@ -297,24 +348,18 @@ class StoreClaimerTest : IntegrationTest() {
         assertEquals(listOf<Notification>(ClaimItYourself("Star Ferry", "Epic")), news)
         val tries = count("quickPurchase")
         clock.now += Duration.ofHours(7)
-        claimer.check(epic, user.id)
+        claimer.check(epic, bot)
         assertEquals(tries, count("quickPurchase"))
     }
 
     @Test
     fun `renews the login even if Epic does not tell what is free`() {
         logIn()
-        val before = accounts.find(user.id, GameStore.EPIC)!!.session
+        val before = accounts.find(bot.id, GameStore.EPIC)!!.session
         failures["freeGamesPromotions"] = HttpStatus.BAD_GATEWAY to ""
         clock.now += Duration.ofHours(1)
-        claimer.check(epic, user.id)
-        assertTrue(accounts.find(user.id, GameStore.EPIC)!!.session != before)
-    }
-
-    @Test
-    fun `limits how often a user can ask`() {
-        repeat(3) { post("/stores/epic/check", user).andExpect { status { isAccepted() } } }
-        post("/stores/epic/check", user).andExpect { status { isTooManyRequests() } }
+        claimer.check(epic, bot)
+        assertTrue(accounts.find(bot.id, GameStore.EPIC)!!.session != before)
     }
 
     @Test
@@ -324,30 +369,29 @@ class StoreClaimerTest : IntegrationTest() {
         assertEquals("no answer", claim().detail)
         library = OWNED
         clock.now += Duration.ofHours(2)
-        claimer.check(epic, user.id)
+        claimer.check(epic, bot)
         assertEquals(GameState.CLAIMED, claim().state)
     }
 
     @Test
     fun `keeps the login alive and asks for a new one when it has ended`() {
         logIn()
-        val before = accounts.find(user.id, GameStore.EPIC)!!
+        val before = accounts.find(bot.id, GameStore.EPIC)!!
         clock.now += Duration.ofHours(1)
-        claimer.check(epic, user.id)
-        val renewed = accounts.find(user.id, GameStore.EPIC)!!
+        claimer.check(epic, bot)
+        val renewed = accounts.find(bot.id, GameStore.EPIC)!!
         assertTrue(renewed.session != before.session && renewed.renewAt > before.renewAt)
 
         // A failure on the way is no reason to log in again.
         clock.now += Duration.ofHours(1)
         failures["/token"] = HttpStatus.BAD_GATEWAY to "<html>"
-        claimer.check(epic, user.id)
-        assertEquals(renewed.session, accounts.find(user.id, GameStore.EPIC)!!.session)
+        claimer.check(epic, bot)
+        assertEquals(renewed.session, accounts.find(bot.id, GameStore.EPIC)!!.session)
 
         failures["/token"] = HttpStatus.BAD_REQUEST to """{"errorCode": "errors.epic.invalid_refresh_token"}"""
-        claimer.check(epic, user.id)
-        assertNull(accounts.find(user.id, GameStore.EPIC)!!.session)
+        claimer.check(epic, bot)
+        assertNull(accounts.find(bot.id, GameStore.EPIC)!!.session)
         assertEquals(StoreLoginNeeded("Epic"), news.last())
-        assertEquals(emptyList(), accounts.findActive())
     }
 
     @Test
@@ -355,11 +399,11 @@ class StoreClaimerTest : IntegrationTest() {
         failures["entitlements"] = HttpStatus.TOO_MANY_REQUESTS to "{}"
         logIn()
         val asked = requests.size
-        claimer.check(epic, user.id)
+        claimer.check(epic, bot)
         assertEquals(asked, requests.size)
         failures.clear()
         clock.now += Duration.ofMinutes(61)
-        claimer.check(epic, user.id)
+        claimer.check(epic, bot)
         assertEquals(GameState.CLAIMED, claim().state)
     }
 
@@ -370,28 +414,95 @@ class StoreClaimerTest : IntegrationTest() {
         failures["/token"] = HttpStatus.BAD_REQUEST to """{"errorCode": "use_dpop_nonce"}"""
         assertTrue(
             runCatching {
-                service.finishLogin(user.id, "epic", "${EpicClient.REDIRECT}?code=c1&state=$state")
+                service.finishLogin(bot.id, user.toCurrentUser(), "epic", "${EpicClient.REDIRECT}?code=c1&state=$state")
             }.isFailure,
         )
         assertEquals(2, count("grant_type=authorization_code"))
     }
 
     @Test
-    fun `an Epic account belongs to one user`() {
+    fun `an Epic account belongs to one bot`() {
         logIn()
         val bob = createUser("bob")
-        val error = runCatching { logIn(bob.id) }.exceptionOrNull()
-        assertContains(error?.message.orEmpty(), "Somebody else")
-        service.disconnect(user.id, "epic")
+        val other = createBot(bob)
+        val error = assertFailsWith<ConflictException> { logIn(other, bob) }
+        assertContains(error.message.orEmpty(), "Another bot")
+        service.disconnect(bot.id, user.toCurrentUser(), "epic")
         assertNull(account())
-        logIn(bob.id)
-        assertEquals("Alice", account(bob.id)?.name)
+        logIn(other, bob)
+        assertEquals("Alice", accounts.find(other.id, GameStore.EPIC)?.displayName)
+        // Without its store, nobody would see it any more.
+        patch("/instances/${other.id}", bob, """{"stores": ["steam"]}""")
+        assertNull(accounts.find(other.id, GameStore.EPIC))
+        other.stores = listOf(GameStore.EPIC)
+        instances.save(other)
+        logIn(other, bob)
+        // It goes with its bot.
+        instances.deleteById(other.id)
+        assertNull(accounts.find(other.id, GameStore.EPIC))
+    }
+
+    @Test
+    fun `only the owner logs in a bot, and only at its stores`() {
+        val path = "/instances/${bot.id}/stores"
+        post("$path/epic/login", createUser("root", UserRole.ADMIN)).andExpect { status { isForbidden() } }
+        post("$path/epic/login", createUser("eve")).andExpect { status { isNotFound() } }
+        post("$path/epic/login", null).andExpect { status { isUnauthorized() } }
+        post("$path/steam/login", user).andExpect { status { isNotFound() } }
+        bot.stores = listOf(GameStore.STEAM)
+        instances.save(bot)
+        post("$path/epic/login", user).andExpect { status { isBadRequest() } }
+    }
+
+    @Test
+    fun `takes over from the browser of the bot`() {
+        bot.signedInStores = listOf(GameStore.EPIC, GameStore.STEAM)
+        instances.save(bot)
+        assertEquals(listOf(GameStore.EPIC, GameStore.STEAM), browserStores[reload(bot)])
+        logIn()
+        assertEquals(listOf(GameStore.STEAM), browserStores[reload(bot)])
+        service.disconnect(bot.id, user.toCurrentUser(), "epic")
+        assertEquals(listOf(GameStore.STEAM), browserStores[reload(bot)])
+    }
+
+    @Test
+    fun `lists what it has claimed among the games of the bot`() {
+        purchase = """{"quickPurchaseStatus": "CAPTCHA_VERIFY_FAILED"}"""
+        grantsGame = false
+        logIn()
+        assertContains(service.games(bot.id).single().url!!, "1-n1-o1")
+        get("/instances/${bot.id}/games", user).andExpect {
+            jsonPath("$.accounts[0].name") { value("Alice") }
+            jsonPath("$.games[0].title") { value("Star Ferry") }
+            jsonPath("$.games[0].state") { value("open") }
+        }
+        get("/instances/${bot.id}", user).andExpect {
+            jsonPath("$.store_logins[0].store") { value("epic") }
+            jsonPath("$.store_logins[0].state") { value("signed_in") }
+            jsonPath("$.store_logins[0].connected") { value(true) }
+        }
+    }
+
+    @Test
+    fun `only looks for the bots that are on`() {
+        logIn()
+        requests.clear()
+        val offers = "freeGamesPromotions"
+        clock.now += Duration.ofHours(7)
+        claimer.onStart(InstanceChanged(reload(bot)))
+        claimer.checkAll()
+        Thread.sleep(300)
+        assertEquals(0, requests.size)
+        claimer.onStart(InstanceChanged(reload(bot).apply { markAsStarting(clock.now, null) }))
+        eventually { assertEquals(1, count(offers)) }
     }
 
     @Test
     fun `only accepts the address of the own login`() {
-        put("/stores/epic/login", user, """{"address": "x"}""").andExpect { status { isConflict() } }
-        post("/stores/epic/login/check", user).andExpect { status { isConflict() } }
+        put("/instances/${bot.id}/stores/epic/login", user, """{"address": "x"}""").andExpect {
+            status { isConflict() }
+        }
+        post("/instances/${bot.id}/stores/epic/login/check", user).andExpect { status { isConflict() } }
         val state = startWithoutCode()
         listOf(
             "nonsense",
@@ -399,44 +510,42 @@ class StoreClaimerTest : IntegrationTest() {
             "https://evil.test/launcher/authorized?code=c&state=$state",
             "${EpicClient.REDIRECT}?state=$state",
         ).forEach {
-            assertFailsWith<BadRequestException> { service.finishLogin(user.id, "epic", it) }
+            assertFailsWith<BadRequestException> { service.finishLogin(bot.id, user.toCurrentUser(), "epic", it) }
         }
-        service.finishLogin(user.id, "epic", "${EpicClient.REDIRECT}?code=c&state=$state")
-        assertEquals("Alice", account()?.name)
-        post("/stores/steam/login", user).andExpect { status { isNotFound() } }
-        get("/stores", null).andExpect { status { isUnauthorized() } }
+        service.finishLogin(bot.id, user.toCurrentUser(), "epic", "${EpicClient.REDIRECT}?code=c&state=$state")
+        assertEquals("Alice", account()?.displayName)
     }
 
     @Test
     fun `connects once the user has confirmed`() {
         isConfirmed = false
-        assertNull(service.startLogin(user.id, "epic").redirect)
-        assertFalse(service.checkLogin(user.id, "epic").connected)
+        assertNull(service.startLogin(bot.id, user.toCurrentUser(), "epic").redirect)
+        assertFalse(service.checkLogin(bot.id, user.toCurrentUser(), "epic").connected)
         isConfirmed = true
         // Epic is not asked more often than it wants.
-        assertFalse(service.checkLogin(user.id, "epic").connected)
+        assertFalse(service.checkLogin(bot.id, user.toCurrentUser(), "epic").connected)
         assertEquals(1, count("grant_type=device_code"))
         clock.now += Duration.ofSeconds(10)
         failures["/exchange"] = HttpStatus.BAD_GATEWAY to ""
-        assertFalse(service.checkLogin(user.id, "epic").connected)
+        assertFalse(service.checkLogin(bot.id, user.toCurrentUser(), "epic").connected)
         failures.clear()
         clock.now += Duration.ofSeconds(10)
-        assertTrue(service.checkLogin(user.id, "epic").connected)
-        assertEquals("Alice", account()?.name)
+        assertTrue(service.checkLogin(bot.id, user.toCurrentUser(), "epic").connected)
+        assertEquals("Alice", account()?.displayName)
         // The first answer may have been lost, but Epic takes the code only once.
-        assertTrue(service.checkLogin(user.id, "epic").connected)
+        assertTrue(service.checkLogin(bot.id, user.toCurrentUser(), "epic").connected)
         assertEquals(2, count("grant_type=device_code"))
     }
 
     @Test
     fun `starts again when the code has ended`() {
-        service.startLogin(user.id, "epic")
+        service.startLogin(bot.id, user.toCurrentUser(), "epic")
         failures["/token"] = HttpStatus.BAD_REQUEST to """{"errorCode": "errors.com.epicgames.not_found"}"""
-        assertFailsWith<BadGatewayException> { service.checkLogin(user.id, "epic") }
-        assertFailsWith<ConflictException> { service.checkLogin(user.id, "epic") }
-        repeat(9) { val _ = service.startLogin(user.id, "gog") }
-        repeat(9) { val _ = service.startLogin(user.id, "epic") }
-        assertFailsWith<TooManyRequestsException> { service.startLogin(user.id, "epic") }
+        assertFailsWith<BadGatewayException> { service.checkLogin(bot.id, user.toCurrentUser(), "epic") }
+        assertFailsWith<ConflictException> { service.checkLogin(bot.id, user.toCurrentUser(), "epic") }
+        repeat(9) { val _ = service.startLogin(bot.id, user.toCurrentUser(), "gog") }
+        repeat(9) { val _ = service.startLogin(bot.id, user.toCurrentUser(), "epic") }
+        assertFailsWith<TooManyRequestsException> { service.startLogin(bot.id, user.toCurrentUser(), "epic") }
     }
 
     @Test
@@ -461,25 +570,23 @@ class StoreClaimerTest : IntegrationTest() {
     fun `claims games for phones and discounts only for those who want them`() {
         library = OWNED
         logIn()
-        assertEquals(1, accounts.findClaims(user.id, GameStore.EPIC).size)
-        accounts.setOptions(user.id, GameStore.EPIC, StoreOptions(mobile = true, discounts = true))
+        assertEquals(1, accounts.findClaims(bot.id, GameStore.EPIC).size)
+        bot.claimSettings = ClaimSettings(epicDiscounts = true)
+        instances.save(bot)
         // They all have the same item here, so the user already has them.
-        claimer.check(epic, user.id)
-        val titles = accounts.findClaims(user.id, GameStore.EPIC).map(StoreClaim::title).toSet()
+        claimer.check(epic, bot)
+        val titles = accounts.findClaims(bot.id, GameStore.EPIC).map(StoreClaim::title).toSet()
         assertEquals(setOf("Star Ferry", "Calm Cats (Android)", "Tiny Train"), titles)
-        // They stay after another login.
-        logIn()
-        assertTrue(account()!!.options.mobile)
     }
 
     @Test
     fun `claims at GOG`() {
         logInToGog()
         assertEquals(GameState.CLAIMED, claimAtGog().state)
-        assertEquals("alice_gog", account(store = GameStore.GOG)?.name)
+        assertEquals("alice_gog", account(GameStore.GOG)?.displayName)
         assertEquals(1, requests.count { "/giveaway/claim" in it })
-        assertFalse("secret" in jdbc.sql("SELECT * FROM store_accounts").query().listOfRows().toString())
-        claimer.check(gog, user.id)
+        assertFalse("secret" in jdbc.sql("SELECT * FROM bot_accounts").query().listOfRows().toString())
+        claimer.check(gog, bot)
         assertEquals(1, requests.count { "/giveaway/claim" in it })
     }
 
@@ -488,8 +595,8 @@ class StoreClaimerTest : IntegrationTest() {
         gogRefuses = setOf("www.gog.com")
         logInToGog()
         assertEquals(GameState.CLAIMED, claimAtGog().state)
-        service.disconnect(user.id, "gog")
-        jdbc.sql("DELETE FROM store_claims").update()
+        service.disconnect(bot.id, user.toCurrentUser(), "gog")
+        jdbc.sql("DELETE FROM bot_claims").update()
         isClaimedAtGog = false
         gogRefuses = setOf("www.gog.com", "embed.gog.com")
         logInToGog()
@@ -503,10 +610,10 @@ class StoreClaimerTest : IntegrationTest() {
         logInToGog()
         clock.now += Duration.ofHours(1)
         // Whatever stands in front of GOG cannot end it.
-        claimer.check(gog, user.id)
-        assertTrue(account(store = GameStore.GOG)!!.signedIn)
+        claimer.check(gog, bot)
+        assertNotNull(account(GameStore.GOG)!!.session)
         gogRefusal = """{"error": "invalid_grant"}"""
-        claimer.check(gog, user.id)
+        claimer.check(gog, bot)
         assertEquals(StoreLoginNeeded("GOG"), news.last())
     }
 
@@ -524,9 +631,9 @@ class StoreClaimerTest : IntegrationTest() {
         library = OWNED
         failures["entitlements"] = HttpStatus.BAD_GATEWAY to ""
         logIn()
-        assertEquals(emptyList(), accounts.findClaims(user.id, GameStore.EPIC))
+        assertEquals(emptyList(), accounts.findClaims(bot.id, GameStore.EPIC))
         failures.clear()
-        claimer.check(epic, user.id)
+        claimer.check(epic, bot)
         assertEquals(GameState.OWNED, claim().state)
         assertEquals(emptyList(), news)
     }
@@ -538,18 +645,8 @@ class StoreClaimerTest : IntegrationTest() {
         logIn()
         failures["entitlements"] = HttpStatus.BAD_GATEWAY to ""
         clock.now += Duration.ofHours(7)
-        claimer.check(epic, user.id)
+        claimer.check(epic, bot)
         assertEquals("challenge", claim().detail)
-    }
-
-    @Test
-    fun `asks a store without an answer only once a minute`() {
-        failures["freeGamesPromotions"] = HttpStatus.BAD_GATEWAY to ""
-        repeat(3) { assertNull(service.all(user.id).first { it.store == GameStore.EPIC }.offers) }
-        assertEquals(1, count("freeGamesPromotions"))
-        clock.now += Duration.ofMinutes(2)
-        assertNull(service.all(user.id).first { it.store == GameStore.EPIC }.offers)
-        assertEquals(2, count("freeGamesPromotions"))
     }
 
     private companion object {

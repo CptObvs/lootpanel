@@ -1,6 +1,7 @@
 package io.github.cptobvs.lootpanel.epic
 
 import io.github.cptobvs.lootpanel.bot.GameStore
+import io.github.cptobvs.lootpanel.instance.ClaimSettings
 import io.github.cptobvs.lootpanel.store.AddressLogin
 import io.github.cptobvs.lootpanel.store.ClaimAnswer
 import io.github.cptobvs.lootpanel.store.ClaimDetail
@@ -65,15 +66,13 @@ class EpicStore(
 
     override fun logOut(session: String) = client.logOut(json.readValue(session))
 
-    override fun offers() = offers.free()
+    override fun claimUrls() = offers.claimUrls()
 
-    override fun offersFor(account: StoreAccount): List<StoreOffer> {
-        val (mobile, discounts) = account.options
-        return offers.claimable()
-            .plus(if (mobile) offers.mobile(account.country) else emptyList())
-            .plus(if (discounts) offers.discounts(account.country) else emptyList())
-            .distinctBy(StoreOffer::id)
-    }
+    override fun offersFor(account: StoreAccount, wanted: ClaimSettings): List<StoreOffer> = offers.claimable()
+        .plus(if (wanted.epicAndroid) offers.android(account.country) else emptyList())
+        .plus(if (wanted.epicIos) offers.ios(account.country) else emptyList())
+        .plus(if (wanted.epicDiscounts) offers.discounts(account.country) else emptyList())
+        .distinctBy(StoreOffer::id)
 
     override fun visit(account: StoreAccount, session: String): StoreVisit = Visit(account, json.readValue(session))
 

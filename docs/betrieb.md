@@ -15,14 +15,14 @@ Alle Befehle laufen in `/opt/lootpanel`.
 
 ## Games Claimer
 
-Ein Bot holt für alle ausgewählten Stores ab. „Einloggen“ anklicken: LootPanel öffnet für jeden Store dessen Login-Seite im Browser des Bots, auch wenn es dort gerade nichts gratis gibt. Nach dem letzten Store startet der Bot von selbst.
+Ein Bot holt für alle ausgewählten Stores ab. „Einloggen“ anklicken: LootPanel führt durch jeden Store, bei [Epic und GOG](#epic-und-gog) im eigenen Browser, sonst in dem des Bots. Nach dem letzten Store startet der Bot von selbst.
 
 - **Jeder Store hat ein eigenes Browserprofil.** Ein Login im Fenster eines anderen Stores geht verloren.
 - **Solange ein Login offen ist, holt der Bot nichts ab.** Bleibt er liegen, macht der Bot nach der Wartezeit aus den Einstellungen (30 Minuten) weiter.
 - **Im Store „Angemeldet bleiben“ ankreuzen,** sonst gilt der Login oft nur kurz. Beim Schließen wartet LootPanel bis zu einer halben Minute, weil der Browser neue Logins erst dann speichert. `DOCKER_STOP_TIMEOUT` in `.env` darf deshalb nicht unter 45 liegen.
 - **Läuft ein Login später ab,** meldet sich der Bot, und die Seite zeigt den Store wieder an.
 
-Zugangsdaten für die Stores speichert LootPanel nicht, nur die Browser-Sitzung im Datenordner des Bots.
+Passwörter für die Stores speichert LootPanel nicht, nur die Browser-Sitzung im Datenordner des Bots und bei Epic und GOG den Login, verschlüsselt in der Datenbank.
 
 Jeder stellt seinen Bot selbst ein:
 
@@ -35,23 +35,26 @@ Worüber LootPanel jemanden benachrichtigt, stellt jeder über die Glocke ein. D
 
 Gratisspiele bei Steam kann auch der Steam-Bot holen, ganz ohne Browser. Einschalten lässt es sich in seinen Einstellungen.
 
-Änderungen gelten ab dem nächsten Start des Bots. Bei Steam holt er nur Bezahlspiele, die gerade zu 100 % reduziert sind. Codes, zum Beispiel von Prime Gaming, stehen in der Liste und lassen sich als eingelöst abhaken. An jeden Code, der nach drei Tagen noch offen ist, erinnert LootPanel einmal um 18 Uhr.
+Änderungen gelten ab dem nächsten Start des Bots, bei Epic und GOG sofort. Bei Steam holt er nur Bezahlspiele, die gerade zu 100 % reduziert sind. Codes, zum Beispiel von Prime Gaming, stehen in der Liste und lassen sich als eingelöst abhaken. An jeden Code, der nach drei Tagen noch offen ist, erinnert LootPanel einmal um 18 Uhr.
 
-Fragt ein Store beim Abholen nach einem Captcha, zeigt das Panel „Captcha lösen“ an und öffnet das Browserfenster des Bots. Epic lehnt die Lösung dort manchmal ab, vor allem bei Servern in Rechenzentren, auch wenn sie stimmt. Dann hilft „Selbst abholen“ auf der Seite „Bots“: Der Link öffnet die Kasse mit allen Gratisspielen im eigenen Browser. `DOCKER_TIMEZONE` muss zur Zeitzone des Internetanschlusses passen. Automatisiertes Abholen kann gegen die Nutzungsbedingungen der Stores verstoßen, das Risiko trägt der Account.
+Fragt ein Store beim Abholen nach einem Captcha, zeigt das Panel „Captcha lösen“ an und öffnet das Browserfenster des Bots. Epic lehnt die Lösung dort manchmal ab, vor allem bei Servern in Rechenzentren, auch wenn sie stimmt. Dann hilft „Epic Games verbinden“ auf der Login-Seite: Danach braucht der Bot den Browser bei Epic nicht mehr. `DOCKER_TIMEZONE` muss zur Zeitzone des Internetanschlusses passen. Automatisiertes Abholen kann gegen die Nutzungsbedingungen der Stores verstoßen, das Risiko trägt der Account.
 
-## Epic und GOG ohne Bot
+### Epic und GOG
 
-Unter „Bots“ lässt sich mit „Automatisch abholen“ ein Konto bei Epic oder GOG verbinden. LootPanel prüft dann alle 15 Minuten und holt die Gratisspiele selbst ab, ohne Bot und ohne Browser. Einmal einloggen reicht: Den Login erneuert LootPanel, solange der Store ihn annimmt. Endet er, kommt eine Nachricht.
+Bei diesen beiden braucht der Bot keinen Browser: LootPanel holt dort selbst ab, alle 15 Minuten, solange der Bot läuft. Einmal einloggen reicht. Den Login erneuert LootPanel, solange der Store ihn annimmt. Endet er, kommt eine Nachricht.
 
 - **Epic:** Hinweis bestätigen, Epic öffnen, einloggen und bestätigen. LootPanel merkt das selbst. Vielleicht nennt Epic dabei „Fortnite“, das ist richtig so. Nie einen Link bestätigen, den jemand anderes geschickt hat: Sonst holt LootPanel die Spiele für dessen Nutzer ab.
 - **GOG:** Hinweis bestätigen, GOG öffnen und einloggen. Danach erscheint eine leere Seite. Ihre Adresse gehört in das Feld darunter, dann verbindet sich LootPanel.
 
+Gut zu wissen:
+
 - **Die Stores sehen das nicht vor.** LootPanel meldet sich so an wie Programme von Epic oder GOG Galaxy. Eine Sperre ist unwahrscheinlich, aber möglich.
-- **Mehr von Epic:** Wer die Zeile des Kontos aufklappt, kann Handyspiele und alles mit 100 % Rabatt dazunehmen. DLCs holt LootPanel nicht.
-- **Captchas löst LootPanel nicht.** Verlangt ein Store eins, kommt eine Nachricht, und „Selbst abholen“ öffnet den Store im eigenen Browser.
+- **Store abwählen trennt das Konto.** Zurück geht es nur mit einem neuen Login.
+- **Mehr von Epic:** Handyspiele sind an, alles mit 100 % Rabatt lässt sich dazunehmen. DLCs holt nur der Browser des Bots.
+- **Captchas löst LootPanel nicht.** Verlangt ein Store eins, kommt eine Nachricht. In der Liste des Bots führt der Titel des Spiels dann zum Store.
 - **Gekauft wird nie etwas.** Bei Epic prüft LootPanel direkt vor dem Abholen, ob das Spiel 0 € kostet. Bei GOG holt es nur das Geschenk der Startseite.
 - **GOG schickt Werbung:** Wer ein Geschenk abholt, stimmt Mails zu. Abstellen lässt sich das im GOG-Konto.
-- **Kommen keine Spiele an,** kann der Games Claimer beide Stores weiterhin. Beides zugleich ist unnötig, LootPanel bietet deshalb an, den Store dort herauszunehmen.
+- **Von früher:** Wer bei Epic oder GOG noch im Browser des Bots eingeloggt ist, kann es bleiben. „Neu einloggen“ wechselt.
 
 ## Coins, Casino und Shop
 

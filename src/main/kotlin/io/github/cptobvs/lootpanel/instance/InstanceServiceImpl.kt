@@ -11,6 +11,8 @@ import io.github.cptobvs.lootpanel.common.NotFoundException
 import io.github.cptobvs.lootpanel.docker.DockerClient
 import io.github.cptobvs.lootpanel.docker.DockerException
 import io.github.cptobvs.lootpanel.settings.SettingsService
+import io.github.cptobvs.lootpanel.store.BrowserStores
+import io.github.cptobvs.lootpanel.store.StoreRepository
 import io.github.cptobvs.lootpanel.user.CurrentUser
 import io.github.cptobvs.lootpanel.user.Permission
 import io.github.cptobvs.lootpanel.user.UserRepository
@@ -33,6 +35,8 @@ class InstanceServiceImpl(
     private val events: ApplicationEventPublisher,
     private val clock: Clock,
     private val settings: SettingsService,
+    private val browserStores: BrowserStores,
+    private val accounts: StoreRepository,
 ) : InstanceService {
     @Transactional(readOnly = true)
     override fun list(user: CurrentUser): List<InstanceResponse> {
@@ -104,7 +108,11 @@ class InstanceServiceImpl(
         request.claimSettings?.let { instance.claimSettings = it }
         request.steamSettings?.let { instance.steamSettings = it }
         request.kickSettings?.let { instance.kickSettings = it }
-        request.stores?.let { instance.stores = it.distinct() }
+        request.stores?.let { wanted ->
+            // Otherwise nobody could see the account any more, but it would stay taken.
+            (instance.stores - wanted.toSet()).forEach { accounts.delete(id, it) }
+            instance.stores = wanted.distinct()
+        }
         if (instance.botSettings() != before) instance.settingsChangedAt = clock.instant()
         return changed(instance)
     }
@@ -238,7 +246,11 @@ class InstanceServiceImpl(
         val gameChoice = if (type == BotType.STEAM) null else games to skipGames
         // The panel claims games itself, so that needs no restart.
         val steam = steamSettings?.copy(claimGames = false, claimExtras = false)
-        return listOf(streamers, gameChoice, dropsOrder, kickSettings, pointsSettings, claimSettings, steam, stores)
+        val stores = browserStores[this]
+        val claims = claimSettings?.copy(epicDiscounts = false)?.let {
+            if (GameStore.EPIC in stores) it else it.copy(epicDlcs = false, epicAndroid = false, epicIos = false)
+        }
+        return listOf(streamers, gameChoice, dropsOrder, kickSettings, pointsSettings, claims, steam, stores)
     }
 
     private fun checkSteamLogin(name: String?): String {

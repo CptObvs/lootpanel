@@ -55,7 +55,7 @@ openspec archive add-something      # nach dem Umsetzen, übernimmt die Specs
 
 **Neuer Store für den Games Claimer:** Konstante in `GameStore` mit dem Namen, den der Bot in `STORES` erwartet, dem aus seiner Ausgabe, der Login-Seite und dem Browserprofil. `StoreLogins` liest aus der Ausgabe, welcher Store auf den Login wartet. In der Oberfläche ein Eintrag in `stores.ts`.
 
-**Eigener Abholer:** `EpicClient` und `GogClient` sprechen wie die Launcher der Stores, nichts davon ist dokumentiert. Schlägt einer fehl, erst die Antwort ansehen (geloggt werden nur Status und Gründe, nie Inhalte). Den Login bei Epic beginnt `requestCode`. Gibt Epic keinen Code heraus, bleibt der Weg über die Adresse. Captchas nie umgehen: Dann bekommt der Nutzer den Link. Ein neuer Store ist eine Klasse, die `OwnStore` umsetzt, sofern er einen Login für Programme hat.
+**Eigener Abholer:** Er gehört zum Games Claimer. `BrowserStores` entscheidet, welche Stores dessen Container braucht, alle anderen übernimmt `StoreClaimer`, solange der Bot an ist. `EpicClient` und `GogClient` sprechen wie die Launcher der Stores, nichts davon ist dokumentiert. Schlägt einer fehl, erst die Antwort ansehen (geloggt werden nur Status und Gründe, nie Inhalte). Den Login bei Epic beginnt `requestCode`. Gibt Epic keinen Code heraus, bleibt der Weg über die Adresse. Captchas nie umgehen: Dann bekommt der Nutzer den Link. Ein neuer Store ist eine Klasse, die `OwnStore` umsetzt, sofern er einen Login für Programme hat, dazu `needsBrowser = false` in `GameStore` und `isDirect` in `stores.ts`.
 
 **Schatzgrube:** Preise und Werte stehen in `Mine`. Der Browser rechnet zwischen zwei Antworten mit (`mine-game.ts`), das letzte Wort hat der Server.
 
@@ -119,6 +119,7 @@ Beim ersten Einsatz auf dem Server prüfen:
 - [ ] Epic-Login mit Bestätigen: danach ein Spiel abholen und Login nach einigen Stunden noch gültig
 - [ ] GOG-Konto verbinden: Nimmt GOG den Login von Galaxy beim Abholen an? Sonst steht „GOG answers“ oder „GOG refuses“ im Log
 - [ ] Handyspiele und 100-%-Rabatte bei Epic
+- [ ] Games Claimer nur mit Epic und GOG: Sein Container wartet dann nur
 - [ ] Punkte-Bot, der nur läuft, wenn jemand live ist
 - [ ] DLCs und Handyspiele im Games Claimer
 - [ ] Discord-Nachricht

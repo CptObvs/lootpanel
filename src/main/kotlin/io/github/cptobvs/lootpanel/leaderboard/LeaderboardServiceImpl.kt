@@ -108,9 +108,8 @@ class LeaderboardServiceImpl(
         val start = now - PERIOD
         // Two bots with the same account find the same games.
         val games = bots.filter { it.type == BotType.GAMES }
-            .flatMap { gamesReader.read(it.id).games }
+            .flatMap { gamesReader.read(it.id).games + storeAccounts.findGames(it.id) }
             .plus(bots.filter { it.type == BotType.STEAM }.flatMap { steamClaims.findAll(it.id) })
-            .plus(storeAccounts.findGames(user.id))
             .filter { it.state == GameState.CLAIMED }
             .distinctBy { it.store to it.title }
         val drops = bots.flatMap(::drops)
