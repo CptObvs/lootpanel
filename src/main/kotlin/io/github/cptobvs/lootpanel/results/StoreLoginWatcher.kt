@@ -39,7 +39,8 @@ class StoreLoginWatcher(
         val known = logins[instance].thatNeedUser()
         if (!logins.update(instance, found)) return
         (found.thatNeedUser() - known).forEach {
-            events.publishEvent(UserNotification(instance.userId, StoreNeedsUser(bots.nameOf(instance), it.logName)))
+            val notification = StoreNeedsUser(bots.nameOf(instance), it.logName)
+            events.publishEvent(UserNotification(instance.userId, notification, instance.id))
         }
         transaction.executeWithoutResult {
             val current = instances.findLockedById(instance.id) ?: return@executeWithoutResult

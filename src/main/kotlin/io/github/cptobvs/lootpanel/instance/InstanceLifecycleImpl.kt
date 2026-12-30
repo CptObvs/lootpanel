@@ -132,7 +132,7 @@ class InstanceLifecycleImpl(
             it.waitsForDrops = false
             it.lastStoppedAt = clock.instant()
         } ?: return
-        events.publishEvent(UserNotification(observed.userId, notification))
+        events.publishEvent(UserNotification(observed.userId, notification, observed.id))
     }
 
     override fun pause(observed: Instance) {
@@ -158,7 +158,7 @@ class InstanceLifecycleImpl(
             if (halt(stopping)) {
                 val stopped = finishStop(stopping.id, error)
                 val isOver = error == null || (stopped.lastError != null && stopped.retryAt == null)
-                if (isOver) events.publishEvent(UserNotification(stopping.userId, notification))
+                if (isOver) events.publishEvent(UserNotification(stopping.userId, notification, stopping.id))
             }
         }
     }
@@ -214,7 +214,8 @@ class InstanceLifecycleImpl(
             }
             // Otherwise its owner has just tried to start it.
             if (stopped.retries > 0 && !stopped.startsByItself) {
-                events.publishEvent(UserNotification(stopped.userId, BotCrashed(bots.nameOf(stopped), error)))
+                val notification = BotCrashed(bots.nameOf(stopped), error)
+                events.publishEvent(UserNotification(stopped.userId, notification, stopped.id))
             }
             return
         }

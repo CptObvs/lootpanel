@@ -1,5 +1,7 @@
 package io.github.cptobvs.lootpanel.giveaway
 
+import com.fasterxml.jackson.annotation.JsonValue
+import io.github.cptobvs.lootpanel.common.NamedValue
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Component
@@ -15,21 +17,31 @@ import java.time.LocalDate
 import java.time.ZoneOffset
 import java.time.format.DateTimeParseException
 
+enum class GiveawayKind(
+    @get:JsonValue override val value: String,
+) : NamedValue {
+    GAME("game"),
+
+    /** A DLC or items for a game. */
+    EXTRA("extra"),
+}
+
 /**
- * A full game that a store gives away.
+ * Something that a store gives away for good.
  *
  * @property worth the usual price, for example "$24.99"
  * @property endsOn null if nobody knows
  */
 data class Giveaway(
     val title: String,
+    val kind: GiveawayKind,
     val platforms: List<String>,
     val worth: String?,
     val endsOn: LocalDate?,
     val url: String,
 )
 
-/** The free games of all stores from GamerPower, which wants to be named and linked as the source. */
+/** The free games and extras of all stores from GamerPower, which wants to be named and linked as the source. */
 @Component
 class Giveaways(private val clock: Clock, builder: RestClient.Builder) {
     private val http = builder.baseUrl("https://www.gamerpower.com").build()
@@ -55,8 +67,9 @@ class Giveaways(private val clock: Clock, builder: RestClient.Builder) {
     }
 
     /** Without giveaways the answer is an object with a message instead of a list. */
-    private fun load() = http.get().uri("/api/giveaways?type=game").retrieve().body<JsonNode>()
-        ?.takeIf(JsonNode::isArray)?.mapNotNull(::toGiveaway).orEmpty().take(MAX_COUNT)
+    private fun load() = http.get().uri("/api/giveaways").retrieve().body<JsonNode>()
+        ?.takeIf(JsonNode::isArray)?.mapNotNull(::toGiveaway).orEmpty()
+        .groupBy(Giveaway::kind).flatMap { (_, sameKind) -> sameKind.take(MAX_COUNT) }
 
     private fun toGiveaway(entry: JsonNode): Giveaway? {
         fun text(name: String) = entry.path(name).stringValueOpt().orElse("").let(::htmlUnescape).trim()
@@ -64,6 +77,8 @@ class Giveaways(private val clock: Clock, builder: RestClient.Builder) {
         val platforms = text("platforms").orEmpty().split(", ").filter(String::isNotEmpty)
         return Giveaway(
             title = text("title")?.replace(SUFFIX, "") ?: return null,
+            // Playtests and betas end, and apps are no loot.
+            kind = KINDS[text("type")] ?: return null,
             platforms = (platforms - "PC").ifEmpty { platforms },
             worth = text("worth"),
             endsOn = text("end_date")?.let(::toDate),
@@ -84,6 +99,8 @@ class Giveaways(private val clock: Clock, builder: RestClient.Builder) {
         const val MAX_COUNT = 100
         const val MAX_LENGTH = 200
         const val UNKNOWN = "N/A"
+
+        val KINDS = mapOf("Game" to GiveawayKind.GAME, "DLC" to GiveawayKind.EXTRA)
 
         /** "Moosburg (Steam) Key Giveaway", the store is in the platforms. */
         val SUFFIX = Regex("""( \([^()]*\))?( Key)? Giveaway$""")

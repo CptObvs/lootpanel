@@ -29,7 +29,7 @@ class KickLoginWatcher(
         if (!updates.publish(instance)) return
         val isNews = previous == null || previous.signedIn
         if (isNews && !login.signedIn) {
-            events.publishEvent(UserNotification(instance.userId, KickLoginNeeded(bots.nameOf(instance))))
+            events.publishEvent(UserNotification(instance.userId, KickLoginNeeded(bots.nameOf(instance)), instance.id))
         }
     }
 }

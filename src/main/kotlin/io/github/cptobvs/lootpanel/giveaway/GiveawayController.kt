@@ -9,7 +9,7 @@ import org.springframework.web.bind.annotation.RestController
 @RestController
 @RequestMapping("/giveaways")
 class GiveawayController(private val giveaways: Giveaways) {
-    /** Games that any store gives away right now, for everyone without a bot for it. Source: GamerPower.com */
+    /** Games and extras that any store gives away right now, for everyone without a bot for it. Source: GamerPower.com */
     @GetMapping
     fun getGiveaways(): List<Giveaway> = giveaways.all()
 }

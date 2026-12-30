@@ -35,10 +35,13 @@ class PushTest : IntegrationTest() {
         put("/account/push/subscription", alice, subscription("$FCM/a")).andExpect { status { isNoContent() } }
         put("/account/push/subscription", alice, subscription("$FCM/b", language = "en"))
         put("/account/push/subscription", bob, subscription("$FCM/c"))
-        events.publishEvent(UserNotification(alice.id, GamesClaimed(listOf("Tetris"))))
+        events.publishEvent(UserNotification(alice.id, GamesClaimed(listOf("Tetris")), "bot-1"))
         eventually {
             assertEquals(
-                setOf("""{"text":"🎁 Abgeholt: Tetris"}""", """{"text":"🎁 Claimed: Tetris"}"""),
+                setOf(
+                    """{"text":"🎁 Abgeholt: Tetris","path":"/instances/bot-1"}""",
+                    """{"text":"🎁 Claimed: Tetris","path":"/instances/bot-1"}""",
+                ),
                 push.messages.toSet(),
             )
         }
@@ -56,6 +59,22 @@ class PushTest : IntegrationTest() {
         push.reset()
         post("/account/push/test", alice).andExpect { status { isBadGateway() } }
         assertTrue(push.messages.isEmpty())
+    }
+
+    @Test
+    fun `leaves out what a user has turned off`() {
+        val alice = createUser("alice")
+        put("/account/push/subscription", alice, subscription("$FCM/a"))
+        get("/account/notifications", alice).andExpect { jsonPath("$.muted.length()") { value(0) } }
+        put("/account/notifications", alice, """{"muted": ["games", "logins"]}""")
+            .andExpect { status { isNoContent() } }
+        get("/account/notifications", alice).andExpect { jsonPath("$.muted[0]") { value("games") } }
+
+        events.publishEvent(UserNotification(alice.id, GamesClaimed(listOf("Tetris")), "bot-1"))
+        events.publishEvent(UserNotification(alice.id, DropsClaimed(listOf("Skin")), "bot-1"))
+        eventually { assertContains(push.messages.single(), "Skin") }
+        put("/account/notifications", alice, """{"muted": ["unknown"]}""").andExpect { status { isBadRequest() } }
+        get("/account/notifications", null).andExpect { status { isUnauthorized() } }
     }
 
     @Test

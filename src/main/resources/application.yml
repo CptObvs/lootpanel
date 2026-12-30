@@ -44,6 +44,8 @@ app:
     cron: ${UPDATE_CHECK_CRON:0 0 5 * * *}
   checks:
     cron: "0 0 6 * * *"
+  code-reminder:
+    cron: "0 0 18 * * *"
 
 spring:
   application:

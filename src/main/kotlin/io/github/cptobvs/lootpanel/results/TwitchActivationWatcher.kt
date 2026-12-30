@@ -28,7 +28,7 @@ class TwitchActivationWatcher(
         if (!activations.update(instance, activation)) return
         if (updates.publish(instance) && activation != null) {
             val message = TwitchLoginNeeded(bots.nameOf(instance), activation.code, activation.url)
-            events.publishEvent(UserNotification(instance.userId, message))
+            events.publishEvent(UserNotification(instance.userId, message, instance.id))
         }
     }
 

@@ -7,6 +7,7 @@ import jakarta.validation.constraints.Pattern
 import org.springframework.http.HttpStatus
 import org.springframework.security.core.annotation.AuthenticationPrincipal
 import org.springframework.web.bind.annotation.DeleteMapping
+import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.PutMapping
 import org.springframework.web.bind.annotation.RequestBody
@@ -22,24 +23,41 @@ data class DiscordWebhookRequest(
     val url: String,
 )
 
+data class NotificationChoice(val muted: Set<NotificationKind>)
+
 @Tag(name = "Account")
 @RestController
-@RequestMapping("/account/discord-webhook")
-@ResponseStatus(HttpStatus.NO_CONTENT)
+@RequestMapping("/account")
 class NotificationController(private val notifications: NotificationService) {
-    @PutMapping
+    /** What the user does not want to be notified about, on Discord and in browsers. */
+    @GetMapping("/notifications")
+    fun getNotifications(
+        @AuthenticationPrincipal user: CurrentUser,
+    ) = NotificationChoice(notifications.muted(user.id))
+
+    @PutMapping("/notifications")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    fun chooseNotifications(
+        @AuthenticationPrincipal user: CurrentUser,
+        @RequestBody request: NotificationChoice,
+    ) = notifications.mute(user.id, request.muted)
+
+    @PutMapping("/discord-webhook")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
     fun setDiscordWebhook(
         @AuthenticationPrincipal user: CurrentUser,
         @Valid @RequestBody request: DiscordWebhookRequest,
     ) =
         notifications.setWebhook(user.id, request.url)
 
-    @DeleteMapping
+    @DeleteMapping("/discord-webhook")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
     fun removeDiscordWebhook(
         @AuthenticationPrincipal user: CurrentUser,
     ) = notifications.setWebhook(user.id, null)
 
-    @PostMapping("/test")
+    @PostMapping("/discord-webhook/test")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
     fun testDiscordWebhook(
         @AuthenticationPrincipal user: CurrentUser,
     ) = notifications.sendTest(user.id)

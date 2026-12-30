@@ -37,7 +37,8 @@ class SteamWatcher(
             if (!updates.publish(instance)) return
             val isNews = previous == null || previous.signedIn
             if (isNews && !state.signedIn) {
-                events.publishEvent(UserNotification(instance.userId, SteamLoginNeeded(bots.nameOf(instance))))
+                val notification = SteamLoginNeeded(bots.nameOf(instance))
+                events.publishEvent(UserNotification(instance.userId, notification, instance.id))
             }
         }
         if (state.signedIn) {

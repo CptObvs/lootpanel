@@ -10,8 +10,11 @@ interface PushService {
 
     fun unsubscribe(userId: String, endpoint: String)
 
-    /** Returns the number of browsers that were reached. */
-    fun send(userId: String, notification: Notification): Int
+    /** Whether any browser of the user shows notifications. */
+    fun isOn(userId: String): Boolean
+
+    /** Returns the number of browsers that were reached. A click opens the [path] of the web app. */
+    fun send(userId: String, notification: Notification, path: String): Int
 
     /** Send a test message and fail if no browser is reached. */
     fun sendTest(userId: String)

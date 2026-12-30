@@ -25,6 +25,18 @@ class NotificationServiceImpl(
         users.findLockedById(userId)!!.discordWebhook = url
     }
 
+    override fun muted(userId: String) = users.findByIdOrNull(userId)!!.mutedNotifications.toSet()
+
+    @Transactional
+    override fun mute(userId: String, kinds: Set<NotificationKind>) {
+        users.findLockedById(userId)!!.mutedNotifications = kinds.toList()
+    }
+
+    override fun reaches(userId: String, kind: NotificationKind): Boolean {
+        val user = users.findByIdOrNull(userId) ?: return false
+        return !user.blocked && user.wants(kind) && (user.discordWebhook != null || push.isOn(userId))
+    }
+
     override fun sendTest(userId: String) {
         val webhook =
             users.findByIdOrNull(userId)?.discordWebhook ?: throw ConflictException("No Discord webhook is set")
@@ -36,16 +48,20 @@ class NotificationServiceImpl(
     @Async
     @EventListener
     fun onNotification(event: UserNotification) {
-        users.findByIdOrNull(event.userId)?.let { notify(it, event.notification) }
+        users.findByIdOrNull(event.userId)?.takeUnless(User::blocked)
+            ?.let { notify(it, event.notification, "/instances/${event.instanceId}") }
     }
 
     @Async
     @EventListener
     fun onNotification(event: StaffNotification) =
-        users.findByRoleInAndBlockedFalse(UserRole.having(event.permission)).forEach { notify(it, event.notification) }
+        users.findByRoleInAndBlockedFalse(UserRole.having(event.permission)).forEach {
+            notify(it, event.notification, "/admin")
+        }
 
-    private fun notify(user: User, notification: Notification) {
-        push.send(user.id, notification)
+    private fun notify(user: User, notification: Notification, path: String) {
+        if (notification.kind?.let(user::wants) == false) return
+        push.send(user.id, notification, path)
         val webhook = user.discordWebhook ?: return
         if (!discord.send(webhook, notification.text)) logger.warn("Could not notify user {} on Discord", user.id)
     }

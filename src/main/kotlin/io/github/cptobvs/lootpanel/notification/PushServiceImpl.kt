@@ -32,19 +32,26 @@ class PushServiceImpl(
 
     override fun unsubscribe(userId: String, endpoint: String) = subscriptions.delete(userId, endpoint)
 
-    override fun send(userId: String, notification: Notification): Int =
-        subscriptions.findAll(userId).count { send(userId, it, notification) }
+    override fun isOn(userId: String) = subscriptions.findAll(userId).isNotEmpty()
+
+    override fun send(userId: String, notification: Notification, path: String): Int =
+        subscriptions.findAll(userId).count { send(userId, it, notification, path) }
 
     override fun sendTest(userId: String) {
-        if (send(userId, TestNotification) == 0) throw BadGatewayException("No browser could be reached")
+        if (send(userId, TestNotification, "/settings") == 0) throw BadGatewayException("No browser could be reached")
     }
 
-    private fun send(userId: String, subscription: PushSubscription, notification: Notification): Boolean {
+    private fun send(
+        userId: String,
+        subscription: PushSubscription,
+        notification: Notification,
+        path: String,
+    ): Boolean {
         val text = when (subscription.language) {
             PushLanguage.DE -> notification.german
             PushLanguage.EN -> notification.text
         }
-        val message = json.writeValueAsBytes(mapOf("text" to text.take(MAX_LENGTH)))
+        val message = json.writeValueAsBytes(mapOf("text" to text.take(MAX_LENGTH), "path" to path))
         return when (client.send(subscription, message)) {
             PushResult.SENT -> {
                 true

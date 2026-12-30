@@ -16,6 +16,8 @@ interface InstanceRepository : JpaRepository<Instance, String> {
 
     fun findByUserIdOrderByCreatedAt(userId: String): List<Instance>
 
+    fun findByType(type: String): List<Instance>
+
     fun findByStatus(status: InstanceStatus): List<Instance>
 
     fun findByStatusAndWaitsForDropsTrue(status: InstanceStatus): List<Instance>

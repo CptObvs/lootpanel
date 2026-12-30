@@ -3,6 +3,7 @@ package io.github.cptobvs.lootpanel.bot
 import io.github.cptobvs.lootpanel.config.AppProperties
 import io.github.cptobvs.lootpanel.instance.ClaimSettings
 import io.github.cptobvs.lootpanel.instance.Instance
+import io.github.cptobvs.lootpanel.notification.NotificationKind
 import io.github.cptobvs.lootpanel.settings.SettingsService
 import io.github.cptobvs.lootpanel.user.UserRepository
 import org.springframework.data.repository.findByIdOrNull
@@ -37,11 +38,14 @@ class GamesBot(
         put("EG_MOBILE", platforms.isNotEmpty().toString())
         if (platforms.isNotEmpty()) put("EG_MOBILE_PLATFORMS", platforms.joinToString(","))
         put("VNC_LOGIN_TIMEOUT", Duration.ofMinutes(wanted.loginMinutes.toLong()).toSeconds().toString())
-        put("NOTIFY_LOGIN_REQUEST", wanted.loginMessages.toString())
+        val owner = users.findByIdOrNull(instance.userId)
+        val wantsLogins = wanted.loginMessages && owner?.wants(NotificationKind.LOGINS) == true
+        put("NOTIFY_LOGIN_REQUEST", wantsLogins.toString())
+        put("NOTIFY_ERRORS", (owner?.wants(NotificationKind.BOTS) == true).toString())
         // LootPanel updates the image and reports claimed games itself.
         put("NOTIFY_UPDATES", "false")
         put("NOTIFY_SUMMARY", "false")
-        users.findByIdOrNull(instance.userId)?.discordWebhook?.let { put("DISCORD_WEBHOOK", it) }
+        owner?.discordWebhook?.let { put("DISCORD_WEBHOOK", it) }
     }
 
     /** Instead of the bot, only its browser with the login page of a store. The bot finds the login there later. */
@@ -97,6 +101,8 @@ class GamesBot(
             "--disable-dev-shm-usage",
             "--window-size=1280,720",
             "--lang=en-US",
+            // Without a graphics card there is no WebGL otherwise, and Epic refuses even correct captchas then.
+            "--ignore-gpu-blocklist",
         )
     }
 }

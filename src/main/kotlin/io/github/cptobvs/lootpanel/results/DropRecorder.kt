@@ -23,7 +23,8 @@ class DropRecorder(
         val news = claimed.filter { it.claimedAt > Instant.EPOCH && it.claimedAt < now + NEWS_AGE }
             .filter { drops.add(instance.id, it) && it.claimedAt > oldest }
         if (news.isNotEmpty()) {
-            events.publishEvent(UserNotification(instance.userId, DropsClaimed(news.map(ClaimedDrop::reward))))
+            val notification = DropsClaimed(news.map(ClaimedDrop::reward))
+            events.publishEvent(UserNotification(instance.userId, notification, instance.id))
         }
     }
 

@@ -31,9 +31,11 @@ Jeder stellt seinen Bot selbst ein:
 - **Pro Store:** DLCs bei Steam, Epic und Microsoft, Handyspiele für Android und iOS bei Epic. Steam lässt sich auf die Aktionen beschränken, die GamerPower listet. DLCs, zu denen das Hauptspiel fehlt, überspringt der Bot bei Steam und Epic. Ist das Hauptspiel bei Steam kostenlos, holt er es mit.
 - **Login:** wie lange der Bot wartet und ob er sich dafür auf Discord meldet.
 
-Änderungen gelten ab dem nächsten Start des Bots. Bei Steam holt er nur Bezahlspiele, die gerade zu 100 % reduziert sind. Codes, zum Beispiel von Prime Gaming, stehen in der Liste und lassen sich als eingelöst abhaken.
+Worüber LootPanel jemanden benachrichtigt, stellt jeder unter „Einstellungen“ ein. Das gilt für Push und Discord. Was der Games Claimer selbst an Discord schickt, folgt erst nach seinem nächsten Start.
 
-Fragt ein Store beim Abholen nach einem Captcha, zeigt das Panel „Captcha lösen“ an und öffnet das Browserfenster des Bots. Epic lehnt die Lösung dort manchmal ab. Dann hilft „Bei Epic abholen“ auf der Seite „Bots“: Der Link öffnet die Kasse mit allen Gratisspielen im eigenen Browser. `DOCKER_TIMEZONE` muss zur Zeitzone des Internetanschlusses passen. Automatisiertes Abholen kann gegen die Nutzungsbedingungen der Stores verstoßen, das Risiko trägt der Account.
+Änderungen gelten ab dem nächsten Start des Bots. Bei Steam holt er nur Bezahlspiele, die gerade zu 100 % reduziert sind. Codes, zum Beispiel von Prime Gaming, stehen in der Liste und lassen sich als eingelöst abhaken. An jeden Code, der nach drei Tagen noch offen ist, erinnert LootPanel einmal um 18 Uhr.
+
+Fragt ein Store beim Abholen nach einem Captcha, zeigt das Panel „Captcha lösen“ an und öffnet das Browserfenster des Bots. Epic lehnt die Lösung dort manchmal ab, vor allem bei Servern in Rechenzentren, auch wenn sie stimmt. Dann hilft „Bei Epic abholen“ auf der Seite „Bots“: Der Link öffnet die Kasse mit allen Gratisspielen im eigenen Browser. `DOCKER_TIMEZONE` muss zur Zeitzone des Internetanschlusses passen. Automatisiertes Abholen kann gegen die Nutzungsbedingungen der Stores verstoßen, das Risiko trägt der Account.
 
 ## Admin-Bereich
 

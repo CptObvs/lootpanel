@@ -30,8 +30,8 @@ class GiveawaysTest {
     private val server = MockRestServiceServer.bindTo(builder).build()
     private val giveaways = Giveaways(clock, builder)
 
-    private fun entry(title: String, end: String = "N/A", url: String = "https://www.gamerpower.com/open/a-1") =
-        """{"title": "$title", "worth": "N/A", "platforms": "PC", "end_date": "$end", "open_giveaway_url": "$url"}"""
+    private fun entry(title: String, end: String = "N/A", url: String = URL, type: String = "Game") =
+        """{"title": "$title", "type": "$type", "worth": "N/A", "platforms": "PC", "end_date": "$end", "open_giveaway_url": "$url"}"""
 
     private fun answer(vararg entries: String) {
         val list = entries.joinToString(",", "[", "]")
@@ -41,8 +41,10 @@ class GiveawaysTest {
     @Test
     fun `reads what the stores give away`() {
         answer(
-            """{"title": "Fish &amp; Ships (Epic Games) Giveaway", "worth": "$24.99", "platforms": "PC, Epic Games Store",
+            """{"title": "Fish &amp; Ships (Epic Games) Giveaway", "type": "Game", "worth": "$24.99", "platforms": "PC, Epic Games Store",
                 "end_date": "2026-01-12 23:59:00", "open_giveaway_url": "https://www.gamerpower.com/open/fish-ships"}""",
+            entry("Hat Key Giveaway", type = "DLC"),
+            entry("Playtest", type = "Early Access"),
             entry("Moosburg (Steam) Key Giveaway"),
             entry("Over", end = "2026-01-08 23:59:00"),
             entry("No date", end = "soon"),
@@ -52,10 +54,12 @@ class GiveawaysTest {
         )
         val games = giveaways.all()
         val url = "https://www.gamerpower.com/open/fish-ships"
-        val fish = Giveaway("Fish & Ships", listOf("Epic Games Store"), "$24.99", LocalDate.parse("2026-01-12"), url)
+        val end = LocalDate.parse("2026-01-12")
+        val fish = Giveaway("Fish & Ships", GiveawayKind.GAME, listOf("Epic Games Store"), "$24.99", end, url)
         assertEquals(fish, games.first())
-        assertEquals(listOf("Fish & Ships", "Moosburg", "No date"), games.map(Giveaway::title))
-        assertEquals(listOf(null, null), games.drop(1).map(Giveaway::endsOn))
+        assertEquals(listOf("Fish & Ships", "Moosburg", "No date", "Hat"), games.map(Giveaway::title))
+        assertEquals(listOf(GiveawayKind.EXTRA), games.drop(3).map(Giveaway::kind))
+        assertEquals(listOf(null, null, null), games.drop(1).map(Giveaway::endsOn))
         assertEquals(games, giveaways.all()) // Asked twice, it would fail.
     }
 
@@ -74,5 +78,9 @@ class GiveawaysTest {
         assertEquals(1, giveaways.all().size)
         now += Duration.ofHours(1)
         assertEquals(emptyList(), giveaways.all())
+    }
+
+    private companion object {
+        const val URL = "https://www.gamerpower.com/open/a-1"
     }
 }

@@ -10,6 +10,7 @@ import io.github.cptobvs.lootpanel.docker.ContainerPhase
 import io.github.cptobvs.lootpanel.docker.ContainerState
 import io.github.cptobvs.lootpanel.docker.LocalImage
 import io.github.cptobvs.lootpanel.eventually
+import io.github.cptobvs.lootpanel.results.CodeReminder
 import io.github.cptobvs.lootpanel.settings.SettingsService
 import io.github.cptobvs.lootpanel.user.User
 import io.github.cptobvs.lootpanel.user.UserRole
@@ -47,6 +48,8 @@ class InstanceTest : IntegrationTest() {
     @Autowired private lateinit var settings: SettingsService
 
     @Autowired private lateinit var monitor: InstanceMonitor
+
+    @Autowired private lateinit var codeReminder: CodeReminder
 
     @Autowired private lateinit var pointsBot: TwitchPointsBot
 
@@ -208,10 +211,12 @@ class InstanceTest : IntegrationTest() {
             "EG_MOBILE" to "true",
             "EG_MOBILE_PLATFORMS" to "android,ios",
             "VNC_LOGIN_TIMEOUT" to "1800",
+            "NOTIFY_ERRORS" to "true",
             "DISCORD_WEBHOOK" to webhook,
         )
         assertEquals(expected, environment().filterKeys { it in expected })
 
+        put("/account/notifications", user, """{"muted": ["bots"]}""")
         val changes = """{"claim_settings": {"daily_at": "18:05", "steam_dlcs": true, "steam_search": false,
             "epic_dlcs": false, "epic_android": false, "epic_ios": true, "microsoft_dlcs": false, "login_minutes": 5, "login_messages": false}}"""
         patch("/instances/${bot.id}", user, changes).andExpect {
@@ -232,6 +237,7 @@ class InstanceTest : IntegrationTest() {
             "EG_MOBILE_PLATFORMS" to "ios",
             "VNC_LOGIN_TIMEOUT" to "300",
             "NOTIFY_LOGIN_REQUEST" to "false",
+            "NOTIFY_ERRORS" to "false",
         )
         assertEquals(changed, environment().filterKeys { it in changed })
 
@@ -723,6 +729,7 @@ class InstanceTest : IntegrationTest() {
         val command = docker.specs.getValue(bot.containerName).command
         assertEquals("https://store.steampowered.com/login/", command.last())
         assertTrue("--user-data-dir=/fgc/data/browser/steam" in command)
+        assertTrue("--ignore-gpu-blocklist" in command)
 
         post("/instances/${bot.id}/login/confirm", user).andExpect {
             jsonPath("$.store_logins[0].store") { value("steam") }
@@ -841,6 +848,30 @@ class InstanceTest : IntegrationTest() {
 
         put(path, user, """{"code": "XYZ", "redeemed": true}""").andExpect { status { isNotFound() } }
         put(path, createUser("eve"), """{"code": "ABC", "redeemed": true}""").andExpect { status { isNotFound() } }
+    }
+
+    @Test
+    fun `reminds once of codes that wait for days`() {
+        enableDiscord()
+        val bot = createGamesBot()
+        val now = LocalDateTime.now(ZoneOffset.UTC).toString().replace('T', ' ')
+        val codes = (1..7).map {
+            "'prime', 'me', 'Game $it', 'claimed', '2020-01-0$it 12:00:00', NULL, 'CODE$it', NULL"
+        }
+        saveGames(
+            bot,
+            "'prime', 'me', 'New', 'claimed', '$now', NULL, 'NEW', NULL",
+            "'prime', 'me', 'By the bot', 'claimed and redeemed', '2020-01-01 12:00:00', NULL, 'DEF', NULL",
+            "'steam', 'me', 'No code', 'claimed', '2020-01-01 12:00:00', NULL, NULL, NULL",
+            *codes.toTypedArray(),
+        )
+        put("/instances/${bot.id}/redeemed-codes", user, """{"code": "CODE7", "redeemed": true}""")
+        put("/account/notifications", user, """{"muted": ["codes"]}""")
+        codeReminder.remind()
+        put("/account/notifications", user, """{"muted": []}""")
+        repeat(2) { codeReminder.remind() }
+        val text = "🎟️ Not redeemed yet: Game 6, Game 5, Game 4, Game 3, Game 2, 1 more. LootPanel has the codes."
+        eventually { assertEquals(listOf(text), discord.messages) }
     }
 
     @Test

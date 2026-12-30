@@ -104,7 +104,8 @@ Beim ersten Einsatz auf dem Server prüfen:
 - [ ] Ein Drop, den der Punkte-Miner abholt, in der Liste des Bots
 - [ ] Login im Drops-Miner und ein abgeholter Drop in der Liste
 - [ ] Kick-Login mit der Handy-App und mit Token, danach die Vorschläge bei den Spielen und ein abgeholter Drop
-- [ ] Steam-Login mit QR-Code, danach die Spieleliste, Pausieren und eine abgeholte Karte
+- [x] Steam-Login mit QR-Code und eine abgeholte Karte
+- [ ] Pausieren des Steam-Bots
 - [ ] Logins bei den Stores des Games Claimers und ein abgeholtes Spiel
 - [ ] DLCs und Handyspiele im Games Claimer
 - [ ] Discord-Nachricht

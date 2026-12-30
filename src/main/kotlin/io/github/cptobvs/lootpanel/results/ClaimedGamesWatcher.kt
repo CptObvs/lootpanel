@@ -26,7 +26,7 @@ class ClaimedGamesWatcher(
             .filter { it.state == GameState.CLAIMED && it.time?.isAfter(oldest) == true }
             .filter { claimedGames.add(instance.id, it.store, it.title) }
         if (news.isNotEmpty()) {
-            events.publishEvent(UserNotification(instance.userId, GamesClaimed(news.map { it.title })))
+            events.publishEvent(UserNotification(instance.userId, GamesClaimed(news.map { it.title }), instance.id))
         }
     }
 

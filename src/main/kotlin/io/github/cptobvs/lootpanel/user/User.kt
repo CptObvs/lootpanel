@@ -1,6 +1,7 @@
 package io.github.cptobvs.lootpanel.user
 
 import io.github.cptobvs.lootpanel.common.BaseEntity
+import io.github.cptobvs.lootpanel.notification.NotificationKind
 import jakarta.persistence.Entity
 import jakarta.persistence.EnumType
 import jakarta.persistence.Enumerated
@@ -25,10 +26,15 @@ class User(
     var tokenVersion: Int = 0
     var discordWebhook: String? = null
 
+    @Enumerated(EnumType.STRING)
+    var mutedNotifications: List<NotificationKind> = emptyList()
+
     /** Null for users who have not come back since it is recorded. */
     var lastSeenAt: Instant? = null
 
     fun can(permission: Permission) = permission in role.permissions
+
+    fun wants(kind: NotificationKind) = kind !in mutedNotifications
 
     fun rename(name: String) {
         username = name
