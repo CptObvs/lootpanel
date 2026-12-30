@@ -1,6 +1,6 @@
 package io.github.cptobvs.lootpanel.mine
 
-/** The treasure mine, a game to click and wait. Every answer contains the work of the helpers until now. */
+/** The mine, a game to click and wait. Every answer contains the work of the helpers until now. */
 interface MineService {
     /** @param hits those since the last call, 0 to only look */
     fun dig(userId: String, hits: Int): MineResponse
@@ -14,7 +14,13 @@ interface MineService {
     fun catchDrop(userId: String): MineResponse
 
     /** From the shop. Fails without helpers, because it is worth as much as their work. */
-    fun findVein(userId: String): MineResponse
+    fun buyVein(userId: String, price: Long): MineResponse
+
+    /** How many more coins the pinned bot of the user earns in an hour. */
+    fun partnerCoins(userId: String): Long
+
+    /** Pays coins to dig in the shaft of all users. */
+    fun digShared(userId: String, coins: Long): MineResponse
 
     /** Leaves everything behind for stars. */
     fun moveOn(userId: String): MineResponse

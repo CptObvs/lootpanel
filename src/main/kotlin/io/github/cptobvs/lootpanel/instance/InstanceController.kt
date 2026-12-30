@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PatchMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
+import org.springframework.web.bind.annotation.PutMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.ResponseStatus
@@ -83,6 +84,14 @@ class InstanceController(private val instances: InstanceService) {
         @PathVariable id: String,
         @AuthenticationPrincipal user: CurrentUser,
     ) = instances.extend(id, user)
+
+    /** Put the bot at the top of its owner's list, instead of the one before. */
+    @PutMapping("/{id}/pin")
+    fun pinInstance(
+        @PathVariable id: String,
+        @AuthenticationPrincipal user: CurrentUser,
+        @RequestBody request: PinRequest,
+    ) = instances.pin(id, user, request.pinned)
 
     /** Open the login page of a store in the bot's browser. The bot itself continues with the next start or restart. */
     @PostMapping("/{id}/login")

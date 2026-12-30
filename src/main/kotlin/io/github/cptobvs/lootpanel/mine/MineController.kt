@@ -43,6 +43,13 @@ class MineController(private val mine: MineService) {
         @AuthenticationPrincipal user: CurrentUser,
     ) = mine.catchDrop(user.id)
 
+    /** Digs in the shaft of all users, a metre for each coin. */
+    @PostMapping("/shared")
+    fun digShared(
+        @AuthenticationPrincipal user: CurrentUser,
+        @Valid @RequestBody request: SharedDigRequest,
+    ) = mine.digShared(user.id, request.coins)
+
     @PostMapping("/move-on")
     fun moveOn(
         @AuthenticationPrincipal user: CurrentUser,

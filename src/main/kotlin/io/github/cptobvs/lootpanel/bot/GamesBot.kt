@@ -26,19 +26,13 @@ class GamesBot(
 
     override fun environment(instance: Instance) = buildMap {
         val wanted = instance.claimSettings ?: ClaimSettings()
-        // The bot can wait long for a captcha of Epic, and the other stores would wait with it.
-        val stores = browserStores[instance].sortedBy { it == GameStore.EPIC }
-        put("STORES", stores.joinToString(",", transform = GameStore::value))
+        put("STORES", browserStores[instance].joinToString(",", transform = GameStore::value))
         putAll(schedule(wanted))
         // Each visit of a store can lead to a captcha.
         put("RUN_ON_STARTUP", (wanted.searchOnStart || instance.mustSearchOnStart).toString())
         put("STEAM_CLAIM_DLC", wanted.steamDlcs.toString())
         put("STEAM_SEARCH", wanted.steamSearch.toString())
-        put("EG_CLAIM_DLC", wanted.epicDlcs.toString())
         put("MS_CLAIM_DLC", wanted.microsoftDlcs.toString())
-        val platforms = listOfNotNull("android".takeIf { wanted.epicAndroid }, "ios".takeIf { wanted.epicIos })
-        put("EG_MOBILE", platforms.isNotEmpty().toString())
-        if (platforms.isNotEmpty()) put("EG_MOBILE_PLATFORMS", platforms.joinToString(","))
         put("VNC_LOGIN_TIMEOUT", Duration.ofMinutes(wanted.loginMinutes.toLong()).toSeconds().toString())
         // LootPanel tells the owner itself, wherever they want, and updates the image.
         listOf("LOGIN_REQUEST", "ERRORS", "UPDATES", "SUMMARY").forEach { put("NOTIFY_$it", "false") }
@@ -108,7 +102,7 @@ class GamesBot(
             "--disable-dev-shm-usage",
             "--window-size=1280,720",
             "--lang=en-US",
-            // Without a graphics card there is no WebGL otherwise, and Epic refuses even correct captchas then.
+            // Without a graphics card there is no WebGL otherwise, and stores may refuse even correct captchas then.
             "--ignore-gpu-blocklist",
         )
     }

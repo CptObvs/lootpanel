@@ -42,6 +42,9 @@ interface InstanceService {
     /** Let a running bot run for the full time again, counted from now. */
     fun extend(id: String, user: CurrentUser): InstanceResponse
 
+    /** Only for the owner, as one bot at most. Pinning another one releases the first. */
+    fun pin(id: String, user: CurrentUser, pinned: Boolean): InstanceResponse
+
     /** Open the login page of a store in the bot's browser. */
     fun openLogin(id: String, user: CurrentUser, store: GameStore): InstanceResponse
 

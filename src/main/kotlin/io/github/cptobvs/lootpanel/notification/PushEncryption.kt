@@ -6,8 +6,10 @@ import java.security.AlgorithmParameters
 import java.security.KeyFactory
 import java.security.KeyPair
 import java.security.KeyPairGenerator
+import java.security.PrivateKey
 import java.security.PublicKey
 import java.security.SecureRandom
+import java.security.Signature
 import java.security.interfaces.ECPublicKey
 import java.security.spec.ECGenParameterSpec
 import java.security.spec.ECParameterSpec
@@ -90,6 +92,17 @@ object PushEncryption {
         val x = BigInteger(1, bytes.copyOfRange(1, 1 + COORDINATE_BYTES))
         val y = BigInteger(1, bytes.copyOfRange(1 + COORDINATE_BYTES, 1 + 2 * COORDINATE_BYTES))
         return KeyFactory.getInstance("EC").generatePublic(ECPublicKeySpec(ECPoint(x, y), curve))
+    }
+
+    /** A web token (JWT) from the JSON of its two parts, signed with ES256. */
+    fun signToken(header: String, claims: String, key: PrivateKey): String {
+        val content = listOf(header, claims).joinToString(".") { encode(it.toByteArray()) }
+        val signature = Signature.getInstance("SHA256withECDSAinP1363Format").run {
+            initSign(key)
+            update(content.toByteArray())
+            sign()
+        }
+        return "$content.${encode(signature)}"
     }
 
     fun encode(bytes: ByteArray): String = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes)

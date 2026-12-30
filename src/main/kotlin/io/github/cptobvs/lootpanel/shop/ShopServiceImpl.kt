@@ -21,12 +21,14 @@ import io.github.cptobvs.lootpanel.user.Flair
 import io.github.cptobvs.lootpanel.user.NameColor
 import io.github.cptobvs.lootpanel.user.Permission
 import io.github.cptobvs.lootpanel.user.User
+import io.github.cptobvs.lootpanel.user.UserBadge
 import io.github.cptobvs.lootpanel.user.UserRepository
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.data.repository.findByIdOrNull
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.time.Clock
+import java.time.Duration
 import java.util.UUID
 
 @Service
@@ -142,11 +144,12 @@ class ShopServiceImpl(
 
     @Transactional
     override fun buyFlair(userId: String, flair: Flair) {
+        val price = flair.price ?: throw BadRequestException(NOT_FOR_SALE)
         val user = users.findLockedById(userId)!!
         if (!shop.addFlair(userId, flair)) throw ConflictException("You already have this")
         user.flair = flair
         users.flush()
-        coins.spend(userId, CoinSource.SHOP, flair.price)
+        coins.spend(userId, CoinSource.SHOP, price)
         events.publishEvent(LootChanged)
     }
 
@@ -159,11 +162,12 @@ class ShopServiceImpl(
 
     @Transactional
     override fun buyNameColor(userId: String, color: NameColor) {
+        val price = color.price ?: throw BadRequestException(NOT_FOR_SALE)
         val user = users.findLockedById(userId)!!
         if (!shop.addNameColor(userId, color)) throw ConflictException("You already have this")
         user.nameColor = color
         users.flush()
-        coins.spend(userId, CoinSource.SHOP, color.price)
+        coins.spend(userId, CoinSource.SHOP, price)
         events.publishEvent(LootChanged)
     }
 
@@ -176,10 +180,12 @@ class ShopServiceImpl(
 
     @Transactional
     override fun buyExtra(userId: String, request: BuyExtraRequest) {
-        // The mine is always locked before the coins.
+        // The mine is always locked before the coins, and the shaft of all users after them.
         if (request.extra == ShopExtra.GOLD_VEIN) {
-            val _ = mine.findVein(userId)
+            val _ = mine.buyVein(userId, request.extra.price)
+            return
         }
+        if (request.extra == ShopExtra.BADGE) wearBadge(userId, request.badge)
         coins.spend(userId, CoinSource.SHOP, request.extra.price)
         when (request.extra) {
             ShopExtra.STREAK_SHIELD -> {
@@ -188,7 +194,7 @@ class ShopServiceImpl(
                 }
             }
 
-            ShopExtra.GOLD_VEIN -> {}
+            ShopExtra.GOLD_VEIN, ShopExtra.BADGE -> {}
 
             ShopExtra.MEGAPHONE -> {
                 val message = request.message?.takeIf(String::isNotBlank)
@@ -196,6 +202,15 @@ class ShopServiceImpl(
                 val _ = chat.send(userId, message, loud = true)
             }
         }
+    }
+
+    /** A new one takes the place of the one before. */
+    private fun wearBadge(userId: String, badge: UserBadge?) {
+        val user = users.findLockedById(userId)!!
+        user.badge = badge ?: throw BadRequestException("badge: must not be null")
+        user.badgeUntil = clock.instant() + BADGE_LASTS
+        users.flush()
+        events.publishEvent(LootChanged)
     }
 
     @Transactional(readOnly = true)
@@ -281,6 +296,8 @@ class ShopServiceImpl(
 
     private companion object {
         const val GONE = "This is no longer in the shop"
+        const val NOT_FOR_SALE = "This is only found in the mine"
+        val BADGE_LASTS: Duration = Duration.ofDays(1)
         const val MAX_OFFERS = 10
         const val MAX_SHIELDS = 3
         const val SHOWN_PURCHASES = 50

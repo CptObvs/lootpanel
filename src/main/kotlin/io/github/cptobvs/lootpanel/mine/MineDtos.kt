@@ -7,6 +7,7 @@ import jakarta.validation.constraints.Min
 
 private const val MAX_HITS = 1_000L
 private const val MAX_AT_ONCE = 10L
+private const val MAX_COINS = 1_000L
 
 data class DigRequest(
     @field:Min(0) @field:Max(MAX_HITS) val hits: Int,
@@ -17,16 +18,24 @@ data class HelperRequest(
     @field:Min(1) @field:Max(MAX_AT_ONCE) val count: Int,
 )
 
+data class SharedDigRequest(
+    @field:Min(1) @field:Max(MAX_COINS) val coins: Long,
+)
+
 data class PerkRequest(val perk: MinePerk)
 
 /**
  * @property hardness how much damage opens the chest
+ * @property vault whether the chest is harder and contains more
+ * @property critical how many times a critical hit counts
  * @property hitPower damage and gold of one hit
- * @property combo every how many hits one counts ten times
+ * @property combo every how many hits one is critical
  * @property comboHits how many of them are done
  * @property dropInSeconds when the next drop comes down, negative if it is there
  * @property stars those that are not spent yet
  * @property starsNow how many moving on would bring, 0 while it is too early
+ * @property record the last chest of the deepest mine that is open
+ * @property factors what makes the helpers faster
  * @property bots how many bots of the user make the helpers faster
  * @property coins the balance
  * @property away what the helpers did since the last visit, null after a short time
@@ -38,6 +47,8 @@ data class MineResponse(
     val depth: Int,
     val progress: Double,
     val hardness: Double,
+    val vault: Boolean,
+    val critical: Int,
     val combo: Int,
     val comboHits: Int,
     val dropInSeconds: Double,
@@ -49,12 +60,36 @@ data class MineResponse(
     val starsNow: Int,
     val exitDepth: Int,
     val perks: List<PerkResponse>,
+    val record: Int,
+    val rewards: List<MineRewardResponse>,
+    val stats: MineStats,
+    val factors: MineFactors,
     val bots: Int,
     val coins: Long,
     val coinsToday: Long,
     val coinsPerDay: Long,
     val away: AwayResponse?,
     val best: List<MineScore>,
+    val shared: SharedShaftResponse,
+)
+
+/**
+ * What all users dig together.
+ *
+ * @property goal how many metres this layer has
+ * @property own how many of them are from this user
+ * @property coins what each helper gets for the layer, next to [stars]
+ * @property finished how many layers the user has just been rewarded for
+ */
+data class SharedShaftResponse(
+    val layer: Int,
+    val metres: Long,
+    val goal: Long,
+    val own: Long,
+    val helpers: List<ShaftHelper>,
+    val coins: Long,
+    val stars: Int,
+    val finished: Int,
 )
 
 data class NextTool(val tool: MineTool, val price: Double)
@@ -69,8 +104,24 @@ data class HelperResponse(
     val nextMilestone: Int?,
 )
 
-/** @property price in stars, null at the highest level */
-data class PerkResponse(val perk: MinePerk, val level: Int, val price: Int?)
+/**
+ * @property price in stars, null at the highest level
+ * @property open whether the user has what comes before it
+ */
+data class PerkResponse(
+    val perk: MinePerk,
+    val branch: MineBranch,
+    val level: Int,
+    val levels: Int,
+    val price: Int?,
+    val open: Boolean,
+)
+
+/** @property chest which one to open for it */
+data class MineRewardResponse(val reward: MineReward, val chest: Int, val coins: Long)
+
+/** @property stars also counts for hits */
+data class MineFactors(val stars: Double, val bots: Double, val training: Double)
 
 data class AwayResponse(val gold: Double, val chests: Int)
 

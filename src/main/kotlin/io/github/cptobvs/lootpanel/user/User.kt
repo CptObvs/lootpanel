@@ -39,12 +39,19 @@ class User(
     @Enumerated(EnumType.STRING)
     var nameColor: NameColor? = null
 
+    /** For one day, see [badgeAt]. */
+    @Enumerated(EnumType.STRING)
+    var badge: UserBadge? = null
+    var badgeUntil: Instant? = null
+
     /** Null for users who have not come back since it is recorded. */
     var lastSeenAt: Instant? = null
 
     fun can(permission: Permission) = permission in role.permissions
 
     fun wants(kind: NotificationKind) = kind !in mutedNotifications
+
+    fun badgeAt(now: Instant) = badge?.takeIf { badgeUntil?.isAfter(now) == true }
 
     fun rename(name: String) {
         username = name

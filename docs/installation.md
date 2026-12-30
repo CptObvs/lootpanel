@@ -5,6 +5,7 @@
 Der normale Weg mit Docker Compose steht in der [README](../README.de.md#installation).
 
 - [Eigener Webserver](#eigener-webserver)
+- [Öffentliche Startseite](#öffentliche-startseite)
 - [Eigenes Netz für Docker](#eigenes-netz-für-docker)
 - [Eigener Nutzer auf dem Server](#eigener-nutzer-auf-dem-server)
 
@@ -45,6 +46,19 @@ location / {
     proxy_set_header Connection "upgrade";
 }
 ```
+
+## Öffentliche Startseite
+
+Standardmäßig sehen Fremde nur den Login, und Suchmaschinen lassen LootPanel aus. Mit der eigenen Adresse in der `.env`, ohne `/` am Ende, stellt sich LootPanel unter `/` (Englisch) und `/de` vor, und Google darf diese beiden Seiten finden:
+
+```bash
+PUBLIC_URL=https://panel.example.com
+```
+
+Dort können Fremde einen Zugang anfragen. Wer eingeloggt ist, landet weiter direkt bei seinen Bots.
+
+- **Impressum und Datenschutzerklärung sind deine Aufgabe.** LootPanel verlinkt sie nur. Lege sie als `impressum.html` und `datenschutz.html` in den Ordner `legal` neben der `compose.yaml`. Fehlt eine Datei, führt ihr Link ins Leere (404).
+- **Fremde nur über die Freischaltung hereinlassen**, nicht mit einem öffentlichen Einladungscode. Ein Admin sollte jede Anfrage prüfen: Die Bots erreichen alles, was der Server erreicht, siehe [Sicherheit](sicherheit.md).
 
 ## Eigenes Netz für Docker
 

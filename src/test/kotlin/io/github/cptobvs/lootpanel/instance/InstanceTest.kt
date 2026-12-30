@@ -184,7 +184,7 @@ class InstanceTest : IntegrationTest() {
             jsonPath("$.points_settings.bet_strategy") { value("high_odds") }
         }
         val changed = pointsBot.renderScript(reload(bot))
-        assertContains(changed, "Priority.DROPS, Priority.SUBSCRIBED, Priority.POINTS_ASCENDING]")
+        assertContains(changed, """DROPS", "SUBSCRIBED", "POINTS_ASCENDING""")
         assertContains(changed, "chat=ChatPresence.NEVER")
         assertContains(changed, "make_predictions=True")
         assertContains(changed, "strategy=Strategy.HIGH_ODDS")
@@ -214,8 +214,6 @@ class InstanceTest : IntegrationTest() {
             "RUN_ON_STARTUP" to "true",
             "STEAM_CLAIM_DLC" to "false",
             "STEAM_SEARCH" to "true",
-            "EG_MOBILE" to "true",
-            "EG_MOBILE_PLATFORMS" to "android,ios",
             "VNC_LOGIN_TIMEOUT" to "1800",
             "NOTIFY_LOGIN_REQUEST" to "false",
             "NOTIFY_ERRORS" to "false",
@@ -223,7 +221,7 @@ class InstanceTest : IntegrationTest() {
         assertEquals(expected, environment().filterKeys { it in expected })
 
         val changes = """{"claim_settings": {"daily_at": "18:05", "steam_dlcs": true, "steam_search": false,
-            "epic_dlcs": false, "epic_android": false, "epic_ios": true, "microsoft_dlcs": false, "login_minutes": 5}}"""
+            "epic_android": false, "epic_ios": true, "microsoft_dlcs": false, "login_minutes": 5}}"""
         patch("/instances/${bot.id}", user, changes).andExpect {
             jsonPath("$.claim_settings.daily_at") { value("18:05") }
             jsonPath("$.restart_required") { value(true) }
@@ -236,10 +234,7 @@ class InstanceTest : IntegrationTest() {
             "SCHEDULER_TIMEZONE" to "Europe/Berlin",
             "STEAM_CLAIM_DLC" to "true",
             "STEAM_SEARCH" to "false",
-            "EG_CLAIM_DLC" to "false",
             "MS_CLAIM_DLC" to "false",
-            "EG_MOBILE" to "true",
-            "EG_MOBILE_PLATFORMS" to "ios",
             "VNC_LOGIN_TIMEOUT" to "300",
         )
         assertEquals(changed, environment().filterKeys { it in changed })
@@ -259,7 +254,7 @@ class InstanceTest : IntegrationTest() {
                 "/instances/${bot.id}",
                 user,
                 """{"claim_settings": {$settings, "steam_dlcs": false, "steam_search": true,
-                "epic_dlcs": false, "epic_android": false, "epic_ios": false, "microsoft_dlcs": false,
+                "epic_android": false, "epic_ios": false, "microsoft_dlcs": false,
                 "login_minutes": 30}}""",
             )
         choose(""""interval_hours": 11""").andExpect { status { isBadRequest() } }
@@ -599,6 +594,19 @@ class InstanceTest : IntegrationTest() {
     }
 
     @Test
+    fun `only one bot of a user is pinned`() {
+        fun pin(id: String, by: User = user, pinned: Boolean = true) =
+            put("/instances/$id/pin", by, """{"pinned": $pinned}""")
+        val (first, second) = List(2) { createDropsBot() }
+        pin(first.id).andExpect { jsonPath("$.pinned") { value(true) } }
+        pin(second.id).andExpect { status { isOk() } }
+        assertEquals(listOf(false, true), listOf(first, second).map { reload(it).pinned })
+        pin(second.id, by = createUser("bob")).andExpect { status { isNotFound() } }
+        pin(second.id, by = createUser("boss", UserRole.ADMIN)).andExpect { status { isForbidden() } }
+        pin(second.id, pinned = false).andExpect { jsonPath("$.pinned") { value(false) } }
+    }
+
+    @Test
     fun `an unreachable daemon changes nothing`() {
         val bot = start(createDropsBot())
         docker.daemonError = "daemon is down"
@@ -643,6 +651,13 @@ class InstanceTest : IntegrationTest() {
         }
         eventually { assertContains(discord.messages.single(), "ABCD1234") }
 
+        // The old code has expired.
+        docker.output[bot.containerName] = listOf("enter this code: ABCD1234", "enter this code: WXYZ5678")
+        monitor.check()
+        get("/instances/${bot.id}", user).andExpect { jsonPath("$.activation_code") { value("WXYZ5678") } }
+        Thread.sleep(200)
+        assertEquals(1, discord.messages.size)
+
         docker.output[bot.containerName] = List(20) { "One (${it}k points) is Online!" }
         monitor.check()
         get("/instances/${bot.id}", user).andExpect { jsonPath("$.activation_code") { value(null) } }
@@ -682,14 +697,14 @@ class InstanceTest : IntegrationTest() {
     @Test
     fun `tells which store waits for a login`() {
         val created =
-            createBot("""{"miner_type": "GamesClaimer", "stores": ["epic", "prime", "microsoft", "steam"]}""")
-        // Otherwise the bot leaves Epic to LootPanel.
-        val bot = start(instances.save(created.apply { signedInStores = listOf(GameStore.EPIC) }))
-        assertEquals("prime,microsoft,steam,epic", docker.specs.getValue(bot.containerName).environment["STORES"])
+            createBot("""{"miner_type": "GamesClaimer", "stores": ["gog", "prime", "microsoft", "steam"]}""")
+        // Otherwise the bot leaves GOG to LootPanel.
+        val bot = start(instances.save(created.apply { signedInStores = listOf(GameStore.GOG) }))
+        assertEquals("gog,prime,microsoft,steam", docker.specs.getValue(bot.containerName).environment["STORES"])
         val run = listOf(
-            "INFO     Starting claiming run… Epic Games, Prime Gaming, Microsoft, Steam",
-            "INFO     [Epic] \uD83D\uDD13 Signed in as: m***",
-            "INFO     [Epic] No free games found to claim.",
+            "INFO     Starting claiming run… GOG, Prime Gaming, Microsoft, Steam",
+            "INFO     [GOG] \uD83D\uDD13 Signed in as: m***",
+            "INFO     [GOG] No free games found to claim.",
             "INFO     [Prime] Open http://localhost:7080/ to finish manually (waiting 1800s).",
         )
 
@@ -706,36 +721,36 @@ class InstanceTest : IntegrationTest() {
         }
 
         val polling = "[12/23/26 16:44:11] DEBUG    [Prime] Luna signed-in check: no account first name on the page"
-        shows("epic signed_in", "prime waiting", output = run + polling)
+        shows("gog signed_in", "prime waiting", output = run + polling)
         val captcha = run.take(2) + listOf(
-            "WARNING  [Epic] Epic is behind a Cloudflare / captcha human-check – requesting manual solve via VNC.",
-            "INFO     [Epic] Open http://localhost:7080/ to finish manually (waiting 1800s).",
+            "WARNING  [GOG] GOG is behind a Cloudflare / captcha human-check – requesting manual solve via VNC.",
+            "INFO     [GOG] Open http://localhost:7080/ to finish manually (waiting 1800s).",
             "INFO     Notification sent.",
-            "INFO     [Epic] Still waiting for you… 1740s left.",
+            "INFO     [GOG] Still waiting for you… 1740s left.",
         )
-        shows("epic captcha", output = captcha)
-        shows("epic signed_in", output = captcha + "INFO     [Epic] Claimed 'Game' successfully!")
+        shows("gog captcha", output = captcha)
+        shows("gog signed_in", output = captcha + "INFO     [GOG] Claimed 'Game' successfully!")
 
-        fun keeps(title: String) = "INFO     [Epic] '$title' waits for you in noVNC until 14:45 UTC: …"
+        fun keeps(title: String) = "INFO     [GOG] '$title' waits for you in noVNC until 14:45 UTC: …"
         val onlyKept = "INFO     Waiting for you in noVNC until 14:45 UTC: once you connect, …"
-        val kept = captcha + keeps("Don't") + keeps("Game") + "INFO     [Epic] Epic Games claimer finished."
-        shows("epic captcha", output = kept)
+        val kept = captcha + keeps("Don't") + keeps("Game") + "INFO     [GOG] GOG claimer finished."
+        shows("gog captcha", output = kept)
         val others = arrayOf("prime not_needed", "microsoft not_needed", "steam not_needed")
-        shows("epic captcha", *others, output = kept + onlyKept)
+        shows("gog captcha", *others, output = kept + onlyKept)
         val oneLeft =
             kept + onlyKept + "INFO     Nobody came for 'Don't' in noVNC, it waits for the next run." + onlyKept
-        shows("epic captcha", *others, output = oneLeft)
+        shows("gog captcha", *others, output = oneLeft)
         val nobodyCame =
             oneLeft + "INFO     Trying once more by itself before the giveaway ends, nobody came in noVNC for 'Game'."
-        shows("epic signed_in", *others, output = nobodyCame)
+        shows("gog signed_in", *others, output = nobodyCame)
         val userCame =
-            kept + onlyKept + "INFO     You opened noVNC, so Epic Games opens the checkout of 'Don't', 'Game' again."
-        shows("epic captcha", *others, output = userCame + "INFO     [Epic] Signed in as: m***")
-        shows("epic signed_in", *others, output = userCame + "INFO     [Epic] Epic Games claimer finished.")
+            kept + onlyKept + "INFO     You opened noVNC, so GOG opens the checkout of 'Don't', 'Game' again."
+        shows("gog captcha", *others, output = userCame + "INFO     [GOG] Signed in as: m***")
+        shows("gog signed_in", *others, output = userCame + "INFO     [GOG] GOG claimer finished.")
         val blocked =
-            captcha + "ERROR    [Epic] Aborting Epic Games flow due to login failure." +
+            captcha + "ERROR    [GOG] Aborting GOG flow due to login failure." +
                 "INFO     Claiming run complete."
-        shows("epic signed_in", *others, output = blocked)
+        shows("gog signed_in", *others, output = blocked)
         val finished = run + listOf(
             "ERROR    [Prime] Aborting Prime Gaming flow due to login failure.",
             "INFO     [Microsoft] Open http://localhost:7080/ to finish manually (waiting 1800s).",
@@ -743,8 +758,8 @@ class InstanceTest : IntegrationTest() {
             "INFO     [Steam] No free games found in the Steam store.",
             "INFO     Claiming run complete.",
         )
-        shows("epic signed_in", "prime missed", "microsoft signed_in", "steam not_needed", output = finished)
-        shows("epic signed_in", "microsoft signed_in", output = finished + run.first())
+        shows("gog signed_in", "prime missed", "microsoft signed_in", "steam not_needed", output = finished)
+        shows("gog signed_in", "microsoft signed_in", output = finished + run.first())
 
         post("/instances/${bot.id}/stop", user)
         eventually { assertEquals(InstanceStatus.STOPPED, reload(bot).status) }
@@ -753,10 +768,32 @@ class InstanceTest : IntegrationTest() {
     }
 
     @Test
+    fun `does not take a login that Steam has not confirmed for one`() {
+        val created = createBot("""{"miner_type": "GamesClaimer", "stores": ["steam", "prime"]}""")
+        // From before, when it counted as one.
+        val bot = start(instances.save(created.apply { signedInStores = listOf(GameStore.STEAM) }))
+        docker.output[bot.containerName] = listOf(
+            "INFO     Starting claiming run… Steam, Prime Gaming",
+            "WARNING  [Steam] Not signed in – redirecting to login page…",
+            "INFO     [Steam] Open http://localhost:7080/ to finish manually (waiting 1800s).",
+            "WARNING  [Steam] Could not verify login, continuing as unknown",
+            "INFO     [Prime] Signed in as: m***",
+        )
+        monitor.check()
+        get("/instances/${bot.id}", user).andExpect {
+            jsonPath("$.store_logins[0].store") { value("steam") }
+            jsonPath("$.store_logins[0].state") { value("missed") }
+        }
+        assertEquals(listOf(GameStore.PRIME), reload(bot).signedInStores)
+    }
+
+    @Test
     fun `opens the login page of a store instead of the bot`() {
         val bot = createGamesBot()
         post("/instances/${bot.id}/login", user, """{"store": "epic"}""").andExpect { status { isBadRequest() } }
         post("/instances/${bot.id}/login/confirm", user).andExpect { status { isConflict() } }
+        patch("/instances/${bot.id}", user, """{"stores": ["epic", "gog", "steam"]}""")
+        post("/instances/${bot.id}/login", user, """{"store": "epic"}""").andExpect { status { isBadRequest() } }
 
         post("/instances/${bot.id}/login", user, """{"store": "steam"}""").andExpect {
             status { isAccepted() }
@@ -843,8 +880,8 @@ class InstanceTest : IntegrationTest() {
             jsonPath("$[0].last_thirty_days.games") { value(1) }
             jsonPath("$[0].last_thirty_days.points") { value(50) }
             // Two games, and 2 for the 250 points of 2020. The 50 of today are not enough.
-            jsonPath("$[0].total.xp") { value(102) }
-            jsonPath("$[0].level.number") { value(2) }
+            jsonPath("$[0].total.xp") { value(82) }
+            jsonPath("$[0].level.number") { value(1) }
             jsonPath("$[0].stores") { value(1) }
         }
     }
@@ -885,6 +922,60 @@ class InstanceTest : IntegrationTest() {
 
         put(path, user, """{"code": "XYZ", "redeemed": true}""").andExpect { status { isNotFound() } }
         put(path, createUser("eve"), """{"code": "ABC", "redeemed": true}""").andExpect { status { isNotFound() } }
+    }
+
+    @Test
+    fun `links the pages for codes, but nothing else that the bot has written`() {
+        val bot = createGamesBot()
+
+        fun game(title: String, code: String, store: String, url: String = "") =
+            "'prime', 'me', '$title', 'claimed', " +
+                "'2020-01-01 12:00:00', NULL, '$code', '{\"external_store\": \"$store\", \"redeem_url\": \"$url\"}'"
+        val promo = "https://promo.legacygames.com/game-prime-deal/"
+        saveGames(
+            bot,
+            game("GOG", "AB12-CD34", "gog", "https://evil.test/"),
+            game("No code", "../evil", "gog"),
+            game("Legacy", "A", "legacy games", promo),
+            game("Other host", "B", "legacy games", "https://evillegacygames.com/"),
+            game("Hidden host", "C", "legacy games", "https://legacygames.com@evil.test/"),
+            game("Not encrypted", "D", "legacy games", "http://legacygames.com/"),
+            game("Script", "E", "legacy games", "javascript:alert(1)"),
+            game("Other store", "F", "epic games", promo),
+        )
+        val games = get("/instances/${bot.id}/games", user).andReturn().response.contentAsString
+        val links = JsonPath.read<List<Map<String, String?>>>(games, "$.games")
+            .filter { it["redeem_url"] != null }.associate { it["title"] to it["redeem_url"] }
+        assertEquals(mapOf<String?, String?>("GOG" to "https://www.gog.com/redeem/AB12-CD34", "Legacy" to promo), links)
+    }
+
+    @Test
+    fun `tells which new games still have a code to redeem`() {
+        enableDiscord()
+        // The bot redeems codes for Microsoft itself then.
+        val bot = start(createBot("""{"miner_type": "GamesClaimer", "stores": ["prime", "microsoft"]}"""))
+        val now = LocalDateTime.now(ZoneOffset.UTC).toString().replace('T', ' ')
+        saveGames(
+            bot,
+            "'prime', 'me', 'One', 'claimed', '$now', NULL, 'A', '{\"external_store\": \"xbox\"}'",
+            "'prime', 'me', 'Two', 'claimed', '$now', NULL, 'B', '{\"external_store\": \"gog\"}'",
+        )
+        monitor.check()
+        eventually { assertContains(discord.messages.single(), "🎟️ Redeem the code yourself: Two") }
+    }
+
+    @Test
+    fun `reminds earlier of codes that expire soon`() {
+        enableDiscord()
+        val bot = createGamesBot()
+        val time = LocalDateTime.now(ZoneOffset.UTC).minusDays(2).toString().replace('T', ' ')
+        saveGames(
+            bot,
+            "'prime', 'me', 'Soon', 'claimed', '$time', NULL, 'A', '{\"external_store\": \"legacy games\"}'",
+            "'prime', 'me', 'Later', 'claimed', '$time', NULL, 'B', '{\"external_store\": \"gog\"}'",
+        )
+        codeReminder.remind()
+        eventually { assertEquals(listOf("🎟️ Not redeemed yet: Soon. LootPanel has the codes."), discord.messages) }
     }
 
     @Test

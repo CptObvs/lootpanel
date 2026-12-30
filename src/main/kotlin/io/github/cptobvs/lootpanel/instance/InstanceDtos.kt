@@ -70,6 +70,8 @@ data class InstanceResponse(
     val lastError: String?,
     /** The bot is running but has crashed several times in a row. */
     val crashing: Boolean,
+    /** Since when a running points miner gets no points, although somebody is live. Null if all is well. */
+    val idleSince: Instant?,
     /** The bot has a web interface that can be opened now. */
     val hasWebUi: Boolean,
     val twitchUsername: String?,
@@ -77,6 +79,8 @@ data class InstanceResponse(
     val activationUrl: String?,
     /** Null for other types of bots, and until a running one has told it. */
     val kickLogin: KickLogin?,
+    /** A Twitch drops miner has no login. The user logs it in on its own web interface. */
+    val needsLogin: Boolean,
     val streamers: List<String>,
     /** Null for other types of bots, as are the settings, and until a running one has told it. */
     val steamState: SteamState?,
@@ -113,7 +117,11 @@ data class InstanceResponse(
     val lastStoppedAt: Instant?,
     /** When the bot stops by itself. Null for never. Not later than [lastStoppedAt] if it has done so. */
     val expiresAt: Instant?,
+    /** The one bot that its owner wants to see first. */
+    val pinned: Boolean,
 )
+
+data class PinRequest(val pinned: Boolean)
 
 /** @property count bots that are changing their state now */
 data class BulkResponse(val count: Int)

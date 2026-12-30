@@ -23,11 +23,9 @@ data class ClaimSettings(
     val steamDlcs: Boolean = false,
     /** Also look in Steam's own search, not only at the giveaways that GamerPower lists. */
     val steamSearch: Boolean = true,
-    /** Epic Games only hands out a DLC to owners of its game. */
-    val epicDlcs: Boolean = false,
     val epicAndroid: Boolean = true,
     val epicIos: Boolean = true,
-    /** Games of other publishers that cost nothing for a while. Only LootPanel itself claims them. */
+    /** Games of other publishers that cost nothing for a while. */
     val epicDiscounts: Boolean = false,
     val microsoftDlcs: Boolean = false,
     /** How long the bot waits for a login before it goes on to the next store. */

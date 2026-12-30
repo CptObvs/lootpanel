@@ -2,10 +2,12 @@ package io.github.cptobvs.lootpanel.coin
 
 import io.github.cptobvs.lootpanel.bot.BotType
 import io.github.cptobvs.lootpanel.common.BadGatewayException
+import io.github.cptobvs.lootpanel.instance.DropsLogins
 import io.github.cptobvs.lootpanel.instance.Instance
 import io.github.cptobvs.lootpanel.instance.InstanceRepository
 import io.github.cptobvs.lootpanel.instance.KickLogins
 import io.github.cptobvs.lootpanel.instance.TwitchActivations
+import io.github.cptobvs.lootpanel.mine.MineService
 import io.github.cptobvs.lootpanel.notification.DropsClaimed
 import io.github.cptobvs.lootpanel.notification.GamesClaimed
 import io.github.cptobvs.lootpanel.notification.UserNotification
@@ -23,8 +25,10 @@ class CoinEarnings(
     private val instances: InstanceRepository,
     private val activations: TwitchActivations,
     private val kickLogins: KickLogins,
+    private val dropsLogins: DropsLogins,
     private val drops: DropsReader,
     private val coins: Coins,
+    private val mine: MineService,
     private val clock: Clock,
 ) {
     @Scheduled(cron = "0 0 * * * *")
@@ -37,13 +41,17 @@ class CoinEarnings(
             coins.add(userId, CoinSource.BOTS, paid.size * PER_HOUR)
             coins.add(userId, CoinSource.SAVING, paid.count { it } * PER_HOUR)
         }
+        active.filter { it.pinned && !needsLogin(it) }.forEach {
+            coins.add(it.userId, CoinSource.BOTS, mine.partnerCoins(it.userId))
+        }
         // Nobody else watches what these bots claim.
         active.filter { it.type == BotType.TWITCH_DROPS }.forEach {
             coins.add(it.userId, CoinSource.LOOT, claimedLastHour(it) * DROP)
         }
     }
 
-    private fun needsLogin(bot: Instance) = activations[bot] != null || kickLogins[bot]?.signedIn == false
+    private fun needsLogin(bot: Instance) =
+        activations[bot] != null || kickLogins[bot]?.signedIn == false || dropsLogins.isMissing(bot)
 
     private fun claimedLastHour(bot: Instance): Int {
         val end = clock.instant().truncatedTo(ChronoUnit.HOURS)

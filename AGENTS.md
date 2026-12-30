@@ -55,11 +55,13 @@ openspec archive add-something      # nach dem Umsetzen, übernimmt die Specs
 
 **Neuer Store für den Games Claimer:** Konstante in `GameStore` mit dem Namen, den der Bot in `STORES` erwartet, dem aus seiner Ausgabe, der Login-Seite und dem Browserprofil. `StoreLogins` liest aus der Ausgabe, welcher Store auf den Login wartet. In der Oberfläche ein Eintrag in `stores.ts`.
 
+**Startseite für Fremde:** Zwei HTML-Dateien in `public/landing` der Weboberfläche, ausgeliefert vom `Caddyfile`, wenn `PUBLIC_URL` gesetzt ist. Platzhalter stehen in `[[ ]]`. Änderungen in beiden Sprachen nachziehen.
+
 **Eigener Abholer:** Er gehört zum Games Claimer. `BrowserStores` entscheidet, welche Stores dessen Container braucht, alle anderen übernimmt `StoreClaimer`, solange der Bot an ist. `EpicClient` und `GogClient` sprechen wie die Launcher der Stores, nichts davon ist dokumentiert. Schlägt einer fehl, erst die Antwort ansehen (geloggt werden nur Status und Gründe, nie Inhalte). Den Login bei Epic beginnt `requestCode`. Gibt Epic keinen Code heraus, bleibt der Weg über die Adresse. Captchas nie umgehen: Dann bekommt der Nutzer den Link. Ein neuer Store ist eine Klasse, die `OwnStore` umsetzt, sofern er einen Login für Programme hat, dazu `needsBrowser = false` in `GameStore` und `isDirect` in `stores.ts`.
 
-**Schatzgrube:** Preise und Werte stehen in `Mine`. Der Browser rechnet zwischen zwei Antworten mit (`mine-game.ts`), das letzte Wort hat der Server.
+**Tiefenrausch (`mine`):** Preise und Werte stehen in `Mine`. Der Browser rechnet zwischen zwei Antworten mit (`mine-game.ts`), das letzte Wort hat der Server. Ein neuer Skill ist eine Zeile in `MinePerk`, eine Belohnung eine in `MineReward`, dazu Name und Bild in der Oberfläche.
 
-**Etwas gibt Coins:** Wert in `CoinSource`, in der Oberfläche ein Name unter `casino.sources` in `i18n`. Abziehen nur mit `Coins.spend` in derselben Transaktion.
+**Etwas gibt Coins:** Wert in `CoinSource`, in der Oberfläche eine Zeile in `GROUPS` in `coin-panel.ts`. Abziehen nur mit `Coins.spend` in derselben Transaktion.
 
 **Neue Rolle (z. B. Support):** Zeile in `UserRole` mit ihren Rechten aus `Permission`. In der Oberfläche ihr Name unter `roles` in `i18n` und eine Auswahl in der Nutzerliste, die bisher nur zwischen Admin und Nutzer umschaltet. Der Code fragt immer nach Rechten (`user.can(…)`), nie nach Rollen.
 
@@ -113,6 +115,7 @@ Beim ersten Einsatz auf dem Server prüfen:
 - [x] Steam-Login mit QR-Code und eine abgeholte Karte
 - [ ] Pausieren des Steam-Bots
 - [ ] Ein Gratisspiel, das der Steam-Bot holt
+- [ ] Ein Sparziel, das erreicht wird, und die Meldung, wenn ein Punkte-Bot nichts bekommt
 - [ ] „Abos zuerst“ beim Punkte-Miner und die neuen Einstellungen des Kick-Miners
 - [ ] Logins bei den Stores des Games Claimers und ein abgeholtes Spiel
 - [x] Epic-Konto verbinden, ein Spiel abholen, Login nach einigen Stunden noch gültig

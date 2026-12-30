@@ -90,7 +90,7 @@ private class StoreLoginParser {
         named?.let(::switchTo)
         val store = stores.getOrPut(current ?: return, ::Progress)
         when {
-            SIGNED_IN.any { it in line } -> {
+            SIGNED_IN in line -> {
                 store.signedIn = true
                 store.waiting = false
             }
@@ -124,7 +124,7 @@ private class StoreLoginParser {
                 store.waiting = true
             }
 
-            FAILED in line -> {
+            FAILED.any { it in line } -> {
                 store.asked = true
                 store.waiting = false
                 // Without an answer to the captcha, the bot could not even look whether it is logged in.
@@ -190,13 +190,14 @@ private class StoreLoginParser {
         const val RUN_STARTS = "Starting claiming run"
         const val RUN_ENDS = "Claiming run complete"
 
-        /** The second one: the user has logged in, but the bot could not read the name. */
-        val SIGNED_IN = listOf("Signed in as:", "Could not verify login, continuing as")
+        const val SIGNED_IN = "Signed in as:"
         const val SIGNED_OUT = "Not signed in"
         const val CAPTCHA = "captcha human-check"
         const val ASKS = "to finish manually (waiting"
         const val STILL_WAITS = "Still waiting for you"
-        const val FAILED = "due to login failure"
+
+        /** The second one: Steam gives up after seconds, because it takes its login page for a login. */
+        val FAILED = listOf("due to login failure", "Could not verify login, continuing as")
 
         /** Since version 1.20. */
         const val KEEPS = "waits for you in noVNC until"

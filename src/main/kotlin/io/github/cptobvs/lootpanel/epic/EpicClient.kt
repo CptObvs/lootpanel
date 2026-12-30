@@ -212,7 +212,10 @@ class EpicClient(private val json: JsonMapper, private val clock: Clock, builder
 
     /** Epic's own errors are JSON. Everything else is a failure on the way, after which the login still works. */
     private fun failure(e: RestClientResponseException): Exception =
-        errorCode(e)?.takeIf { e.statusCode in REFUSALS }?.let(::StoreLoginEnded) ?: e
+        errorCode(e)?.takeIf { e.statusCode in REFUSALS }?.let { code ->
+            // The answer also has an address, which nobody shall trust blindly.
+            StoreLoginEnded(code, CONFIRM_FIRST.takeIf { code.endsWith(CORRECTION) })
+        } ?: e
 
     private fun errorCode(e: RestClientResponseException): String? = try {
         json.readValue<EpicError>(e.responseBodyAsString).code
@@ -295,6 +298,12 @@ class EpicClient(private val json: JsonMapper, private val clock: Clock, builder
         private const val CONSOLE_ID = "98f7e42c2e3a4f86a74eb43fbb41ed39"
         private const val CONSOLE_SECRET = "0a2449a2-001a-451e-afec-3e812901c4d7"
         private const val PENDING = "errors.com.epicgames.account.oauth.authorization_pending"
+
+        /** For example new terms, which only the user may accept. */
+        private const val CORRECTION = "corrective_action_required"
+        private const val CONFIRM_FIRST =
+            "Epic wants you to confirm something in your account first. " +
+                "Open epicgames.com, confirm it and connect again."
         private const val ACCOUNT = "https://account-public-service-prod03.ol.epicgames.com/account/api"
         private const val ENTITLEMENTS = "https://entitlement-public-service-prod08.ol.epicgames.com/entitlement/api"
         private const val PURCHASES =

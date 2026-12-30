@@ -5,7 +5,7 @@ import org.springframework.web.client.RestClient
 import org.springframework.web.client.RestClientException
 import org.springframework.web.client.body
 
-data class Country(val country: String?, val countryCode: String?)
+data class Country(val country: String?)
 
 /** Asks ipwho.is where an address comes from. */
 @Component

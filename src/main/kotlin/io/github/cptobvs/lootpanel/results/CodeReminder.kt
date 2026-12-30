@@ -43,17 +43,22 @@ class CodeReminder(
     private fun remind(bot: Instance) {
         // Otherwise the only reminder would be lost.
         if (!notifications.reaches(bot.userId, NotificationKind.CODES)) return
-        val newest = clock.instant() - PATIENCE
+        val now = clock.instant()
         val redeemed = codes.findAll(bot.id)
         val open = reader.read(bot.id).games
-            .filter { it.code != null && it.code !in redeemed && it.time?.isBefore(newest) == true }
+            .filter { it.code != null && it.code !in redeemed && it.time?.isBefore(now - patienceFor(it)) == true }
         val waiting = transaction.execute { open.filter { codes.addReminder(bot.id, it.code!!) } }.orEmpty()
         if (waiting.isNotEmpty()) {
             events.publishEvent(UserNotification(bot.userId, CodesWaiting(waiting.map(FreeGame::title)), bot.id))
         }
     }
 
+    private fun patienceFor(game: FreeGame) = if (game.redeemOn == LEGACY_GAMES) SHORT_PATIENCE else PATIENCE
+
     private companion object {
         val PATIENCE: Duration = Duration.ofDays(3)
+
+        /** Their codes expire within days. */
+        val SHORT_PATIENCE: Duration = Duration.ofDays(1)
     }
 }

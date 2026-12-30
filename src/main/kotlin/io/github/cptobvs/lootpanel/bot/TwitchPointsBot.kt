@@ -37,7 +37,7 @@ class TwitchPointsBot(
             "USERNAME" to json.writeValueAsString(instance.twitchUsername.orEmpty()),
             "STREAMERS" to json.writeValueAsString(instance.streamers),
             "PRIORITY" to chosen.priority.toPython(),
-            "SUBSCRIBED" to if (chosen.subscribedFirst) "Priority.SUBSCRIBED, " else "",
+            "SUBSCRIBED" to if (chosen.subscribedFirst) "\"SUBSCRIBED\", " else "",
             "CLAIM_DROPS" to chosen.claimDrops.toPython(),
             "FOLLOW_RAIDS" to chosen.followRaids.toPython(),
             "CHAT" to if (chosen.joinChat) "ONLINE" else "NEVER",

@@ -4,30 +4,40 @@ import io.github.cptobvs.lootpanel.results.DailyPoints
 import java.time.LocalDate
 
 /**
- * What the loot is worth. Only a part of each day counts, because otherwise whoever adds the most streamers wins.
- * Games need no limit: everyone finds the same ones.
+ * What the loot is worth. Only a part of each day counts, because otherwise whoever adds the most streamers wins, and
+ * the first day of a games bot, which finds everything of the last months, would decide the leaderboard.
  */
 object Experience {
-    private const val GAME = 50
-    private const val DROP = 20
+    private const val GAME = 40
+    private const val GAMES_PER_DAY = 3
+    private const val DROP = 25
     private const val DROPS_PER_DAY = 2
     private const val POINTS_FOR_ONE = 100
-    private const val POINTS_XP_PER_DAY = 20L
-    private const val GAMES_XP_PER_DAY = 30
+    private const val POINTS_XP_PER_DAY = 30L
 
+    /** For the lock and for being there. */
+    private const val PLAYED_XP_PER_DAY = 40
+
+    /** @param gameDays null for games of which only the bot knows the day */
     fun of(
-        games: Int,
+        gameDays: List<LocalDate?>,
         dropDays: List<LocalDate>,
         points: List<DailyPoints>,
         chests: List<OpenedChest>,
         played: List<GameReward>,
     ): Int {
-        val drops = dropDays.groupingBy { it }.eachCount().values.sumOf { minOf(it, DROPS_PER_DAY) }
+        val games = countPerDay(gameDays.filterNotNull(), GAMES_PER_DAY) + gameDays.count { it == null }
+        val drops = countPerDay(dropDays, DROPS_PER_DAY)
         // Who spends points does not lose anything.
         val watching = points.sumOf { minOf(it.gained / POINTS_FOR_ONE, POINTS_XP_PER_DAY) }
-        val playing = played.groupBy(GameReward::day).values.sumOf { minOf(it.sumOf(GameReward::xp), GAMES_XP_PER_DAY) }
+        val playing = played.groupBy(GameReward::day).values.sumOf {
+            minOf(it.sumOf(GameReward::xp), PLAYED_XP_PER_DAY)
+        }
         return games * GAME + drops * DROP + watching.toInt() + chests.sumOf(OpenedChest::xp) + playing
     }
+
+    private fun countPerDay(days: List<LocalDate>, most: Int) =
+        days.groupingBy { it }.eachCount().values.sumOf { minOf(it, most) }
 
     /** Every level takes 100 more than the one before. */
     fun level(xp: Int): Level {

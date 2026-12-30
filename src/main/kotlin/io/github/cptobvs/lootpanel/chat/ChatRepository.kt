@@ -2,6 +2,7 @@ package io.github.cptobvs.lootpanel.chat
 
 import io.github.cptobvs.lootpanel.user.Flair
 import io.github.cptobvs.lootpanel.user.NameColor
+import io.github.cptobvs.lootpanel.user.UserBadge
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Repository
 import java.time.Instant
@@ -14,7 +15,9 @@ class ChatRepository(private val jdbc: JdbcClient) {
     fun findLatest(count: Int): List<ChatMessage> =
         jdbc.sql(
             """
-            SELECT chat_messages.id, user_id, username, flair, name_color, message, loud, sent_at FROM chat_messages
+            SELECT chat_messages.id, user_id, username, flair, name_color, message, loud, sent_at,
+                CASE WHEN badge_until > CURRENT_TIMESTAMP THEN badge END AS current_badge
+            FROM chat_messages
             JOIN users ON users.id = user_id ORDER BY sent_at DESC LIMIT ?
             """,
         )
@@ -26,6 +29,7 @@ class ChatRepository(private val jdbc: JdbcClient) {
                     username = row.getString("username"),
                     flair = row.getString("flair")?.let(Flair::valueOf),
                     nameColor = row.getString("name_color")?.let(NameColor::valueOf),
+                    badge = row.getString("current_badge")?.let(UserBadge::valueOf),
                     message = row.getString("message"),
                     loud = row.getBoolean("loud"),
                     sentAt = row.getObject("sent_at", OffsetDateTime::class.java).toInstant(),

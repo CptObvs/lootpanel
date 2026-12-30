@@ -2,6 +2,7 @@ package io.github.cptobvs.lootpanel.chat
 
 import io.github.cptobvs.lootpanel.user.Flair
 import io.github.cptobvs.lootpanel.user.NameColor
+import io.github.cptobvs.lootpanel.user.UserBadge
 import jakarta.validation.constraints.NotBlank
 import jakarta.validation.constraints.Size
 import java.time.Instant
@@ -14,6 +15,7 @@ data class ChatMessage(
     val username: String,
     val flair: Flair?,
     val nameColor: NameColor?,
+    val badge: UserBadge?,
     val message: String,
     /** Paid for with coins, so that nobody misses it. */
     val loud: Boolean,

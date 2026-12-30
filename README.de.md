@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <b>Kanalpunkte, Drops, Steam-Karten und Gratis-Spiele sammeln. Auf deinem eigenen Server, für dich und deine Freunde.</b>
+  <b>Bots, die Kanalpunkte, Drops, Steam-Karten und verschenkte Spiele für dich abholen. Auf deinem eigenen Server, für dich und deine Freunde.</b>
 </p>
 
 <p align="center">
@@ -20,7 +20,7 @@
     <td align="center" width="20%"><img src="docs/media/coin.webp" height="72" alt=""><br><b>Twitch Punkte + Drops</b></td>
     <td align="center" width="20%"><img src="docs/media/parachute.webp" height="72" alt=""><br><b>Twitch nur Drops</b></td>
     <td align="center" width="20%"><img src="docs/media/kick-parachute.webp" height="72" alt=""><br><b>Kick Drops</b></td>
-    <td align="center" width="20%"><img src="docs/media/handheld.webp" height="72" alt=""><br><b>Gratis-Spiele</b></td>
+    <td align="center" width="20%"><img src="docs/media/handheld.webp" height="72" alt=""><br><b>Games Claimer</b></td>
     <td align="center" width="20%"><img src="docs/media/cards.webp" height="72" alt=""><br><b>Steam Karten</b></td>
   </tr>
   <tr>
@@ -47,8 +47,9 @@
 - **Alles im Browser:** Bots starten und einstellen, Live-Konsole, Statistik, auf Deutsch und Englisch
 - **Für mehrere Leute:** Jeder hat eigene Bots, neue Nutzer brauchen eine Einladung oder deine Freigabe
 - **Epic und GOG ohne Browser im Hintergrund:** Einmal im eigenen Browser einloggen, danach holt der Bot dort alles direkt ab
+- **Sparziele:** Such dir eine Belohnung bei deinem Streamer aus und erfahre, wann deine Kanalpunkte reichen
 - **Coins:** Laufende Bots verdienen sie, sparsame doppelt. Ausgeben im Shop für Keys und Vorteile oder gemeinsam beim Roulette
-- **Repariert sich:** Abgestürzte und hängende Bots starten von selbst neu
+- **Repariert sich:** Abgestürzte und hängende Bots starten von selbst neu. Läuft einer, bekommt aber nichts, sagt LootPanel Bescheid
 - **Gratisspiele auf einen Blick:** was alle Stores gerade verschenken, auch ohne Bot ([Quelle](https://www.gamerpower.com))
 - **Meldet sich:** auf dem Handy, am PC oder bei Discord, wenn es neue Beute gibt, ein Bot ausfällt oder ein Login fehlt
 - **Pflegt sich fast selbst:** nächtliche Backups, Prüfungen und Hinweise auf Updates
@@ -59,7 +60,7 @@
     <td width="50%" valign="top"><img src="docs/media/games.webp" alt=""><br><b>Deine Beute</b><br>Was abgeholt wurde, aus welchem Store, und Codes zum Einlösen</td>
   </tr>
   <tr>
-    <td valign="top"><img src="docs/media/community.webp" alt=""><br><b>Community</b><br>Level, Abzeichen, Rangliste, tägliche Truhe, Schatzgrube, Casino, Shop und Chat</td>
+    <td valign="top"><img src="docs/media/community.webp" alt=""><br><b>Community</b><br>Level, Abzeichen, Rangliste, tägliche Truhe, Minispiel, Casino, Shop und Chat</td>
     <td valign="top" align="center"><img src="docs/media/phone.webp" width="240" alt=""><br><b>Auch auf dem Handy</b><br>Hell und dunkel</td>
   </tr>
 </table>

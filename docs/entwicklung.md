@@ -45,16 +45,16 @@ Der Code unter `src/main/kotlin` ist nach Funktionen aufgeteilt. Innerhalb eines
 | `accountrequest` | Anfragen ohne Login: Zugang ohne Code, vergessenes Passwort |
 | `instance` | Bots der Nutzer: Einstellungen, Start und Stopp, Überwachung |
 | `bot` | Was sich zwischen den Bot-Arten unterscheidet |
-| `console`, `results` | Konsole, Kanalpunkte, Drops und abgeholte Spiele |
-| `leaderboard` | Rangliste, Erfahrungspunkte (`Experience`) und die tägliche Truhe |
+| `console`, `results` | Konsole, Kanalpunkte, Sparziele (`PointsGoals`), Drops und abgeholte Spiele. `IdleWatcher` findet Bots, die nichts bekommen |
+| `leaderboard` | Rangliste, Erfahrungspunkte (`Experience`), Besuche und die tägliche Truhe (`ChestService`) |
 | `chat` | Chat aller Nutzer |
-| `game` | Schloss des Tages: Regeln in `Lock`. Casino: Regeln in `Roulette` und `Blackjack`, die gemeinsame Runde in `RouletteTable` |
-| `mine` | Schatzgrube: Regeln in `Mine` |
+| `game` | Schloss des Tages: Regeln in `Lock`. Casino: Regeln in `Roulette` und `Blackjack`, die gemeinsame Runde in `RouletteTable`. Säuremine: Regeln in `AcidMine` |
+| `mine` | „Tiefenrausch“: Regeln in `Mine`, der gemeinsame Schacht in `SharedShaft` |
 | `coin` | Coins: Kontostand, Verlauf und wofür es welche gibt (`CoinEarnings`) |
 | `shop` | Keys und andere Belohnungen für Coins, Vorteile, Zeichen und Farben für den Namen |
 | `store` | Holt für die Games Claimer bei Epic und GOG ohne Browser ab (`StoreClaimer`). Welche Stores den Browser brauchen, sagt `BrowserStores`. Jeder Store setzt `OwnStore` um |
 | `epic`, `gog` | Die Schnittstellen der beiden Stores |
-| `twitch` | Welche Streamer live sind, startet und stoppt danach Punkte-Bots |
+| `twitch` | Fragt Twitch ohne Login (`TwitchClient`). `LiveSchedule` startet und stoppt danach Punkte-Bots |
 | `giveaway` | Gratisspiele aller Stores, Liste von GamerPower |
 | `kick` | Login, Spiele und Drops des Kick-Miners, startet ihn nur bei Drops |
 | `steam` | Login, Pause, Spiele, Karten und Gratisspiele des Steam-Bots |

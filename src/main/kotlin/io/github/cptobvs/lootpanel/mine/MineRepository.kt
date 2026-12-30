@@ -25,6 +25,16 @@ class MineRepository(private val jdbc: JdbcClient) {
             .params(state, depth, userId).update()
     }
 
+    /** 0 before the first visit. */
+    fun bestDepth(userId: String): Int =
+        jdbc.sql("SELECT best_depth FROM mines WHERE user_id = ?").param(userId)
+            .query(Int::class.java).optional().orElse(0)
+
+    /** The state as JSON, without waiting for anybody. */
+    fun find(userId: String): String? =
+        jdbc.sql("SELECT state FROM mines WHERE user_id = ?").param(userId)
+            .query(String::class.java).optional().orElse(null)
+
     /** The deepest first. Not of blocked users, and of those who hide only for themselves. */
     fun findBest(userId: String, count: Int): List<MineScore> = jdbc.sql(
         """

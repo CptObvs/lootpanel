@@ -231,3 +231,8 @@ class EpicOffers(private val clock: Clock, builder: RestClient.Builder) {
         private val ID = Regex("[A-Za-z0-9]+")
     }
 }
+
+private val PLATFORM = Regex(""" \((Android|iOS)\)$""")
+
+/** The title of a game for phones as it is called on all of them. */
+fun withoutPlatform(title: String) = title.replace(PLATFORM, "")

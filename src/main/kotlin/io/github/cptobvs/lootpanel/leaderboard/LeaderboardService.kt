@@ -6,8 +6,6 @@ interface LeaderboardService {
 
     fun show(userId: String, visible: Boolean)
 
-    fun chest(userId: String): ChestResponse
-
-    /** Opens today's chest. Opening it again changes nothing. */
-    fun openChest(userId: String): ChestResponse
+    /** The user has the page open. Called every few minutes, and worth a little experience for a while. */
+    fun visit(userId: String)
 }

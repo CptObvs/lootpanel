@@ -19,6 +19,7 @@ import org.springframework.test.web.servlet.post
 import java.time.LocalDate
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
 
 class CommunityTest : IntegrationTest() {
     @Autowired private lateinit var chat: ChatService
@@ -26,17 +27,21 @@ class CommunityTest : IntegrationTest() {
     private val today = LocalDate.of(2026, 1, 10)
 
     @Test
-    fun `more streamers and more drops do not give more experience`() {
+    fun `only a part of each day gives experience`() {
         val points = listOf(DailyPoints(today, change = 95_000, gained = 100_000))
-        assertEquals(20, Experience.of(0, emptyList(), points, emptyList(), emptyList()))
+        assertEquals(30, Experience.of(emptyList(), emptyList(), points, emptyList(), emptyList()))
         val spent = listOf(DailyPoints(today, -500, 500))
-        assertEquals(5, Experience.of(0, emptyList(), spent, emptyList(), emptyList()))
-        assertEquals(40, Experience.of(0, List(50) { today }, emptyList(), emptyList(), emptyList()))
+        assertEquals(5, Experience.of(emptyList(), emptyList(), spent, emptyList(), emptyList()))
+        assertEquals(50, Experience.of(emptyList(), List(50) { today }, emptyList(), emptyList(), emptyList()))
         val yesterday = today.minusDays(1)
-        assertEquals(60, Experience.of(0, listOf(today, today, yesterday), emptyList(), emptyList(), emptyList()))
-        assertEquals(130, Experience.of(2, emptyList(), emptyList(), listOf(OpenedChest(today, 30)), emptyList()))
-        val played = listOf(GameReward(today, 25), GameReward(today, 25), GameReward(yesterday, 10))
-        assertEquals(40, Experience.of(0, emptyList(), emptyList(), emptyList(), played))
+        val drops = listOf(today, today, yesterday)
+        assertEquals(75, Experience.of(emptyList(), drops, emptyList(), emptyList(), emptyList()))
+        val games = List(9) { today } + yesterday + null
+        assertEquals(5 * 40, Experience.of(games, emptyList(), emptyList(), emptyList(), emptyList()))
+        val chests = listOf(OpenedChest(today, 30))
+        assertEquals(30, Experience.of(emptyList(), emptyList(), emptyList(), chests, emptyList()))
+        val played = listOf(today, today, yesterday).map { GameReward(it, "lock", 25) }
+        assertEquals(65, Experience.of(emptyList(), emptyList(), emptyList(), emptyList(), played))
     }
 
     @Test
@@ -83,6 +88,41 @@ class CommunityTest : IntegrationTest() {
         get("/leaderboard", bob).andExpect { jsonPath("$.length()") { value(0) } }
         get("/leaderboard", alice).andExpect { jsonPath("$.length()") { value(1) } }
         get("/auth/me", alice).andExpect { jsonPath("$.on_leaderboard") { value(false) } }
+    }
+
+    @Test
+    fun `being there counts once in five minutes and pays no coins`() {
+        val alice = createUser("alice")
+        repeat(3) { post("/leaderboard/visit", alice).andExpect { status { isNoContent() } } }
+        // Another few minutes may just have begun.
+        val visits = jdbc.sql("SELECT count(*) FROM game_rewards").query(Int::class.java).single()
+        assertTrue(visits in 1..2)
+        repeat(12) {
+            jdbc.sql(
+                "INSERT INTO game_rewards (user_id, day, source, xp) SELECT user_id, day, ?, 2 FROM game_rewards LIMIT 1",
+            )
+                .param("visit-$it").update()
+        }
+        post("/leaderboard/visit", alice).andExpect { status { isNoContent() } }
+        assertEquals(visits + 12, jdbc.sql("SELECT count(*) FROM game_rewards").query(Int::class.java).single())
+        get("/leaderboard", alice).andExpect {
+            jsonPath("$[0].visits") { value(1) }
+            jsonPath("$[0].locks") { value(0) }
+        }
+        get("/shop", alice).andExpect { jsonPath("$.coins") { value(0) } }
+    }
+
+    @Test
+    fun `a badge is there for a day`() {
+        val alice = createUser("alice")
+        jdbc.sql("UPDATE users SET coins = 160 WHERE id = ?").param(alice.id).update()
+        post("/shop/extras", alice, """{"extra": "badge"}""").andExpect { status { isBadRequest() } }
+        post("/shop/extras", alice, """{"extra": "badge", "badge": "boss"}""").andExpect { status { isNoContent() } }
+        get("/shop", alice).andExpect { jsonPath("$.coins") { value(80) } }
+        post("/chat", alice, """{"message": "Hi"}""").andExpect { jsonPath("$.badge") { value("boss") } }
+        get("/chat", alice).andExpect { jsonPath("$[0].badge") { value("boss") } }
+        jdbc.sql("UPDATE users SET badge_until = '2020-01-01 00:00:00+00'").update()
+        get("/chat", alice).andExpect { jsonPath("$[0].badge") { value(null) } }
     }
 
     @Test

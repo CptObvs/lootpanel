@@ -35,7 +35,7 @@ Worüber LootPanel jemanden benachrichtigt, stellt jeder über die Glocke ein. D
 
 Gratisspiele bei Steam kann auch der Steam-Bot holen, ganz ohne Browser. Einschalten lässt es sich in seinen Einstellungen.
 
-Änderungen gelten ab dem nächsten Start des Bots, bei Epic und GOG sofort. Bei Steam holt er nur Bezahlspiele, die gerade zu 100 % reduziert sind. Codes, zum Beispiel von Prime Gaming, stehen in der Liste und lassen sich als eingelöst abhaken. An jeden Code, der nach drei Tagen noch offen ist, erinnert LootPanel einmal um 18 Uhr.
+Änderungen gelten ab dem nächsten Start des Bots, bei Epic und GOG sofort. Bei Steam holt er nur Bezahlspiele, die gerade zu 100 % reduziert sind. Codes, zum Beispiel von Prime Gaming, stehen in der Liste und lassen sich als eingelöst abhaken. An jeden Code, der nach drei Tagen noch offen ist, erinnert LootPanel einmal um 18 Uhr, bei Legacy Games schon nach einem Tag.
 
 Fragt ein Store beim Abholen nach einem Captcha, zeigt das Panel „Captcha lösen“ an und öffnet das Browserfenster des Bots. Bei Epic nutzt der Bot diesen Browser nicht mehr, weil dort fast immer eins kam. `DOCKER_TIMEZONE` muss zur Zeitzone des Internetanschlusses passen. Automatisiertes Abholen kann gegen die Nutzungsbedingungen der Stores verstoßen, das Risiko trägt der Account.
 
@@ -52,13 +52,24 @@ Gut zu wissen:
 - **Store abwählen trennt das Konto.** Zurück geht es nur mit einem neuen Login.
 - **Mehr von Epic:** Handyspiele sind an, alles mit 100 % Rabatt lässt sich dazunehmen. DLCs holt nur der Browser des Bots.
 - **Captchas löst LootPanel nicht.** Verlangt ein Store eins, kommt eine Nachricht. In der Liste des Bots führt der Titel des Spiels dann zum Store.
+- **Letzter Aufruf:** Endet ein Spiel in weniger als 24 Stunden und LootPanel hat es noch nicht bekommen, sagt es dir einmal Bescheid.
 - **Gekauft wird nie etwas.** Bei Epic prüft LootPanel direkt vor dem Abholen, ob das Spiel 0 € kostet. Bei GOG holt es nur das Geschenk der Startseite.
 - **GOG schickt Werbung:** Wer ein Geschenk abholt, stimmt Mails zu. Abstellen lässt sich das im GOG-Konto.
 - **Von früher:** Wer bei GOG noch im Browser des Bots eingeloggt ist, kann es bleiben. „Neu einloggen“ wechselt. Bei Epic ist der neue Login einmal nötig.
 
+## Kanalpunkte
+
+- **Sparziele:** Auf der Seite eines Punkte-Bots eine Belohnung des Kanals aussuchen oder eine Zahl eintippen. LootPanel schätzt, wie lange es noch dauert, und meldet sich, sobald es reicht. Einlösen musst du selbst.
+- **Läuft, bekommt aber nichts:** Ist jemand live und drei Stunden lang kommt kein Punkt dazu, steht das beim Bot und du bekommst eine Nachricht. Oft hilft ein Neustart. Twitch zählt pro Konto nur zwei Streams, auch die, die du selbst schaust.
+- **„Gibt es nicht mehr“** neben einem Streamer: Twitch kennt den Namen nicht. Meist hat der Kanal einen neuen.
+- **Login:** Ein Code gilt 30 Minuten, danach zeigt LootPanel von selbst einen neuen. Eine Nachricht kommt nur beim ersten. Nimmt Twitch den Login später nicht mehr an, fragt der Bot spätestens nach einer Stunde nach einem neuen.
+- **Der Drops-Miner „ist nicht bei Twitch eingeloggt“:** „Miner öffnen“ anklicken und dort neu einloggen. Bis dahin bringt er keine Coins.
+
 ## Coins, Casino und Shop
 
-Coins gibt es für laufende Bots, für Beute, die tägliche Truhe, das Schloss des Tages und die ersten 20 Truhen am Tag in der Schatzgrube. Bots, die nur laufen, wenn es sich lohnt, bringen doppelt so viele. Kaufen oder auszahlen kann man Coins nicht.
+Coins gibt es für laufende Bots, für Beute, die tägliche Truhe, das Tagesschloss und die ersten 20 Truhen am Tag in „Tiefenrausch“. Bots, die nur laufen, wenn es sich lohnt, bringen doppelt so viele. Kaufen oder auszahlen kann man Coins nicht.
+
+**Alles verspielt?** Mit weniger als 10 Coins öffnet im Casino die Säuremine: Steine umdrehen, Coins einstecken und rechtzeitig gehen. Säure frisst die halbe Beute, 5 Coins bleiben immer. Danach ist eine halbe Stunde Pause.
 
 Admins können Coins schenken: „Admin → Nutzer“, im Menü des Nutzers.
 
@@ -66,13 +77,15 @@ Admins können Coins schenken: „Admin → Nutzer“, im Menü des Nutzers.
 
 **Im Shop** gibt es:
 
-- **Vorteile:** Das Streak-Schild rettet die Serie bei der Truhe, die Goldader bringt Gold in der Schatzgrube, das Megafon hält eine Nachricht eine Stunde oben im Chat.
+- **Vorteile:** Das Streak-Schild rettet die Serie bei der Truhe, die Goldader bringt Gold in „Tiefenrausch“, das Megafon lässt eine Nachricht eine Stunde lang oben auf jeder Seite durchlaufen, das Abzeichen steht einen Tag neben dem Namen.
 - **Zeichen und Farben** für den eigenen Namen.
 - **Keys und andere Belohnungen:** Admins legen sie unter „Admin → Shop“ an. Codes aus der eigenen Beute gibt man in der Liste des Games Claimers mit „An andere geben“ weiter, auch kostenlos. Andere Keys sind erst nach einer Freigabe zu sehen. Geht ein Key nicht, lässt sich der Kauf dort erstatten.
 
-## Schatzgrube
+## Tiefenrausch
 
-Ein Spiel zum Nebenherlaufen unter „Community“: Truhen aufschlagen, vom Gold Werkzeug und Helfer kaufen, immer tiefer graben. Das Gold gilt nur dort. Helfer arbeiten ohne dich vier Stunden weiter, und laufende Bots machen sie schneller. Ab Truhe 25 kann man in eine neue Grube ziehen und bekommt Sterne für dauerhafte Verbesserungen.
+Ein Spiel zum Nebenherlaufen unter „Community“: Truhen aufschlagen, vom Gold Werkzeug und Helfer kaufen, immer tiefer graben. Das Gold gilt nur dort. Helfer arbeiten ohne dich vier Stunden weiter, und laufende Bots machen sie schneller. Ab Truhe 25 kann man in eine neue Grube ziehen und bekommt Sterne für den Skilltree, der bleibt. Jede zehnte Truhe ist ein Tresor und bringt beim ersten Mal Sterne. Tiefe Truhen schalten einmalig Coins, Zeichen und Farben frei.
+
+**Zusammen** graben alle am gemeinsamen Schacht: Jede Truhe zählt einen Meter, Coins machen es schneller. Ist eine Schicht geschafft, bekommen alle Helfer 25 Coins und einen Stern.
 
 ## Admin-Bereich
 
@@ -138,7 +151,7 @@ LootPanel nutzt den Fork von mpforce1, weil das [Original](https://github.com/rd
 
 ## Kick Drops
 
-Der Login geht mit der Kick-App auf dem Handy oder mit einem Token. Mit der App: Bot starten, „Code anzeigen“ anklicken, den QR-Code scannen und den Code bestätigen. Er gilt fünf Minuten. Manche Drops gibt es nur mit einem verknüpften Spielkonto, das musst du einmalig selbst verknüpfen.
+Der Login geht mit der Kick-App auf dem Handy oder mit einem Token. Mit der App: Bot starten, „Code anzeigen“ anklicken, den QR-Code scannen und den Code bestätigen. Er gilt fünf Minuten. Manche Drops gibt es nur mit einem verknüpften Spielkonto, das musst du einmalig selbst verknüpfen. Dreht sich die App nach dem Scannen im Kreis, hilft der Login mit Token.
 
 Der Bot läuft nur, solange es Drops für seine Spiele gibt. LootPanel fragt Kick alle zehn Minuten nach offenen Kampagnen, stoppt den Bot, sobald er alles davon hat, und startet ihn bei neuen wieder. Frühestens nach 15 Minuten, damit Zeit für den Login bleibt. Ohne ausgewählte Spiele zählt jede Kampagne, dann läuft er fast immer. Auf der Seite des Bots lässt sich das unter „Spiele“ abschalten.
 

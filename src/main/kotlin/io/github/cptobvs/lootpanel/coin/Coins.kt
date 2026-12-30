@@ -23,11 +23,23 @@ enum class CoinSource(
     LOOT("loot"),
     CHEST("chest"),
 
+    /** For those who have lost everything. */
+    ACID_MINE("acid_mine"),
+
     /** The lock of the day. */
     PLAYING("playing"),
 
-    /** Chests of the treasure mine. */
+    /** Chests of the mine. */
     MINE("mine"),
+
+    /** For reaching a chest there for the first time. */
+    MINE_REWARD("mine_reward"),
+
+    /** For a finished layer of the shaft of all users. */
+    SHARED("shared"),
+
+    /** Put into that shaft. */
+    SHARED_HELP("shared_help"),
     ROULETTE("roulette"),
     BLACKJACK("blackjack"),
     SHOP("shop"),
@@ -46,6 +58,10 @@ data class CoinChange(val day: LocalDate, val source: CoinSource, val amount: Lo
 class Coins(private val jdbc: JdbcClient, private val properties: AppProperties, private val clock: Clock) {
     fun balance(userId: String): Long =
         jdbc.sql("SELECT coins FROM users WHERE id = ?").param(userId).query(Long::class.java).single()
+
+    /** By the id of the user. */
+    fun balances(): Map<String, Long> = jdbc.sql("SELECT id, coins FROM users")
+        .query { row, _ -> row.getString("id") to row.getLong("coins") }.list().toMap()
 
     @Transactional
     fun add(userId: String, source: CoinSource, amount: Long) {

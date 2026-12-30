@@ -117,7 +117,10 @@ services:
       SITE_ADDRESS: ${SITE_ADDRESS:-:80}
       TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
       BOT_UI_PORT: ${BOT_UI_PORT:-0}
+      PUBLIC_URL: ${PUBLIC_URL:-}
     volumes:
+      # Legal notice and privacy policy for the landing page, see docs/installation.md.
+      - ./legal:/srv/legal:ro
       - caddy-data:/data
       - caddy-config:/config
     # Caddy is not root and gets the right to use ports 80 and 443 from its file, which "no-new-privileges"

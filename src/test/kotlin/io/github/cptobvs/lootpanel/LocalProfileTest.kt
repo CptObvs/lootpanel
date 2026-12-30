@@ -56,5 +56,8 @@ class LocalProfileTest(
         accounts.save(StoreAccount(bot.id, GameStore.EPIC, "e1", "Alice", "DE", null, Instant.now()))
         assertEquals("Alice", accounts.find(bot.id, GameStore.EPIC)?.displayName)
         assertTrue(accounts.isTaken(GameStore.EPIC, "e1", "other"))
+        val account = accounts.find(bot.id, GameStore.EPIC)!!
+        assertTrue(accounts.addToldOffer(account, "o1"))
+        assertFalse(accounts.addToldOffer(account, "o1"))
     }
 }

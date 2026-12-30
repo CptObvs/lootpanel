@@ -16,6 +16,9 @@ interface InstanceRepository : JpaRepository<Instance, String> {
 
     fun findByUserIdOrderByCreatedAt(userId: String): List<Instance>
 
+    @Query("select i.id from Instance i where i.userId = :userId and i.pinned")
+    fun findPinnedIds(userId: String): List<String>
+
     fun findByType(type: String): List<Instance>
 
     fun findByStatus(status: InstanceStatus): List<Instance>

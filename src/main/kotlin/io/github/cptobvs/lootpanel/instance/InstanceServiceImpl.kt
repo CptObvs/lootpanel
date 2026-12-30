@@ -7,6 +7,7 @@ import io.github.cptobvs.lootpanel.bot.GamesBot
 import io.github.cptobvs.lootpanel.common.BadGatewayException
 import io.github.cptobvs.lootpanel.common.BadRequestException
 import io.github.cptobvs.lootpanel.common.ConflictException
+import io.github.cptobvs.lootpanel.common.ForbiddenException
 import io.github.cptobvs.lootpanel.common.NotFoundException
 import io.github.cptobvs.lootpanel.docker.DockerClient
 import io.github.cptobvs.lootpanel.docker.DockerException
@@ -167,10 +168,27 @@ class InstanceServiceImpl(
         return changed(instance)
     }
 
+    @Transactional
+    override fun pin(id: String, user: CurrentUser, pinned: Boolean): InstanceResponse {
+        // Two at once would pin two bots.
+        val _ = users.findLockedById(user.id)
+        val instance = requireLocked(id, user)
+        if (instance.userId != user.id) throw ForbiddenException("Only the owner can pin a bot")
+        if (pinned) {
+            (instances.findPinnedIds(user.id) - id).mapNotNull(instances::findLockedById).forEach {
+                it.pinned = false
+                events.publishEvent(InstanceChanged(it))
+            }
+        }
+        instance.pinned = pinned
+        return changed(instance)
+    }
+
     override fun openLogin(id: String, user: CurrentUser, store: GameStore): InstanceResponse {
         val instance = require(id, user)
         instance.requireType(BotType.GAMES)
         if (store !in instance.stores) throw BadRequestException("store: is not selected for this bot")
+        if (store == GameStore.EPIC) throw BadRequestException("store: the bot never opens Epic in its browser")
         return mapper.toResponse(lifecycle.openLogin(id, store))
     }
 
@@ -246,10 +264,8 @@ class InstanceServiceImpl(
         val gameChoice = if (type == BotType.STEAM) null else games to skipGames
         // The panel claims games itself, so that needs no restart.
         val steam = steamSettings?.copy(claimGames = false, claimExtras = false)
+        val claims = claimSettings?.copy(epicAndroid = false, epicIos = false, epicDiscounts = false)
         val stores = browserStores[this]
-        val claims = claimSettings?.copy(epicDiscounts = false)?.let {
-            if (GameStore.EPIC in stores) it else it.copy(epicDlcs = false, epicAndroid = false, epicIos = false)
-        }
         return listOf(streamers, gameChoice, dropsOrder, kickSettings, pointsSettings, claims, steam, stores)
     }
 

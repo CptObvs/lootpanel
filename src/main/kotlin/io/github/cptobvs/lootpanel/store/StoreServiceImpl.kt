@@ -108,7 +108,7 @@ class StoreServiceImpl(
 
     private fun refused(store: OwnStore, e: StoreLoginEnded): BadGatewayException {
         logger.info("{} has refused a login: {}", store.store.logName, e.message)
-        return BadGatewayException("The store has refused the login")
+        return BadGatewayException(e.hint ?: "The store has refused the login")
     }
 
     override fun checkLogin(botId: String, user: CurrentUser, store: String): StoreLoginState {

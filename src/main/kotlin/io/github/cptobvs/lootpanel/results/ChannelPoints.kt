@@ -13,6 +13,7 @@ enum class PointSource(
     WATCHING("watching", "WATCH"),
     BONUS("bonus", "CLAIM"),
     STREAK("streak", "WATCH_STREAK"),
+    WEEKLY("weekly", "WEEKLY_REWARDS"),
     RAID("raid", "RAID"),
     PREDICTION("prediction", "PREDICTION"),
     OTHER("other", null),
@@ -23,17 +24,22 @@ enum class PointSource(
     }
 }
 
+/** @property daysLeft at the speed of the last weeks. Null if that is unknown, more than a year or no longer needed. */
+data class GoalProgress(val title: String?, val cost: Long, val daysLeft: Int?)
+
 /**
  * @property points null while they are not known
+ * @property missing Twitch does not know the name any more
  * @property days the changes of the last 30 days, the oldest first
  */
 data class StreamerPoints(
     val name: String,
     val online: Boolean,
+    val missing: Boolean,
     val points: Long?,
     val today: Long,
-    val lastSevenDays: Long,
     val days: List<Long>,
+    val goal: GoalProgress?,
 )
 
 /** @property change can be negative, because users also spend points */

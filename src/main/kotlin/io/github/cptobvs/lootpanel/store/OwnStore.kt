@@ -4,8 +4,12 @@ import io.github.cptobvs.lootpanel.bot.GameStore
 import io.github.cptobvs.lootpanel.instance.ClaimSettings
 import java.time.Instant
 
-/** The store does not accept the login any more, so the user has to log in again. */
-class StoreLoginEnded(code: String) : Exception(code)
+/**
+ * The store does not accept the login any more, so the user has to log in again.
+ *
+ * @property hint what the user has to do before that
+ */
+class StoreLoginEnded(code: String, val hint: String? = null) : Exception(code)
 
 /**
  * @property namespace only Epic has them

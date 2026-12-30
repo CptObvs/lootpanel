@@ -6,7 +6,6 @@ import org.springframework.stereotype.Component
 import java.net.URI
 import java.security.KeyFactory
 import java.security.KeyPair
-import java.security.Signature
 import java.security.spec.PKCS8EncodedKeySpec
 import java.security.spec.X509EncodedKeySpec
 import java.time.Clock
@@ -26,16 +25,9 @@ class PushKey(properties: AppProperties, private val clock: Clock) {
     fun authorization(endpoint: URI): String {
         val claims = """{"aud":"${endpoint.scheme}://${endpoint.host}",""" +
             """"exp":${(clock.instant() + LIFETIME).epochSecond},"sub":"$CONTACT"}"""
-        val content = "${encode("""{"typ":"JWT","alg":"ES256"}""")}.${encode(claims)}"
-        val signature = Signature.getInstance("SHA256withECDSAinP1363Format").run {
-            initSign(pair.private)
-            update(content.toByteArray())
-            sign()
-        }
-        return "vapid t=$content.${PushEncryption.encode(signature)}, k=$publicKey"
+        val token = PushEncryption.signToken("""{"typ":"JWT","alg":"ES256"}""", claims, pair.private)
+        return "vapid t=$token, k=$publicKey"
     }
-
-    private fun encode(text: String) = PushEncryption.encode(text.toByteArray())
 
     private fun load(): KeyPair {
         val (private, public) = file.readLines().map(Base64.getDecoder()::decode)

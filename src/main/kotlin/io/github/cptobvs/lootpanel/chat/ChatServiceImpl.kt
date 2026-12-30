@@ -37,6 +37,7 @@ class ChatServiceImpl(
             username = author.username,
             flair = author.flair,
             nameColor = author.nameColor,
+            badge = author.badgeAt(clock.instant()),
             message = message.trim(),
             loud = loud,
             sentAt = clock.instant(),

@@ -7,6 +7,7 @@ import io.github.cptobvs.lootpanel.cover.CoverRequest
 import io.github.cptobvs.lootpanel.cover.CoverService
 import io.github.cptobvs.lootpanel.instance.InstanceService
 import io.github.cptobvs.lootpanel.instance.InstanceStatus
+import io.github.cptobvs.lootpanel.instance.MissingStreamers
 import io.github.cptobvs.lootpanel.steam.SteamClaimRepository
 import io.github.cptobvs.lootpanel.store.StoreRepository
 import io.github.cptobvs.lootpanel.store.StoreService
@@ -15,6 +16,8 @@ import org.springframework.stereotype.Service
 import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
+import java.time.temporal.ChronoUnit
+import kotlin.math.ceil
 
 @Service
 class ResultsServiceImpl(
@@ -22,6 +25,8 @@ class ResultsServiceImpl(
     private val covers: CoverService,
     private val pointsReader: PointsReader,
     private val pointsHistory: PointsHistoryRepository,
+    private val pointsGoals: PointsGoalRepository,
+    private val missingStreamers: MissingStreamers,
     private val dropsReader: DropsReader,
     private val claimedDrops: ClaimedDropRepository,
     private val redeemedCodes: RedeemedCodeRepository,
@@ -40,6 +45,7 @@ class ResultsServiceImpl(
 
         val today = LocalDate.now(clock.withZone(properties.bots.timezone))
         val changes = pointsHistory.changesSince(instanceId, today.minusDays(CHART_DAYS - 1))
+        val goals = pointsGoals.findAll(instanceId)
         val byStreamer = changes.groupBy(PointsChange::streamer)
         val byDay = changes.groupBy(PointsChange::day)
         val days = (CHART_DAYS - 1 downTo 0).map(today::minusDays)
@@ -50,10 +56,13 @@ class ResultsServiceImpl(
                 StreamerPoints(
                     name = name,
                     online = isRunning && now?.online == true,
+                    missing = name in missingStreamers,
                     points = now?.points?.takeIf { it > 0 },
                     today = changed.filter { it.day == today }.sumOf(PointsChange::change),
-                    lastSevenDays = changed.filter { it.day > today.minusWeeks(1) }.sumOf(PointsChange::change),
                     days = days.map { day -> changed.filter { it.day == day }.sumOf(PointsChange::change) },
+                    goal = goals[name.lowercase()]?.let {
+                        GoalProgress(it.title, it.cost, daysUntil(it.cost - (now?.points ?: 0), changed, today))
+                    },
                 )
             },
             days = days.map { day ->
@@ -63,6 +72,14 @@ class ResultsServiceImpl(
                 .map { (source, points) -> EarnedPoints(source, points) }
                 .sortedByDescending(EarnedPoints::points),
         )
+    }
+
+    /** Spent points do not make a bot slower. */
+    private fun daysUntil(missing: Long, changes: List<PointsChange>, today: LocalDate): Int? {
+        if (missing <= 0 || changes.isEmpty()) return null
+        val days = ChronoUnit.DAYS.between(changes.minOf(PointsChange::day), today) + 1
+        val perDay = changes.sumOf { it.change.coerceAtLeast(0) }.toDouble() / days
+        return ceil(missing / perDay).takeIf { it <= MAX_FORECAST_DAYS }?.toInt()
     }
 
     override fun drops(instanceId: String, user: CurrentUser): List<ClaimedDrop> {
@@ -120,6 +137,7 @@ class ResultsServiceImpl(
 
     private companion object {
         const val CHART_DAYS = 30L
+        const val MAX_FORECAST_DAYS = 365
         val DROPS_IN_DATABASE = setOf(BotType.KICK_DROPS, BotType.TWITCH_POINTS)
     }
 }

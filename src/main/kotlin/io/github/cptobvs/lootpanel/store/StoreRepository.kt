@@ -51,6 +51,8 @@ class StoreRepository(private val jdbc: JdbcClient) {
         if (find(account.botId, account.store)?.accountId != account.accountId) {
             jdbc.sql("DELETE FROM bot_claims WHERE instance_id = ? AND store = ?")
                 .params(account.botId, account.store.name).update()
+            jdbc.sql("DELETE FROM told_offers WHERE instance_id = ? AND store = ?")
+                .params(account.botId, account.store.name).update()
         }
         delete(account.botId, account.store)
         jdbc.sql(
@@ -145,6 +147,16 @@ class StoreRepository(private val jdbc: JdbcClient) {
             claim.nextTryAt.atOffset(ZoneOffset.UTC),
         ).update()
     }
+
+    /** Returns false if the user knows already, or has connected another account meanwhile. */
+    fun addToldOffer(account: StoreAccount, offerId: String): Boolean = jdbc.sql(
+        """
+        INSERT INTO told_offers (instance_id, store, offer_id)
+        SELECT instance_id, store, CAST(? AS varchar) FROM bot_accounts
+        WHERE instance_id = ? AND store = ? AND account_id = ?
+        ON CONFLICT DO NOTHING
+        """,
+    ).params(offerId, account.botId, account.store.name, account.accountId).update() > 0
 
     private fun account(row: ResultSet) = StoreAccount(
         botId = row.getString("instance_id"),

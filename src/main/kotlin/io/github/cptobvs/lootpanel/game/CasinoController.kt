@@ -14,7 +14,11 @@ import org.springframework.web.bind.annotation.RestController
 @Tag(name = "Casino")
 @RestController
 @RequestMapping("/casino")
-class CasinoController(private val casino: CasinoService, private val roulette: RouletteService) {
+class CasinoController(
+    private val casino: CasinoService,
+    private val roulette: RouletteService,
+    private val acidMine: AcidMineService,
+) {
     /** The balance, where it came from and the round of blackjack. */
     @GetMapping
     fun getCasino(
@@ -52,4 +56,26 @@ class CasinoController(private val casino: CasinoService, private val roulette: 
     fun doubleBlackjack(
         @AuthenticationPrincipal user: CurrentUser,
     ) = casino.double(user.id)
+
+    /** Free coins for those who have hardly any left. */
+    @GetMapping("/acid-mine")
+    fun getAcidMine(
+        @AuthenticationPrincipal user: CurrentUser,
+    ) = acidMine.find(user.id)
+
+    @PostMapping("/acid-mine")
+    fun enterAcidMine(
+        @AuthenticationPrincipal user: CurrentUser,
+    ) = acidMine.enter(user.id)
+
+    @PostMapping("/acid-mine/turn")
+    fun turnStone(
+        @AuthenticationPrincipal user: CurrentUser,
+        @Valid @RequestBody request: AcidStoneRequest,
+    ) = acidMine.turn(user.id, request.stone)
+
+    @PostMapping("/acid-mine/leave")
+    fun leaveAcidMine(
+        @AuthenticationPrincipal user: CurrentUser,
+    ) = acidMine.leave(user.id)
 }

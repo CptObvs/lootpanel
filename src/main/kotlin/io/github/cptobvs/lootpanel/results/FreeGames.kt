@@ -17,6 +17,9 @@ enum class GameState(
     OPEN("open"),
 }
 
+/** How the bot calls them in [FreeGame.redeemOn]. */
+const val LEGACY_GAMES = "legacy games"
+
 data class StoreAccount(val store: GameStore, val name: String)
 
 data class FreeGame(
@@ -31,6 +34,8 @@ data class FreeGame(
     val code: String?,
     /** Prime Gaming also hands out codes for other stores. */
     val redeemOn: String?,
+    /** Where to redeem the code, if that page is known. */
+    val redeemUrl: String? = null,
     /** The user has ticked off the code. Like the cover only set in the response. */
     val redeemed: Boolean = false,
 )

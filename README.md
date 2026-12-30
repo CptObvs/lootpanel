@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <b>Collect channel points, drops, Steam cards and free games. On your own server, for you and your friends.</b>
+  <b>Bots that claim channel points, drops, Steam cards and store giveaways for you. On your own server, for you and your friends.</b>
 </p>
 
 <p align="center">
@@ -20,7 +20,7 @@
     <td align="center" width="20%"><img src="docs/media/coin.webp" height="72" alt=""><br><b>Twitch points + drops</b></td>
     <td align="center" width="20%"><img src="docs/media/parachute.webp" height="72" alt=""><br><b>Twitch drops only</b></td>
     <td align="center" width="20%"><img src="docs/media/kick-parachute.webp" height="72" alt=""><br><b>Kick drops</b></td>
-    <td align="center" width="20%"><img src="docs/media/handheld.webp" height="72" alt=""><br><b>Free games</b></td>
+    <td align="center" width="20%"><img src="docs/media/handheld.webp" height="72" alt=""><br><b>Games Claimer</b></td>
     <td align="center" width="20%"><img src="docs/media/cards.webp" height="72" alt=""><br><b>Steam cards</b></td>
   </tr>
   <tr>
@@ -47,8 +47,9 @@
 - **All in the browser:** start and set up bots, live console, statistics, in English and German
 - **For several people:** everyone has their own bots, new users need an invitation or your approval
 - **Epic and GOG without a browser in the background:** Log in once in your own, then the bot claims there directly
+- **Savings goals:** pick a reward of your streamer and learn when you have enough channel points
 - **Coins:** Running bots earn them, thrifty ones twice as many. Spend them on keys and perks in the shop, or play roulette together
-- **Repairs itself:** bots that crash or hang start again
+- **Repairs itself:** bots that crash or hang start again. If one runs but earns nothing, LootPanel tells you
 - **Free games at a glance:** what all stores give away right now, even without a bot ([source](https://www.gamerpower.com))
 - **Tells you:** on the phone, the PC or Discord, when there is new loot, a bot fails or a login is missing
 - **Low maintenance:** nightly backups, checks and a hint when there are updates
@@ -59,7 +60,7 @@
     <td width="50%" valign="top"><img src="docs/media/games.webp" alt=""><br><b>Your loot</b><br>What was claimed, from which store, and codes to redeem</td>
   </tr>
   <tr>
-    <td valign="top"><img src="docs/media/community.webp" alt=""><br><b>Community</b><br>Levels, badges, leaderboard, daily chest, treasure mine, casino, shop and chat</td>
+    <td valign="top"><img src="docs/media/community.webp" alt=""><br><b>Community</b><br>Levels, badges, leaderboard, daily chest, a small game, casino, shop and chat</td>
     <td valign="top" align="center"><img src="docs/media/phone.webp" width="240" alt=""><br><b>On the phone, too</b><br>Light and dark</td>
   </tr>
 </table>

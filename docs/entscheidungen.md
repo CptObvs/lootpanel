@@ -8,6 +8,30 @@ Wie einzelne Änderungen gebaut sind, steht in den `design.md` unter [`openspec/
 
 | Seit | Was | Warum |
 |---|---|---|
+| 1.6.0 | Sparziele für Kanalpunkte | LootPanel kennt den Stand und das Tempo jedes Streamers, also auch den Tag, an dem es reicht. Die Belohnungen kommen aus derselben offenen Abfrage bei Twitch wie „Wer ist live?“, ohne Login. Zeigt Twitch keine, tippt man eine Zahl ein. Eingelöst wird nie etwas: Das bleibt dem Nutzer überlassen |
+| 1.6.0 | Meldung, wenn ein Punkte-Bot läuft, aber nichts bekommt | Der häufigste stille Fehler dieser Miner: Alles sieht gut aus, nur die Punkte stehen still. Es zählt immer der ganze Bot, weil Twitch nur zwei Streams wertet und einzelne Streamer deshalb zu Recht stehen bleiben. Nach drei Stunden, einmal pro Lauf |
+| 1.6.0 | Umbenannte Streamer werden markiert | Twitch kennt den Namen dann nicht mehr und der Miner sammelt dort nichts. Erst nach zwei Antworten in Folge, denn eine kann Lücken haben |
+| 1.6.0 | Öffentliche Startseite, nur mit `PUBLIC_URL` | So können Fremde einen Zugang anfragen, und Google findet die Seite. Ohne die Einstellung bleibt LootPanel für Suchmaschinen unsichtbar. Zwei feste HTML-Seiten, die Caddy ausliefert: Die ganze App vorab als HTML zu bauen, hätte viel mehr Umbau gebraucht und nichts gebracht, weil alles andere hinter dem Login liegt |
+| 1.6.0 | „Gratis-Spiele“ heißt überall Games Claimer | Es klang, als gäbe es bei LootPanel Spiele. Der Bot holt nur ab, was die Stores verschenken |
+| 1.6.0 | XP neu verteilt, mit Grenzen pro Tag | Spiele brachten zu viel: Am ersten Tag holt ein Bot alles der letzten Monate und entschied damit die Rangliste. Jetzt zählen 3 Spiele, 2 Drops und 3.000 Kanalpunkte am Tag. Alle Level wurden neu berechnet |
+| 1.6.0 | XP fürs Offenhalten der Seite, aber keine Coins | Bis zu 10 am Tag, wer vorbeischaut, soll es merken. Keine Coins: Werbenetze wie AdSense verbieten, Besuche zu belohnen, und Werbung soll möglich bleiben |
+| 1.6.0 | Aus der Schatzgrube wird „Tiefenrausch“ | Mit Skilltree, Tresoren, einmaligen Belohnungen und einer Seite voller Zahlen. Die alten Stände gelten weiter |
+| 1.6.0 | Gemeinsamer Schacht | Ein Ziel für alle: Jede Truhe zählt einen Meter, mit Coins geht es schneller. Wer geholfen hat, bekommt seine Belohnung beim nächsten Öffnen. So sperren sich nie zwei Nutzer gegenseitig |
+| 1.6.0 | Abzeichen für einen Tag nur aus einer festen Liste | Frei wählbare Worte müsste jemand prüfen |
+| 1.6.0 | Ein Bot lässt sich anpinnen | Er steht oben und bringt mit dem Skill „Partner“ mehr Coins. Seine Laufzeit verlängert sich nicht von selbst: Vergessene Bots sollen ausgehen |
+| 1.6.0 | Zeichen und Farben aus „Tiefenrausch“ sind nicht zu kaufen | Sonst wären sie kein Zeichen dafür, wie tief jemand war |
+| 1.6.0 | Im Casino lässt sich nur setzen, was man hat | Vorher kam die Absage erst nach dem Klick |
+| 1.6.0 | Eigene Seite für das Tagesschloss | Im Casino hat es kaum jemand gesucht. Es ist kein Glücksspiel |
+| 1.6.0 | Rangliste lässt sich nach Coins sortieren | Voreingestellt bleibt XP: Coins gibt man aus, deshalb wäre jeder Kauf ein Abstieg |
+| 1.6.0 | Säuremine für alle mit weniger als 10 Coins | Wer alles verspielt hat, kommt so immer wieder zu Coins, mindestens 5 pro Besuch. Danach 30 Minuten Pause, damit niemand seine Coins den ganzen Tag dafür loswird |
+| 1.6.0 | Neuer Login-Code nach 30 Minuten | Der Punkte-Miner wartet sonst ewig auf einen abgelaufenen Code. Er beendet sich, Docker startet ihn neu. Gemeldet wird nur der erste Code |
+| 1.6.0 | LootPanel prüft den Twitch-Login des Punkte-Miners | Wird er bei Twitch widerrufen, läuft der Miner sonst weiter und bekommt nichts. Beim Start und jede Stunde. Nur ein klares Nein von Twitch löscht den Login, eine Störung nie |
+| 1.6.0 | Angefangenes Zuschauen und Wochenbelohnungen zuerst | Wechselt der Miner zu früh, zählt die Zeit nicht. Nur bei Miner-Versionen, die beides kennen |
+| 1.6.0 | Meldung, wenn der Drops-Miner seinen Twitch-Login verloren hat | Er läuft sonst weiter und tut nichts. Erst nach drei Minuten, weil er nach dem Start seinen alten Login wiederherstellt. Eine unklare Antwort, etwa wegen eines eigenen Passworts für seine Oberfläche, zählt nie als verloren |
+| 1.6.0 | „Could not verify login“ bei Steam zählt als verpasster Login | Der Games Claimer hält dort die Login-Seite für einen Login ([Issue 116](https://github.com/P-Adamiec/Free-Games-Claimer-Remaster/issues/116)) |
+| 1.6.0 | Links zum Einlösen nur für GOG und Legacy Games | Adressen aus einem Bot sind nicht vertrauenswürdig. Den Link für GOG baut LootPanel selbst, der andere muss zu legacygames.com führen |
+| 1.6.0 | Letzter Aufruf 24 Stunden vor Schluss | Hat LootPanel ein Spiel bei Epic oder GOG bis dahin nicht bekommen, kann der Nutzer es noch selbst holen. Einmal pro Angebot |
+| 1.6.0 | Will Epic erst eine Bestätigung im Konto, sagt LootPanel das | Vorher hieß es nur „abgelehnt“. Zustimmen darf nur der Nutzer, und die Adresse aus der Antwort wird nicht gezeigt |
 | 1.5.0 | Roulette an einem gemeinsamen Tisch | Alle sehen, wer was setzt. Der erste Einsatz startet eine Minute, danach dreht das Rad von selbst. Es dreht früher, sobald alle bereit sind, allein also sofort. Namen sieht man am Tisch auch von Nutzern, die in der Rangliste versteckt sind: Wer mitspielt, sitzt sichtbar da |
 | 1.5.0 | Vorteile im Shop: Streak-Schild, Goldader, Megafon, Namensfarben | Coins sollen auch ohne Keys etwas wert sein. Zusätzliche Bots, Einladungen und XP gibt es nicht zu kaufen: Das eine belastet den Server, das andere umgeht den Admin, das letzte macht die Rangliste käuflich |
 | 1.5.0 | Codes aus der eigenen Beute ohne Freigabe in den Shop | Der Code kommt nachweislich vom Bot, prüfen muss ihn niemand. Jeder entscheidet einzeln und legt den Preis fest, auch 0. Selbst eingetippte Keys brauchen weiter die Freigabe |
@@ -52,6 +76,9 @@ Wie einzelne Änderungen gebaut sind, steht in den `design.md` unter [`openspec/
 
 | Was | Was dagegen spricht oder fehlt |
 |---|---|
+| Alarm bei Drops für die eigenen Spiele, auch ohne passenden Bot | Bei Twitch steht die Liste der Kampagnen nur mit Login. Für Kick wäre es machbar |
+| Kick-Miner 2.1 | Login, Adressen und Dateien sind anders als bei 1.x. Vorher mit einem echten Konto prüfen |
+| Punkte-Bot verlässt einen Streamer, sobald das Sparziel erreicht ist | Der Miner kann die Liste nur beim Start lesen, jeder Wechsel wäre ein Neustart |
 | Steam-Punkteshop: Gratis-Sticker und Avatare ([FreePointsShop](https://github.com/DevSplash/FreePointsShop)) | Erst, wenn der Steam-Bot sich bewährt hat. Ein Plugin muss zur Version von ArchiSteamFarm passen |
 | Coins an andere verschenken | Mit Zweit-Accounts ließe sich die Grenze für Bots umgehen |
 | Alarm, wenn der ganze Server aus ist ([Healthchecks](https://healthchecks.io)) | Braucht ein Konto bei einem fremden Dienst |
@@ -61,16 +88,16 @@ Wie einzelne Änderungen gebaut sind, steht in den `design.md` unter [`openspec/
 | SHiFT-Codes für Borderlands ([AutoSHiFt](https://github.com/zarmstrong/autoshift)) | Das Panel müsste ein Passwort speichern |
 | Nachricht bei neuem Epic-Spiel | Nur mit eigenem Schalter, sonst doppelt für alle mit Games Claimer |
 | Drops des Bots „Twitch nur Drops“ melden | Seine Liste kann nur der Wächter lesen, das braucht einen eigenen, langsameren Takt |
-
 | Games Claimer nur starten, wenn er sucht | Spart etwa 1 GB pro Bot. Vorher mit echten Logins prüfen, ob sie den Neustart überstehen |
 | Duelle (Schatzsuche und Bot-Raubzug) | Gab es in 1.3.0, seit 1.4.0 wieder weg, so gewünscht. Roulette, Blackjack und das Schloss des Tages reichen |
-| Saisons, gemeinsames Wochenziel und Titel in der Community | Erst sehen, ob die Minispiele genutzt werden |
+| Saisons in der Community | Erst sehen, ob die Minispiele genutzt werden |
 
 ## Nicht eingebaut
 
 | Was | Warum |
 |---|---|
 | Die übrigen Bots selbst nachbauen | Ihr Wert ist, dass jemand sie fast jede Woche an geänderte Webseiten anpasst. Der Kick-Miner müsste außerdem einen Browser nachahmen. Beides könnten wir nicht besser. LootPanel macht deshalb nur selbst, was ohne Browser geht, bisher Epic und GOG |
+| Etwas in [Blood](https://github.com/anomalyco/blood) schreiben | Die Sprache ist seit Dezember 2026 öffentlich, ihre Verschlüsselung ist ungeprüft und vor 1.0 kann sich alles ändern. Die Bots brauchen aber Browser und sicheres HTTPS. Eine dritte Sprache würde nichts lösen |
 | Eigener Abholer für Prime Gaming | Die Liste geht ohne Login, das Abholen nur mit den Cookies von Amazon. Ob der Login des Spiele-Launchers reicht, hat noch niemand gezeigt, und am Konto hängen Einkäufe. Der Games Claimer kann es |
 | Eigener Abholer für Steam | Kann der Steam-Bot schon ohne Browser |
 | Eigener Abholer für itch.io, IndieGala, Ubisoft und Microsoft | Kein Login, den LootPanel nutzen könnte: itch.io hat seinen Login mit Code für die eigene App abgeschaltet, IndieGala verlangt das Passwort. Sonst ginge es nur mit kopierten Cookies oder am Schutz vor Bots vorbei |

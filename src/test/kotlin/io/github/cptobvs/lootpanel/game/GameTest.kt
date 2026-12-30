@@ -61,7 +61,7 @@ class GameTest : IntegrationTest() {
             jsonPath("$.code") { value(code) }
         }
         guess(alice, wrong).andExpect { status { isConflict() } }
-        assertEquals(listOf(10), xp(alice))
+        assertEquals(listOf(20), xp(alice))
 
         repeat(Lock.GUESSES) { guess(bob, wrong).andExpect { status { isOk() } } }
         get("/games/lock", bob).andExpect {

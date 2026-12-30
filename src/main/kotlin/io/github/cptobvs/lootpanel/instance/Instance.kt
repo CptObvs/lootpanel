@@ -102,6 +102,9 @@ class Instance(
     /** When the bot stops by itself, or has done so. Null for never. */
     var expiresAt: Instant? = null
 
+    /** At the top of the owner's list, one bot at most. */
+    var pinned: Boolean = false
+
     /** The store whose login page is open instead of the bot. */
     @Enumerated(EnumType.STRING)
     var loginStore: GameStore? = null

@@ -2,6 +2,7 @@ package io.github.cptobvs.lootpanel.mine
 
 import com.jayway.jsonpath.JsonPath
 import io.github.cptobvs.lootpanel.IntegrationTest
+import io.github.cptobvs.lootpanel.coin.CoinSource
 import io.github.cptobvs.lootpanel.coin.Coins
 import io.github.cptobvs.lootpanel.user.User
 import org.junit.jupiter.api.BeforeEach
@@ -50,10 +51,36 @@ class MineTest : IntegrationTest() {
         put { copy(helpers = mapOf(MineHelper.DRAGON to 50), settledAt = Instant.now() - Duration.ofHours(1)) }
         dig(0).andExpect {
             jsonPath("$.coins_today") { value(20) }
+            jsonPath("$.stats.chests") { exists() }
             jsonPath("$.away.chests") { exists() }
             jsonPath("$.best[0].username") { value("alice") }
         }
-        assertEquals(20, coins.balance(alice.id))
+        // 50 dragons also reach the rewards for chests 10 and 30.
+        assertEquals(420, coins.balance(alice.id))
+        dig(0)
+        assertEquals(420, coins.balance(alice.id))
+        get("/shop", alice).andExpect {
+            jsonPath("$.flairs[?(@.flair == 'pickaxe')].owned") { value(true) }
+            jsonPath("$.flairs[?(@.flair == 'ufo')].owned") { value(false) }
+            jsonPath("$.name_colors[?(@.color == 'ember')].owned") { value(true) }
+            jsonPath("$.extras[?(@.extra == 'streak_shield')].left") { value(1) }
+        }
+        post("/shop/flairs", alice, """{"flair": "ufo"}""").andExpect { status { isBadRequest() } }
+    }
+
+    @Test
+    fun `pays for the depth of mines from before the skill tree`() {
+        dig(0)
+        val now = Instant.now()
+        val old = """{"settled_at": "$now", "dug_at": "$now", "drop_at": "$now", "stars": 22, "perks": {"combo": 5}}"""
+        mines.save(alice.id, old, 21)
+        repeat(2) {
+            dig(0).andExpect {
+                jsonPath("$.record") { value(20) }
+                jsonPath("$.stars") { value(3) } // for two vaults
+            }
+        }
+        assertEquals(100, coins.balance(alice.id))
     }
 
     @Test
@@ -88,19 +115,56 @@ class MineTest : IntegrationTest() {
     }
 
     @Test
+    fun `everybody digs in the shared shaft and is rewarded for a layer`() {
+        jdbc.sql("UPDATE shared_shaft SET layer = 1, metres = 0").update()
+        val bob = createUser("bob")
+        listOf(alice, bob).forEach { coins.add(it.id, CoinSource.GIFT, 100) }
+
+        fun pay(user: User, amount: Int) = post("/mine/shared", user, """{"coins": $amount}""")
+        pay(alice, 0).andExpect { status { isBadRequest() } }
+        pay(alice, 101).andExpect { status { isConflict() } }
+        pay(alice, 60).andExpect {
+            jsonPath("$.shared.metres") { value(60) }
+            jsonPath("$.shared.goal") { value(100) }
+            jsonPath("$.coins") { value(40) }
+        }
+        // 10 metres are left for the next layer.
+        pay(bob, 50).andExpect {
+            jsonPath("$.shared.layer") { value(2) }
+            jsonPath("$.shared.metres") { value(10) }
+            jsonPath("$.shared.goal") { value(200) }
+            jsonPath("$.shared.helpers.length()") { value(1) }
+        }
+        dig(0).andExpect {
+            jsonPath("$.shared.finished") { value(1) }
+            jsonPath("$.shared.own") { value(0) }
+            jsonPath("$.stars") { value(1) }
+            jsonPath("$.coins") { value(65) }
+        }
+        dig(0).andExpect {
+            jsonPath("$.shared.finished") { value(0) }
+            jsonPath("$.coins") { value(65) }
+        }
+        // A chest is a metre, too.
+        put { copy(dugAt = Instant.now() - Duration.ofMinutes(1)) }
+        dig(20).andExpect { jsonPath("$.shared.metres") { value(11) } }
+    }
+
+    @Test
     fun `moves on with stars and buys perks`() {
         post("/mine/move-on", alice).andExpect { status { isConflict() } }
-        put { copy(depth = 26) }
+        put { copy(depth = 27, record = 26) }
         post("/mine/move-on", alice).andExpect {
             jsonPath("$.depth") { value(1) }
             jsonPath("$.stars") { value(4) }
         }
-        repeat(2) { post("/mine/perks", alice, """{"perk": "night"}""").andExpect { status { isOk() } } }
         post("/mine/perks", alice, """{"perk": "night"}""").andExpect { status { isConflict() } }
+        repeat(2) { post("/mine/perks", alice, """{"perk": "training"}""").andExpect { status { isOk() } } }
+        post("/mine/perks", alice, """{"perk": "training"}""").andExpect { status { isConflict() } }
         dig(0).andExpect {
             jsonPath("$.stars") { value(1) }
             jsonPath("$.stars_earned") { value(4) }
-            jsonPath("$.best[0].depth") { value(26) }
+            jsonPath("$.best[0].depth") { value(27) }
         }
     }
 }

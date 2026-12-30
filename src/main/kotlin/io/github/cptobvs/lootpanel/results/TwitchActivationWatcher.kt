@@ -25,8 +25,10 @@ class TwitchActivationWatcher(
 
     override fun check(instance: Instance) {
         val activation = TwitchActivations.find(console.recentLines(instance, RECENT_LINES))
+        val isWaiting = activations[instance] != null
         if (!activations.update(instance, activation)) return
-        if (updates.publish(instance) && activation != null) {
+        // The code changes every half an hour until someone enters it. One message is enough.
+        if (updates.publish(instance) && activation != null && !isWaiting) {
             val message = TwitchLoginNeeded(bots.nameOf(instance), activation.code, activation.url)
             events.publishEvent(UserNotification(instance.userId, message, instance.id))
         }

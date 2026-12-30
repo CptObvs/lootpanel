@@ -11,6 +11,8 @@ import io.github.cptobvs.lootpanel.instance.InstanceStatus
 import io.github.cptobvs.lootpanel.instance.PointsSettings
 import io.github.cptobvs.lootpanel.instance.TwitchActivation
 import io.github.cptobvs.lootpanel.instance.TwitchActivations
+import io.github.cptobvs.lootpanel.mine.MinePerk
+import io.github.cptobvs.lootpanel.mine.MineState
 import io.github.cptobvs.lootpanel.user.User
 import io.github.cptobvs.lootpanel.user.UserRole
 import org.hamcrest.Matchers.greaterThan
@@ -19,6 +21,7 @@ import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.mock.web.MockHttpServletResponse
 import org.springframework.test.web.servlet.ResultActionsDsl
+import tools.jackson.databind.json.JsonMapper
 import java.time.Duration
 import java.time.Instant
 import java.time.temporal.ChronoUnit
@@ -34,6 +37,8 @@ private const val START = 200L
 
 class CasinoTest : IntegrationTest() {
     @Autowired private lateinit var coins: Coins
+
+    @Autowired private lateinit var json: JsonMapper
 
     @Autowired private lateinit var activations: TwitchActivations
 
@@ -187,6 +192,16 @@ class CasinoTest : IntegrationTest() {
         earnings.payHour()
         assertEquals(START + 4, coins.balance(alice.id))
         assertEquals(START, coins.balance(bob.id))
+
+        val now = Instant.now()
+        val state = json.writeValueAsString(MineState(now, now, now, perks = mapOf(MinePerk.PARTNER to 2)))
+        jdbc.sql("INSERT INTO mines (user_id, state, best_depth) VALUES (?, ?, 1)").params(alice.id, state).update()
+        earnings.payHour()
+        assertEquals(START + 7, coins.balance(alice.id))
+        saving.pinned = true
+        instances.save(saving)
+        earnings.payHour()
+        assertEquals(START + 12, coins.balance(alice.id))
     }
 
     @Test

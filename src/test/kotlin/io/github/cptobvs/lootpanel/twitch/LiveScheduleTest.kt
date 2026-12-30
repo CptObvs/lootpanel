@@ -43,18 +43,18 @@ class LiveScheduleTest : IntegrationTest() {
     @Test
     fun `keeps running as long as there is a reason`() {
         val bot = start("""["Mira", "jonas"]""")
-        schedule.apply(emptyList())
+        schedule.apply(emptySet())
         assertStaysRunning(bot) // It has just started.
         settle()
 
         activations.update(reload(bot), TwitchActivation("ABC123"))
-        schedule.apply(emptyList())
+        schedule.apply(emptySet())
         assertStaysRunning(bot) // Its owner has to log in.
         activations.update(reload(bot), null)
 
-        schedule.apply(listOf("mira"))
+        schedule.apply(setOf("mira"))
         // A stream that breaks off may come back.
-        schedule.apply(emptyList())
+        schedule.apply(emptySet())
         assertStaysRunning(bot)
     }
 
@@ -62,10 +62,10 @@ class LiveScheduleTest : IntegrationTest() {
     fun `starts and stops with the streams`() {
         val bot = start("""["fee"]""")
         settle()
-        schedule.apply(listOf("somebody"))
+        schedule.apply(setOf("somebody"))
         assertStatus(bot, InstanceStatus.STOPPED)
         assertTrue(reload(bot).waitsForDrops)
-        schedule.apply(listOf("fee"))
+        schedule.apply(setOf("fee"))
         assertStatus(bot, InstanceStatus.RUNNING)
     }
 }

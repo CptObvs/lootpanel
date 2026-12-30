@@ -2,6 +2,7 @@ package io.github.cptobvs.lootpanel.leaderboard
 
 import io.github.cptobvs.lootpanel.user.Flair
 import io.github.cptobvs.lootpanel.user.NameColor
+import io.github.cptobvs.lootpanel.user.UserBadge
 
 /**
  * @property points how much the channel points of all streamers have grown
@@ -15,17 +16,26 @@ data class Level(val number: Int, val startsAt: Int, val endsAt: Int)
 /**
  * @property stores how many stores the games are from
  * @property longestStreak most days in a row with an opened chest
+ * @property locks how many locks of the day the user has opened
+ * @property visits on how many days the user was there
+ * @property coins the balance right now
+ * @property depth the deepest chest in the mine, 0 before the first visit
  */
 data class LeaderboardEntry(
     val userId: String,
     val username: String,
     val flair: Flair?,
     val nameColor: NameColor?,
+    val badge: UserBadge?,
     val level: Level,
     val total: Loot,
     val lastThirtyDays: Loot,
     val stores: Int,
     val longestStreak: Int,
+    val locks: Int,
+    val visits: Int,
+    val depth: Int,
+    val coins: Long = 0,
 )
 
 /**

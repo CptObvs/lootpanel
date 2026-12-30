@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonValue
 import io.github.cptobvs.lootpanel.common.NamedValue
 import io.github.cptobvs.lootpanel.user.Flair
 import io.github.cptobvs.lootpanel.user.NameColor
+import io.github.cptobvs.lootpanel.user.UserBadge
 import jakarta.validation.constraints.Max
 import jakarta.validation.constraints.Min
 import jakarta.validation.constraints.NotBlank
@@ -25,11 +26,14 @@ enum class ShopExtra(
     /** Saves the streak of daily chests when a day is missing. */
     STREAK_SHIELD("streak_shield", 150),
 
-    /** Gold for the treasure mine. */
+    /** Gold for the mine. */
     GOLD_VEIN("gold_vein", 100),
 
-    /** A message in the chat that stands out. */
+    /** A message in the chat that also runs across every page for a while. */
     MEGAPHONE("megaphone", 200),
+
+    /** A word next to the name for one day. */
+    BADGE("badge", 80),
 }
 
 /**
@@ -83,9 +87,10 @@ data class PurchaseResponse(
     val boughtAt: Instant,
 )
 
-data class FlairResponse(val flair: Flair, val price: Long, val owned: Boolean)
+/** @property price null for what is only found in the mine, as with the colours */
+data class FlairResponse(val flair: Flair, val price: Long?, val owned: Boolean)
 
-data class NameColorResponse(val color: NameColor, val price: Long, val owned: Boolean)
+data class NameColorResponse(val color: NameColor, val price: Long?, val owned: Boolean)
 
 /** @property left how many are still there to be used, null for those that work at once */
 data class ExtraResponse(val extra: ShopExtra, val price: Long, val left: Int?)
@@ -158,10 +163,14 @@ data class BuyNameColorRequest(val color: NameColor)
 
 data class NameColorRequest(val color: NameColor?)
 
-/** @property message only for the megaphone */
+/**
+ * @property message only for the megaphone
+ * @property badge only for the badge
+ */
 data class BuyExtraRequest(
     val extra: ShopExtra,
     @field:Size(max = MAX_MESSAGE) val message: String? = null,
+    val badge: UserBadge? = null,
 )
 
 /** A code that a games bot has found, for the others. */

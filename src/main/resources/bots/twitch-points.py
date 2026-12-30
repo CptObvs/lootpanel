@@ -5,9 +5,12 @@ import inspect
 import json
 import logging
 import os
+import pickle
 import threading
 import time
 from datetime import datetime, timezone
+
+import requests
 from TwitchChannelPointsMiner import TwitchChannelPointsMiner
 from TwitchChannelPointsMiner.logger import LoggerSettings
 from TwitchChannelPointsMiner.classes.Chat import ChatPresence
@@ -21,6 +24,13 @@ options = {}
 if "use_hermes" in inspect.signature(TwitchChannelPointsMiner).parameters:
     options["use_hermes"] = True  # Twitch turns the old connection off. Not all forks know the new one.
 
+login_file = "cookies/" + @USERNAME@ + ".pkl"
+
+# Finish what was begun first, otherwise the time spent watching earns nothing. Not all forks know these two.
+priority = [getattr(Priority, name) for name in (
+    "WATCH_SESSION", "STREAK", "WEEKLY_REWARDS", "DROPS", @SUBSCRIBED@"@PRIORITY@",
+) if hasattr(Priority, name)]
+
 bet_max_users = @BET_MAX_USERS@
 
 twitch_miner = TwitchChannelPointsMiner(
@@ -28,7 +38,7 @@ twitch_miner = TwitchChannelPointsMiner(
     username=@USERNAME@,
     password="unused",  # Some forks do not start without one. The login works with a code.
     claim_drops_startup=False,
-    priority=[Priority.STREAK, Priority.DROPS, @SUBSCRIBED@Priority.@PRIORITY@],
+    priority=priority,
     enable_analytics=False,
     logger_settings=LoggerSettings(
         save=False,
@@ -138,7 +148,39 @@ def record_drops():
     claimer.claim_drop = claim_and_note
 
 
+def forget_revoked_login():
+    """Without this, the miner goes on with a login that Twitch does not accept any more and earns nothing."""
+    try:
+        with open(login_file, "rb") as file:
+            token = next(cookie["value"] for cookie in pickle.load(file) if cookie["name"] == "auth-token")
+        answer = requests.get(
+            "https://id.twitch.tv/oauth2/validate", headers={"Authorization": f"OAuth {token}"}, timeout=30
+        )
+        if answer.status_code != 401:
+            return False  # Also while Twitch has problems: a login is not lost because of them.
+        os.remove(login_file)
+    except Exception as error:  # Its text could contain the login.
+        if not isinstance(error, FileNotFoundError):
+            print(f"Could not check the login: {type(error).__name__}")
+        return False
+    print("Twitch does not accept the login any more")
+    return True
+
+
+def watch_login():
+    """End the miner when it needs a new code. Docker starts it again, and then it asks for one."""
+    time.sleep(30 * 60)  # So long is a code valid. The miner itself would wait for the old one forever.
+    if not os.path.exists(login_file) and not twitch_miner.original_streamers:
+        print("Nobody has entered the code, so there will be a new one")
+        os._exit(1)
+    while not forget_revoked_login():
+        time.sleep(60 * 60)
+    os._exit(1)
+
+
 record_drops()
+forget_revoked_login()
+threading.Thread(target=watch_login, daemon=True).start()
 threading.Thread(target=write_points, daemon=True).start()
 
 twitch_miner.mine(

@@ -25,7 +25,7 @@ class VisitorServiceImpl(
             val now = clock.instant()
             val known = visitors[ipAddress]
             visitors[ipAddress] = known?.copy(lastSeen = now, requestCount = known.requestCount + 1)
-                ?: ConnectedIpResponse(ipAddress, null, null, firstSeen = now, lastSeen = now, requestCount = 1)
+                ?: ConnectedIpResponse(ipAddress, null, firstSeen = now, lastSeen = now, requestCount = 1)
             known == null
         }
         if (isNew && isPublicIp(ipAddress) && settings.get().countryLookup) {
@@ -47,7 +47,7 @@ class VisitorServiceImpl(
         val country = countries.find(ipAddress) ?: return
         synchronized(visitors) {
             visitors.computeIfPresent(ipAddress) { _, visitor ->
-                visitor.copy(country = country.country, countryCode = country.countryCode)
+                visitor.copy(country = country.country)
             }
         }
     }

@@ -91,6 +91,30 @@ class StoreClaimer(
             val name = store.store.logName
             logger.warn("Could not check the account of bot {} at {}: {}", bot.id, name, e.javaClass.simpleName)
         }
+        tellBeforeTheEnd(store, bot)
+    }
+
+    /** Whatever went wrong: the user can still claim it. */
+    private fun tellBeforeTheEnd(store: OwnStore, bot: Instance) {
+        // Whoever has to log in again knows that by now.
+        val account = accounts.find(bot.id, store.store)?.takeIf { it.session != null } ?: return
+        val offers = try {
+            store.offersFor(account, bot.claimSettings ?: ClaimSettings())
+        } catch (_: RestClientException) {
+            return // The check has just logged it.
+        }
+        val done = accounts.findClaims(bot.id, account.store)
+            .filter { it.state != GameState.OPEN || it.detail == ClaimDetail.NOT_FREE }.map(StoreClaim::offerId)
+        val now = clock.instant()
+        offers.filter { it.endsAt > now && it.endsAt <= now + LAST_CALL && it.id !in done }
+            .forEach { leaveToUser(bot, account, it) }
+    }
+
+    /** Once per offer. Extras come along if possible, but nobody has to run after them. */
+    private fun leaveToUser(bot: Instance, account: StoreAccount, offer: StoreOffer) {
+        if (!offer.isExtra && accounts.addToldOffer(account, offer.id)) {
+            tell(bot, ClaimItYourself(offer.title, account.store.logName))
+        }
     }
 
     /** Null if the user has to log in again, or has just done so. */
@@ -186,8 +210,7 @@ class StoreClaimer(
 
                 is ClaimAnswer.Refused -> {
                     save(offer, GameState.OPEN, answer.detail, onlyLook = true)
-                    // Extras come along if possible. Nobody has to run after them.
-                    if (!offer.isExtra) tell(bot, ClaimItYourself(offer.title, name))
+                    leaveToUser(bot, account, offer)
                 }
             }
         }
@@ -222,6 +245,7 @@ class StoreClaimer(
 
         /** Not in the last minutes, when it might already cost something. */
         val MARGIN: Duration = Duration.ofMinutes(10)
+        val LAST_CALL: Duration = Duration.ofHours(24)
         val PAUSE: Duration = Duration.ofHours(1)
         val SOON: Duration = Duration.ofHours(1)
         val RETRY: Duration = Duration.ofHours(6)

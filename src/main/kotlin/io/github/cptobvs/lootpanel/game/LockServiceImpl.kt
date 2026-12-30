@@ -2,6 +2,7 @@ package io.github.cptobvs.lootpanel.game
 
 import io.github.cptobvs.lootpanel.common.BadRequestException
 import io.github.cptobvs.lootpanel.common.ConflictException
+import io.github.cptobvs.lootpanel.leaderboard.GameReward
 import io.github.cptobvs.lootpanel.user.UserRepository
 import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Service
@@ -26,7 +27,7 @@ class LockServiceImpl(
         val guesses = locks.guesses(day)[userId].orEmpty()
         if (status(code, guesses) != LockStatus.PLAYING) throw ConflictException("You are done for today")
         if (!locks.add(userId, day, guesses.size, request.guess)) throw ConflictException("You have just guessed")
-        if (request.guess == code) rewards.add(userId, SOURCE, SOLVED_XP)
+        if (request.guess == code) rewards.add(userId, GameReward.LOCK, SOLVED_XP)
         return response(userId, day)
     }
 
@@ -67,8 +68,7 @@ class LockServiceImpl(
     override fun deleteOld() = locks.deleteBefore(rewards.today().minusDays(KEEP_DAYS))
 
     private companion object {
-        const val SOURCE = "lock"
-        const val SOLVED_XP = 10
+        const val SOLVED_XP = 20
         const val KEEP_DAYS = 30L
     }
 }

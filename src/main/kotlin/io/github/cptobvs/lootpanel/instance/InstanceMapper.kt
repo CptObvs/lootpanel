@@ -11,9 +11,11 @@ class InstanceMapper(
     private val activations: TwitchActivations,
     private val storeLogins: StoreLogins,
     private val kickLogins: KickLogins,
+    private val dropsLogins: DropsLogins,
     private val steamStates: SteamStates,
     private val outdatedBots: OutdatedBots,
     private val crashingBots: CrashingBots,
+    private val idleBots: IdleBots,
     private val settings: SettingsService,
 ) {
     fun toResponse(instance: Instance): InstanceResponse {
@@ -27,11 +29,13 @@ class InstanceMapper(
             status = instance.status,
             lastError = instance.lastError,
             crashing = isRunning && instance.id in crashingBots,
+            idleSince = idleBots[instance],
             hasWebUi = isRunning && bots.find(instance.type)?.webUi != null,
             twitchUsername = instance.twitchUsername,
             activationCode = activation?.code,
             activationUrl = activation?.url,
             kickLogin = kickLogins[instance],
+            needsLogin = dropsLogins.isMissing(instance),
             steamState = steamStates[instance],
             steamLogin = instance.steamLogin,
             steamSettings = instance.steamSettings,
@@ -55,6 +59,7 @@ class InstanceMapper(
             lastStartedAt = instance.lastStartedAt,
             lastStoppedAt = instance.lastStoppedAt,
             expiresAt = instance.expiresAt,
+            pinned = instance.pinned,
         )
     }
 }

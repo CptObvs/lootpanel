@@ -15,7 +15,7 @@ import org.springframework.web.bind.annotation.RestController
 @Tag(name = "Community")
 @RestController
 @RequestMapping("/leaderboard")
-class LeaderboardController(private val leaderboard: LeaderboardService) {
+class LeaderboardController(private val leaderboard: LeaderboardService, private val chests: ChestService) {
     /** What the bots of all users have collected. Everyone sees the names, but not the bots or accounts. */
     @GetMapping
     fun getLeaderboard(
@@ -30,14 +30,21 @@ class LeaderboardController(private val leaderboard: LeaderboardService) {
         @AuthenticationPrincipal user: CurrentUser,
     ) = leaderboard.show(user.id, request.visible)
 
+    /** The user is looking at the page. Repeat it every five minutes. */
+    @PostMapping("/visit")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    fun visit(
+        @AuthenticationPrincipal user: CurrentUser,
+    ) = leaderboard.visit(user.id)
+
     @GetMapping("/chest")
     fun getChest(
         @AuthenticationPrincipal user: CurrentUser,
-    ) = leaderboard.chest(user.id)
+    ) = chests.today(user.id)
 
     /** Once a day, there is experience in it. */
     @PostMapping("/chest")
     fun openChest(
         @AuthenticationPrincipal user: CurrentUser,
-    ) = leaderboard.openChest(user.id)
+    ) = chests.open(user.id)
 }

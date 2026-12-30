@@ -37,7 +37,6 @@ class AuthTest : IntegrationTest() {
 
         login("alice", PASSWORD, "192.0.2.1").andExpect {
             status { isOk() }
-            jsonPath("$.token_type") { value("bearer") }
             jsonPath("$.user_id") { value(user.id) }
         }
         login("alice", "wrong", "192.0.2.1").andExpect { status { isUnauthorized() } }

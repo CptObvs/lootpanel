@@ -5,7 +5,6 @@ import java.net.URI
 import java.security.KeyFactory
 import java.security.KeyPair
 import java.security.SecureRandom
-import java.security.Signature
 import java.security.spec.PKCS8EncodedKeySpec
 import java.security.spec.X509EncodedKeySpec
 import java.time.Instant
@@ -32,13 +31,7 @@ class LoginKey(private val pair: KeyPair = PushEncryption.newKeyPair()) {
         require(nonce == null || NONCE.matches(nonce))
         val claims = """{"htm":"POST","htu":"$url","jti":"${randomText(JTI_BYTES)}","iat":${now.epochSecond}""" +
             (nonce?.let { ""","nonce":"$it"""" }.orEmpty()) + "}"
-        val content = listOf(header, claims).joinToString(".") { PushEncryption.encode(it.toByteArray()) }
-        val signature = Signature.getInstance("SHA256withECDSAinP1363Format").run {
-            initSign(pair.private)
-            update(content.toByteArray())
-            sign()
-        }
-        return "$content.${PushEncryption.encode(signature)}"
+        return PushEncryption.signToken(header, claims, pair.private)
     }
 
     private companion object {

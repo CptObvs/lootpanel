@@ -13,6 +13,9 @@ enum class NotificationKind(
     CODES("codes"),
     LOGINS("logins"),
 
+    /** A streamer has enough points for what the user saves for. */
+    POINTS("points"),
+
     /** A bot has stopped. */
     BOTS("bots"),
 
@@ -33,10 +36,13 @@ sealed interface Notification {
     val german: String
 }
 
-data class GamesClaimed(val titles: List<String>) : Notification {
+/** @property withCode the titles that the user still has to redeem */
+data class GamesClaimed(val titles: List<String>, val withCode: List<String> = emptyList()) : Notification {
     override val kind get() = NotificationKind.GAMES
-    override val text get() = "🎁 Claimed: ${titles.joinToString()}"
-    override val german get() = "🎁 Abgeholt: ${titles.joinToString()}"
+    override val text get() = "🎁 Claimed: ${titles.joinToString()}" + codes("Redeem the code yourself")
+    override val german get() = "🎁 Abgeholt: ${titles.joinToString()}" + codes("Code musst du noch einlösen")
+
+    private fun codes(hint: String) = if (withCode.isEmpty()) "" else ". 🎟️ $hint: ${withCode.joinToString()}"
 }
 
 /** Reminds of codes that nobody has ticked off. */
@@ -64,6 +70,20 @@ data class BotCrashed(val bot: String, val reason: String) : Notification {
     override val kind get() = NotificationKind.BOTS
     override val text get() = "⚠️ $bot is no longer running. $reason"
     override val german get() = "⚠️ $bot läuft nicht mehr. LootPanel zeigt, warum."
+}
+
+/** A points miner is running and somebody is live, but the points stand still. */
+data class BotEarnsNothing(val bot: String) : Notification {
+    override val kind get() = NotificationKind.BOTS
+    override val text get() = "🪫 $bot is running but has not earned any points for hours. LootPanel shows what helps."
+    override val german get() = "🪫 $bot läuft, bekommt aber seit Stunden keine Punkte. LootPanel zeigt, was hilft."
+}
+
+/** @property reward null if the user only wanted that many points */
+data class PointsGoalReached(val streamer: String, val reward: String?, val cost: Long) : Notification {
+    override val kind get() = NotificationKind.POINTS
+    override val text get() = "🎯 You have enough points for ${reward ?: "your goal"} on $streamer ($cost)."
+    override val german get() = "🎯 Deine Punkte bei $streamer reichen für ${reward ?: "dein Sparziel"} ($cost)."
 }
 
 data class BotExpired(val bot: String) : Notification {

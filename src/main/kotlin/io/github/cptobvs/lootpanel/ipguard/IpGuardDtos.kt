@@ -20,7 +20,6 @@ data class BannedIpResponse(val ipAddress: String, val bannedAt: Instant, val ba
 data class ConnectedIpResponse(
     val ipAddress: String,
     val country: String?,
-    val countryCode: String?,
     val firstSeen: Instant,
     val lastSeen: Instant,
     val requestCount: Int,

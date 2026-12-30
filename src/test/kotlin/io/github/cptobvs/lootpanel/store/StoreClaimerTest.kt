@@ -374,6 +374,40 @@ class StoreClaimerTest : IntegrationTest() {
     }
 
     @Test
+    fun `tells once about a game that it could not claim before its end`() {
+        failures["entitlements"] = HttpStatus.SERVICE_UNAVAILABLE to ""
+        logIn()
+        assertEquals(emptyList(), news)
+        clock.now = Instant.parse("2026-01-14T17:00:00Z")
+        repeat(2) {
+            claimer.check(epic, bot)
+            clock.now += Duration.ofHours(2)
+        }
+        assertEquals(emptyList(), accounts.findClaims(bot.id, GameStore.EPIC))
+        assertEquals(listOf<Notification>(ClaimItYourself("Star Ferry", "Epic")), news)
+    }
+
+    @Test
+    fun `does not send users to a game when they have to log in again`() {
+        failures["entitlements"] = HttpStatus.SERVICE_UNAVAILABLE to ""
+        logIn()
+        clock.now = Instant.parse("2026-01-14T17:00:00Z")
+        failures["/token"] = HttpStatus.BAD_REQUEST to """{"errorCode": "errors.epic.invalid_refresh_token"}"""
+        repeat(2) { claimer.check(epic, bot) }
+        assertEquals(listOf<Notification>(StoreLoginNeeded("Epic")), news)
+    }
+
+    @Test
+    fun `tells when Epic wants the user to confirm something first`() {
+        val _ = service.startLogin(bot.id, user.toCurrentUser(), "epic")
+        failures["/token"] = HttpStatus.BAD_REQUEST to """{"continuationUrl": "https://epic.test/secret",
+            "errorCode": "errors.com.epicgames.oauth.corrective_action_required"}"""
+        val error = assertFailsWith<BadGatewayException> { service.checkLogin(bot.id, user.toCurrentUser(), "epic") }
+        assertContains(error.message.orEmpty(), "Open epicgames.com")
+        assertFalse("epic.test" in error.message.orEmpty())
+    }
+
+    @Test
     fun `keeps the login alive and asks for a new one when it has ended`() {
         logIn()
         val before = accounts.find(bot.id, GameStore.EPIC)!!
@@ -456,12 +490,13 @@ class StoreClaimerTest : IntegrationTest() {
 
     @Test
     fun `takes over from the browser of the bot`() {
-        bot.signedInStores = listOf(GameStore.EPIC, GameStore.STEAM)
+        bot.signedInStores = listOf(GameStore.EPIC, GameStore.GOG, GameStore.STEAM)
         instances.save(bot)
-        assertEquals(listOf(GameStore.EPIC, GameStore.STEAM), browserStores[reload(bot)])
-        logIn()
+        // Never Epic, even if its login is known.
+        assertEquals(listOf(GameStore.GOG, GameStore.STEAM), browserStores[reload(bot)])
+        logInToGog()
         assertEquals(listOf(GameStore.STEAM), browserStores[reload(bot)])
-        service.disconnect(bot.id, user.toCurrentUser(), "epic")
+        service.disconnect(bot.id, user.toCurrentUser(), "gog")
         assertEquals(listOf(GameStore.STEAM), browserStores[reload(bot)])
     }
 

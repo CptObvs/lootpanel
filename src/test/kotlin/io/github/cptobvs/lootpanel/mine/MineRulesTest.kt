@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Test
 import java.time.Duration
 import java.time.Instant
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -55,16 +56,45 @@ class MineRulesTest {
 
     @Test
     fun `stars stay in a new mine`() {
-        assertEquals(0, Mine.starsFor(24))
-        assertEquals(3, Mine.starsFor(25))
+        assertEquals(0, Mine.starsNow(fresh.copy(depth = 24)))
+        assertEquals(3, Mine.starsNow(fresh.copy(depth = 25)))
         val old = fresh.copy(depth = 30, gold = 1e9, tool = MineTool.LASER, helpers = mapOf(MineHelper.MOLE to 3))
-        val next = Mine.moveOn(old).copy(perks = mapOf(MinePerk.COMBO to 2))
+        val next = Mine.moveOn(old).copy(perks = mapOf(MinePerk.COMBO to 1))
         assertEquals(1 to 0.0, next.depth to next.gold)
         assertEquals(MineTool.FIST, next.tool)
-        assertEquals(8, next.stars)
-        assertEquals(5, Mine.freeStars(next))
-        assertEquals(16, Mine.combo(next))
-        assertEquals(1.4, Mine.hitPower(next, 0), 1e-9)
+        assertEquals(5, next.stars)
+        assertEquals(2, next.stats.mines)
+        assertEquals(4, Mine.freeStars(next))
+        assertEquals(18, Mine.combo(next))
+        assertEquals(1.25, Mine.hitPower(next, 0), 1e-9)
         assertNull(Mine.perkPrice(next.copy(perks = mapOf(MinePerk.COMBO to 5)), MinePerk.COMBO))
+    }
+
+    @Test
+    fun `the first look into a vault brings stars`() {
+        assertEquals(3 * 1.6, Mine.hardness(10) / Mine.hardness(9), 1e-9)
+        val busy = fresh.copy(depth = 10, helpers = mapOf(MineHelper.CART to 1))
+        val opened = Mine.settle(busy, start.plusSeconds(40), 0)
+        assertEquals(10, opened.record)
+        assertEquals(1, opened.stars)
+        assertEquals(opened.stats.gold, opened.gold)
+        val again = Mine.settle(busy.copy(record = 12), start.plusSeconds(40), 0)
+        assertEquals(0 to 12, again.stars to again.record)
+        // Someone who was deeper before there were vaults gets the stars of all of them.
+        assertEquals(3, Mine.settle(busy.copy(depth = 22), start + Duration.ofDays(1), 0).stars)
+    }
+
+    @Test
+    fun `skills change the numbers`() {
+        fun with(perk: MinePerk, level: Int) = fresh.copy(perks = mapOf(perk to level))
+        assertFalse(Mine.isOpen(fresh, MinePerk.COMBO))
+        assertTrue(Mine.isOpen(with(MinePerk.STRENGTH, 1), MinePerk.COMBO))
+        assertEquals(20, Mine.critical(with(MinePerk.FURY, 2)))
+        assertEquals(MineTool.SHOVEL, Mine.moveOn(with(MinePerk.HEIRLOOM, 1)).tool)
+        assertEquals(1.5, Mine.trainingFactor(with(MinePerk.TRAINING, 5)), 1e-9)
+        assertEquals(1.4, Mine.botFactor(with(MinePerk.TEAM, 5), 2), 1e-9)
+        assertEquals(14.55, Mine.price(with(MinePerk.BARGAIN, 1), MineHelper.MOLE, 1), 1e-9)
+        assertTrue(Mine.dropPause(with(MinePerk.LOOKOUT, 3)) <= 132)
+        assertEquals(6, Mine.starsNow(with(MinePerk.STARGAZER, 3).copy(depth = 25)))
     }
 }

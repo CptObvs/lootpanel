@@ -3,10 +3,14 @@ package io.github.cptobvs.lootpanel.user
 import com.fasterxml.jackson.annotation.JsonValue
 import io.github.cptobvs.lootpanel.common.NamedValue
 
-/** A small picture next to a name, bought with coins. */
+/**
+ * A small picture next to a name.
+ *
+ * @property price in coins, null for those that are only found in the mine
+ */
 enum class Flair(
     @get:JsonValue override val value: String,
-    val price: Long,
+    val price: Long?,
 ) : NamedValue {
     HEART("heart", 250),
     TICKET("ticket", 250),
@@ -19,4 +23,7 @@ enum class Flair(
     GOLEM("golem", 1_500),
     CROWN("crown", 2_500),
     DRAGON("dragon", 5_000),
+    PICKAXE("pickaxe", null),
+    LASER("laser", null),
+    UFO("ufo", null),
 }
