@@ -7,6 +7,7 @@ import logging
 import os
 import threading
 import time
+from datetime import datetime, timezone
 from TwitchChannelPointsMiner import TwitchChannelPointsMiner
 from TwitchChannelPointsMiner.logger import LoggerSettings
 from TwitchChannelPointsMiner.classes.Chat import ChatPresence
@@ -89,6 +90,55 @@ def write_points():
             print(f"Could not save the points: {error}")
 
 
+def record_drops():
+    """Note claimed drops in data/drops.json, which LootPanel reads. The miner itself only logs them."""
+    try:
+        from TwitchChannelPointsMiner.classes.systems.Drops import DropsSystem as claimer
+    except ImportError:  # Older forks
+        from TwitchChannelPointsMiner.classes.Twitch import Twitch as claimer
+    claim_drop = getattr(claimer, "claim_drop", None)
+    if claim_drop is None:
+        print("Could not find out how this miner claims drops, so they are not listed")
+        return
+    try:
+        with open("data/drops.json") as file:
+            entries = [entry for entry in json.load(file)["entries"] if entry["id"]]
+    except (OSError, ValueError, KeyError, TypeError):  # Missing or damaged
+        entries = []
+
+    def note(system, drop):
+        if any(entry["id"] == drop.drop_instance_id for entry in entries):
+            return
+        campaign = next(
+            (found for found in getattr(system, "campaigns", {}).values() if drop.id in found.drops), None
+        )
+        game = getattr(campaign, "game", None)
+        entries.append({
+            "id": drop.drop_instance_id,
+            "claimed_at": datetime.now(timezone.utc).isoformat(),
+            "drop_name": drop.name,
+            "benefits": [drop.benefit] if drop.benefit else [],
+            "campaign": getattr(campaign, "name", ""),
+            "game": getattr(game, "display_name", ""),
+        })
+        del entries[:-100]
+        with open("data/drops.json.new", "w") as file:
+            json.dump({"entries": entries}, file)
+        os.replace("data/drops.json.new", "data/drops.json")
+
+    def claim_and_note(self, drop, *args, **kwargs):
+        claimed = claim_drop(self, drop, *args, **kwargs)
+        if claimed is True:
+            try:
+                note(self, drop)
+            except Exception as error:  # Must not keep the miner from claiming the next one.
+                print(f"Could not note the drop: {error}")
+        return claimed
+
+    claimer.claim_drop = claim_and_note
+
+
+record_drops()
 threading.Thread(target=write_points, daemon=True).start()
 
 twitch_miner.mine(

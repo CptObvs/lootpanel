@@ -6,7 +6,7 @@ import io.github.cptobvs.lootpanel.console.ConsoleService
 import io.github.cptobvs.lootpanel.instance.Instance
 import io.github.cptobvs.lootpanel.instance.InstanceWatcher
 import io.github.cptobvs.lootpanel.results.ClaimedDrop
-import io.github.cptobvs.lootpanel.results.ClaimedDropRepository
+import io.github.cptobvs.lootpanel.results.DropRecorder
 import org.springframework.stereotype.Component
 
 /** Stores the drops that a Kick miner has claimed, which it only tells in its output. */
@@ -14,7 +14,7 @@ import org.springframework.stereotype.Component
 class KickDropsWatcher(
     private val console: ConsoleService,
     private val campaigns: KickCampaigns,
-    private val drops: ClaimedDropRepository,
+    private val recorder: DropRecorder,
 ) : InstanceWatcher {
     override val types = setOf(BotType.KICK_DROPS)
 
@@ -22,7 +22,7 @@ class KickDropsWatcher(
         val claims = console.recentLines(instance, RECENT_LINES).mapNotNull(CLAIM::matchEntire)
         if (claims.isEmpty()) return
         val known = campaigns.read(instance.id)
-        claims.mapNotNull { toDrop(it, known) }.forEach { drops.add(instance.id, it) }
+        recorder.record(instance, claims.mapNotNull { toDrop(it, known) })
     }
 
     private fun toDrop(claim: MatchResult, campaigns: List<KickCampaign>): ClaimedDrop? {

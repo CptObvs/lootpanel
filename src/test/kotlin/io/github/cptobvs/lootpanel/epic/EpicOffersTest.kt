@@ -51,5 +51,23 @@ class EpicOffersTest {
     @Test
     fun `has no link without games`() {
         assertNull(offers().free().claimUrl)
+        assertEquals(emptyList(), offers().free().next)
+    }
+
+    @Test
+    fun `tells what is free next`() {
+        val next = "2026-01-15T16:00:00Z"
+
+        fun upcoming(title: String, start: String, percentage: Int = 0) =
+            offer(title, "a1", start, percentage).replaceFirst("promotionalOffers", "upcomingPromotionalOffers")
+        val free = offers(
+            offer("Now", "b2", "2026-01-08T16:00:00.000Z"),
+            upcoming("In two weeks", "2026-01-22T16:00:00.000Z"),
+            upcoming("Next", next),
+            upcoming("Next, too", next),
+            upcoming("Cheaper", "2026-01-11T16:00:00.000Z", percentage = 50),
+        ).free()
+        assertEquals(listOf("Next", "Next, too").map { UpcomingEpicGame(it, Instant.parse(next)) }, free.next)
+        assertEquals(listOf("Now"), free.games.map(EpicGame::title))
     }
 }

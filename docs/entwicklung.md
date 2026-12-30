@@ -45,10 +45,11 @@ Der Code unter `src/main/kotlin` ist nach Funktionen aufgeteilt. Innerhalb eines
 | `accountrequest` | Anfragen ohne Login: Zugang ohne Code, vergessenes Passwort |
 | `instance` | Bots der Nutzer: Einstellungen, Start und Stopp, Überwachung |
 | `bot` | Was sich zwischen den Bot-Arten unterscheidet |
-| `console`, `results` | Konsole, Kanalpunkte und abgeholte Spiele |
+| `console`, `results` | Konsole, Kanalpunkte, Drops und abgeholte Spiele |
 | `leaderboard` | Rangliste, Erfahrungspunkte (`Experience`) und die tägliche Truhe |
 | `chat` | Chat aller Nutzer |
 | `epic` | Gratisspiele bei Epic mit Link zum Abholen im eigenen Browser |
+| `giveaway` | Gratisspiele aller Stores, Liste von GamerPower |
 | `kick` | Login, Spiele und Drops des Kick-Miners, startet ihn nur bei Drops |
 | `docker` | Steuerung der Container. Auf dem Server übernimmt das der Wächter (`GuardServer`), lokal das Backend selbst |
 | `proxy` | Weiterleitung zu den Oberflächen der Bots |

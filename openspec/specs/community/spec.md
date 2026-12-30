@@ -6,7 +6,7 @@ Make collecting fun for a group of friends who share one server.
 ## Requirements
 
 ### Requirement: Levels that cannot be farmed
-Games, drops, points and the daily chest SHALL give experience. Drops and points only count up to a daily limit. Drops that the points bot claims along the way are not recorded and do not count.
+Games, drops, points and the daily chest SHALL give experience. Drops and points only count up to a daily limit.
 
 #### Scenario: Many streamers
 - **WHEN** a user earns far more points in a day than others

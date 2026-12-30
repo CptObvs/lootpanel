@@ -48,7 +48,7 @@ openspec archive add-something      # nach dem Umsetzen, übernimmt die Specs
 
 **Kick-Miner aktualisieren:** Das Image ist auf eine Version festgelegt, weil `KickClient` dessen API und `KickDropsWatcher` dessen Ausgabe liest. Lurkloot 2.0 ändert beides. Vor einer neuen Version Login, Spieleliste und abgeholte Drops prüfen.
 
-**Anderer Punkte-Miner:** `POINTS_DOCKER_IMAGE` ändern. `twitch-points.py` muss mit dem Original und seinen Forks laufen, also nur nutzen, was alle kennen.
+**Anderer Punkte-Miner:** `POINTS_DOCKER_IMAGE` ändern. `twitch-points.py` muss mit dem Original und seinen Forks laufen, also nur nutzen, was alle kennen. Es hängt sich an `claim_drop`, um Drops zu notieren. Nach einem Update prüfen, ob neue Drops noch in der Liste erscheinen.
 
 **Neuer Store für den Games Claimer:** Konstante in `GameStore` mit dem Namen, den der Bot in `STORES` erwartet, dem aus seiner Ausgabe, der Login-Seite und dem Browserprofil. `StoreLogins` liest aus der Ausgabe, welcher Store auf den Login wartet. In der Oberfläche ein Eintrag in `stores.ts`.
 
@@ -98,6 +98,7 @@ sudo docker compose pull && sudo docker compose up -d   # Update
 Beim ersten Einsatz auf dem Server prüfen:
 
 - [ ] Twitch-Login des Punkte-Miners, danach Punkte und „Live“ auf der Detailseite
+- [ ] Ein Drop, den der Punkte-Miner abholt, in der Liste des Bots
 - [ ] Login im Drops-Miner und ein abgeholter Drop in der Liste
 - [ ] Kick-Login mit der Handy-App und mit Token, danach die Vorschläge bei den Spielen und ein abgeholter Drop
 - [ ] Logins bei den Stores des Games Claimers und ein abgeholtes Spiel

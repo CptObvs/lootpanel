@@ -44,7 +44,8 @@
 - **All in the browser:** start and set up bots, live console, statistics, in English and German
 - **For several people:** everyone has their own bots, new users need an invitation or your approval
 - **Repairs itself:** bots that crash or hang start again
-- **Tells you:** on the phone, the PC or Discord, when a bot fails or a login is missing
+- **Free games at a glance:** what all stores give away right now, even without a bot ([source](https://www.gamerpower.com))
+- **Tells you:** on the phone, the PC or Discord, when there is new loot, a bot fails or a login is missing
 - **Low maintenance:** nightly backups, checks and a hint when there are updates
 
 <table>

@@ -335,7 +335,34 @@ class InstanceTest : IntegrationTest() {
             jsonPath("$.earned[0].source") { value("bonus") }
             jsonPath("$.earned[2].source") { value("other") }
         }
-        get("/instances/${bot.id}/drops", user).andExpect { status { isBadRequest() } }
+    }
+
+    @Test
+    fun `lists and reports drops that the points bot claims along the way`() {
+        enableDiscord()
+        val bot = start(createPointsBot())
+
+        fun entry(reward: String, time: Instant) = """{"id": "1", "claimed_at": "$time", "drop_name": "Day 1",
+            "benefits": ["$reward"], "campaign": "Cup", "game": "Rust"}"""
+        val old = entry("Hat", Instant.now() - Duration.ofDays(2))
+        val new = entry("Skin", Instant.now())
+        val never = """{"drop_name": "Never", "claimed_at": "+1000000000-01-01T00:00:00Z"}"""
+        val zero = entry("Hat\\u0000", Instant.now() - Duration.ofDays(3))
+        dataFile(bot, "drops.json").writeText("""{"entries": [$old, {"drop_name": "Broken"}, $never, $zero, $new]}""")
+        repeat(2) { monitor.check() }
+
+        get("/instances/${bot.id}/drops", user).andExpect {
+            jsonPath("$.length()") { value(3) }
+            jsonPath("$[0].reward") { value("Skin") }
+            jsonPath("$[1].game") { value("Rust") }
+            jsonPath("$[2].reward") { value("Hat") }
+        }
+        post("/leaderboard/chest", user) // The list is kept for a while, but not after this.
+        get("/leaderboard", user).andExpect { jsonPath("$[0].total.drops") { value(3) } }
+        eventually { assertEquals(1, discord.messages.size) }
+        assertContains(discord.messages.single(), "New drops: Skin")
+        val games = createGamesBot()
+        get("/instances/${games.id}/drops", user).andExpect { status { isBadRequest() } }
     }
 
     @Test

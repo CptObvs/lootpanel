@@ -15,6 +15,11 @@ data class GamesClaimed(val titles: List<String>) : Notification {
     override val german get() = "🎁 Abgeholt: ${titles.joinToString()}"
 }
 
+data class DropsClaimed(val rewards: List<String>) : Notification {
+    override val text get() = "🪂 New drops: ${rewards.joinToString()}"
+    override val german get() = "🪂 Neue Drops: ${rewards.joinToString()}"
+}
+
 data class BotCrashed(val bot: String, val reason: String) : Notification {
     override val text get() = "⚠️ $bot is no longer running. $reason"
     override val german get() = "⚠️ $bot läuft nicht mehr. LootPanel zeigt, warum."

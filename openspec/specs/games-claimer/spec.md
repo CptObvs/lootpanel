@@ -36,3 +36,10 @@ Codes, for example from Prime Gaming, SHALL stay in the list until the owner mar
 #### Scenario: A code arrives
 - **WHEN** the bot receives a code for another store
 - **THEN** the panel shows the code and where to redeem it
+
+### Requirement: What Epic gives away next
+The link to the free games of Epic SHALL also say what is free next and when, if Epic has announced it.
+
+#### Scenario: A week with an announcement
+- **WHEN** Epic has announced the next free games
+- **THEN** the panel names those that start first, but does not link them yet

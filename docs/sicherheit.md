@@ -26,6 +26,6 @@
 - In der Rangliste und im Chat sehen alle Nutzer den Namen, das Level und die Beute der anderen, aber nicht deren Bots.
 - Besucher-IPs für den Admin-Bereich und der Name, der sich von dort zuletzt angemeldet hat, liegen nur im Arbeitsspeicher (höchstens 1.000). Mit der Regel „Länder der Besucher anzeigen“ fragt das Backend ihr Land bei ipwho.is ab; ohne sie nicht.
 - Für die Update-Prüfung fragt das Backend GitHub und die Docker-Registries ab. `UPDATE_CHECK_CRON=-` schaltet sie ab.
-- Bilder der Spiele holt das Backend bei Epic Games, GOG und Steam, einmal je Spiel, und speichert sie in `data/covers`. Der Browser fragt nur den eigenen Server. Die Listen der Gratisspiele bei Epic und der Kampagnen bei Kick ruft das Backend ohne Angaben zu Nutzern ab.
+- Bilder der Spiele holt das Backend bei Epic Games, GOG und Steam, einmal je Spiel, und speichert sie in `data/covers`. Der Browser fragt nur den eigenen Server. Die Listen der Gratisspiele bei Epic und GamerPower und der Kampagnen bei Kick ruft das Backend ohne Angaben zu Nutzern ab.
 - Geloggt werden nur Änderungen von Admins, keine anderen API-Aufrufe.
 - Die Konsolenausgabe ist auf `MINER_LOG_MAX_MB` (5 MB) je Bot begrenzt. Sie bleibt nach dem Stoppen bis zum nächsten Start lesbar.

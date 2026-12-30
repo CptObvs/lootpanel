@@ -58,7 +58,7 @@ class ResultsServiceImpl(
 
     override fun drops(instanceId: String, user: CurrentUser): List<ClaimedDrop> {
         val instance = instances.require(instanceId, user)
-        if (instance.type == BotType.KICK_DROPS) return claimedDrops.findAll(instanceId)
+        if (instance.type in DROPS_IN_DATABASE) return claimedDrops.findAll(instanceId)
         instance.requireType(BotType.TWITCH_DROPS)
         return dropsReader.read(instanceId)
     }
@@ -94,5 +94,6 @@ class ResultsServiceImpl(
 
     private companion object {
         const val CHART_DAYS = 30L
+        val DROPS_IN_DATABASE = setOf(BotType.KICK_DROPS, BotType.TWITCH_POINTS)
     }
 }

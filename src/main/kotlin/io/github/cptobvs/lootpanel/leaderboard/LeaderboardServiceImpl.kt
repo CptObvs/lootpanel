@@ -115,7 +115,7 @@ class LeaderboardServiceImpl(
     )
 
     private fun drops(bot: Instance): List<ClaimedDrop> = when (bot.type) {
-        BotType.KICK_DROPS -> claimedDrops.findAll(bot.id)
+        BotType.KICK_DROPS, BotType.TWITCH_POINTS -> claimedDrops.findAll(bot.id)
 
         BotType.TWITCH_DROPS -> try {
             dropsReader.read(bot.id)

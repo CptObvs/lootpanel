@@ -11,8 +11,13 @@ import java.time.Instant
 
 data class EpicGame(val title: String, val endsAt: Instant)
 
-/** @property claimUrl leads to Epic's checkout with all of these games, null if there are none */
-data class EpicGames(val games: List<EpicGame>, val claimUrl: String?)
+data class UpcomingEpicGame(val title: String, val startsAt: Instant)
+
+/**
+ * @property claimUrl leads to Epic's checkout with all of these games, null if there are none
+ * @property next what is free next, several games if they start together
+ */
+data class EpicGames(val games: List<EpicGame>, val claimUrl: String?, val next: List<UpcomingEpicGame>)
 
 /**
  * The games that Epic gives away right now. Users claim them with one click in their own browser, where they are
@@ -40,12 +45,14 @@ class EpicOffers(private val clock: Clock, builder: RestClient.Builder) {
         val now = clock.instant()
         val offers = all().mapNotNull { offer -> offer.freeUntil(now)?.let { offer to it } }
             .filter { (offer) -> ID.matches(offer.namespace) && ID.matches(offer.id) }
+        val upcoming = all().mapNotNull { offer -> offer.freeFrom(now)?.let { UpcomingEpicGame(offer.title, it) } }
         val query = offers.joinToString("&") { (offer) -> "offers=1-${offer.namespace}-${offer.id}" }
         return EpicGames(
             games = offers.map { (offer, end) -> EpicGame(offer.title, end) },
             // The checkout only shows an error to those who are not logged in. This page forwards all others at once.
             claimUrl = "https://www.epicgames.com/id/login?redirectUrl=${encode("$CHECKOUT?$query", Charsets.UTF_8)}"
                 .takeIf { offers.isNotEmpty() },
+            next = upcoming.filter { it.startsAt == upcoming.minOf(UpcomingEpicGame::startsAt) },
         )
     }
 
@@ -68,15 +75,21 @@ class EpicOffers(private val clock: Clock, builder: RestClient.Builder) {
         @param:JsonProperty("keyImages") val keyImages: List<Image>?,
         val promotions: Periods?,
     ) {
-        /** Other discounts are in the same list. */
-        fun freeUntil(now: Instant): Instant? = promotions?.current.orEmpty().flatMap { it.periods.orEmpty() }
-            .find { it.discount?.percentage == 0 && it.start <= now && now < it.end }?.end
+        /** Other discounts are in the same lists. */
+        private val freePeriods get() = (promotions?.current.orEmpty() + promotions?.upcoming.orEmpty())
+            .flatMap { it.periods.orEmpty() }.filter { it.discount?.percentage == 0 }
+
+        fun freeUntil(now: Instant): Instant? = freePeriods.find { it.start <= now && now < it.end }?.end
+
+        /** When it will be free next. */
+        fun freeFrom(now: Instant): Instant? = freePeriods.map(Period::start).filter { it > now }.minOrNull()
     }
 
     data class Image(val type: String, val url: String)
 
     data class Periods(
         @param:JsonProperty("promotionalOffers") val current: List<PeriodGroup>?,
+        @param:JsonProperty("upcomingPromotionalOffers") val upcoming: List<PeriodGroup>?,
     )
 
     data class PeriodGroup(

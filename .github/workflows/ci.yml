@@ -58,9 +58,10 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v7
-      # The checkout only has the commit, not the text of the tag.
+      # The checkout only has the commit, not the text of the tag. A tag that has moved changes its release.
       - run: |
           git fetch --force origin "$GITHUB_REF:$GITHUB_REF"
-          gh release create "$GITHUB_REF_NAME" --verify-tag --title "LootPanel ${GITHUB_REF_NAME#v}" --notes-from-tag
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "LootPanel ${GITHUB_REF_NAME#v}" --notes-from-tag ||
+            git tag -l --format='%(contents)' "$GITHUB_REF_NAME" | gh release edit "$GITHUB_REF_NAME" --notes-file -
         env:
           GH_TOKEN: ${{ github.token }}

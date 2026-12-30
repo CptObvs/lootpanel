@@ -18,8 +18,7 @@ data class ClaimedDrop(val game: String, val reward: String, val campaign: Strin
 @Component
 class DropsReader(private val docker: DockerClient, private val json: JsonMapper) {
     /** The newest first. */
-    fun read(instanceId: String): List<ClaimedDrop> = readHistory(instanceId)?.path("entries")
-        ?.mapNotNull(::toDrop).orEmpty()
+    fun read(instanceId: String): List<ClaimedDrop> = readHistory(instanceId)?.claimedDrops().orEmpty()
         .sortedByDescending(ClaimedDrop::claimedAt)
 
     private fun readHistory(instanceId: String): JsonNode? = try {
@@ -29,14 +28,22 @@ class DropsReader(private val docker: DockerClient, private val json: JsonMapper
     } catch (e: DockerException) {
         throw BadGatewayException("Docker reports an error: ${e.message}")
     }
-
-    private fun toDrop(entry: JsonNode): ClaimedDrop? {
-        val rewards = entry.path("benefits").mapNotNull { it.stringValueOpt().orElse(null) }
-        return ClaimedDrop(
-            game = entry.text("game") ?: return null,
-            reward = rewards.joinToString().ifEmpty { entry.text("drop_name").orEmpty() },
-            campaign = entry.text("campaign").orEmpty(),
-            claimedAt = parseInstant(entry.text("claimed_at")) ?: return null,
-        )
-    }
 }
+
+/** The entries of a file in the format of TwitchDropsMiner, without broken ones. */
+fun JsonNode.claimedDrops(): List<ClaimedDrop> = path("entries").mapNotNull(::toDrop)
+
+private fun toDrop(entry: JsonNode): ClaimedDrop? {
+    // The database does not take the character 0.
+    fun clean(text: String) = text.replace("\u0000", "").take(MAX_LENGTH)
+    val rewards = entry.path("benefits").mapNotNull { it.stringValueOpt().orElse(null) }
+    val reward = rewards.joinToString().ifEmpty { entry.text("drop_name") } ?: return null
+    return ClaimedDrop(
+        game = clean(entry.text("game").orEmpty()),
+        reward = clean(reward),
+        campaign = clean(entry.text("campaign").orEmpty()),
+        claimedAt = parseInstant(entry.text("claimed_at")) ?: return null,
+    )
+}
+
+private const val MAX_LENGTH = 200

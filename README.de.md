@@ -44,7 +44,8 @@
 - **Alles im Browser:** Bots starten und einstellen, Live-Konsole, Statistik, auf Deutsch und Englisch
 - **Für mehrere Leute:** Jeder hat eigene Bots, neue Nutzer brauchen eine Einladung oder deine Freigabe
 - **Repariert sich:** Abgestürzte und hängende Bots starten von selbst neu
-- **Meldet sich:** auf dem Handy, am PC oder bei Discord, wenn ein Bot ausfällt oder ein Login fehlt
+- **Gratisspiele auf einen Blick:** was alle Stores gerade verschenken, auch ohne Bot ([Quelle](https://www.gamerpower.com))
+- **Meldet sich:** auf dem Handy, am PC oder bei Discord, wenn es neue Beute gibt, ein Bot ausfällt oder ein Login fehlt
 - **Pflegt sich fast selbst:** nächtliche Backups, Prüfungen und Hinweise auf Updates
 
 <table>
