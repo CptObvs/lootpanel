@@ -32,3 +32,10 @@ Files and output of the bots SHALL be read with a size limit and without followi
 #### Scenario: A link in the folder
 - **WHEN** a bot replaces a file with a link to another file
 - **THEN** LootPanel does not read it
+
+### Requirement: Encrypted Steam login
+The login that a Steam bot keeps SHALL be encrypted with a key that is not in its folder.
+
+#### Scenario: Somebody copies the folder
+- **WHEN** the folder of a Steam bot gets into other hands
+- **THEN** its login cannot be used without the secret of the server

@@ -12,8 +12,11 @@ import java.time.Instant
 private const val TWITCH_NAME = "[A-Za-z0-9_]{1,25}"
 private const val TWITCH_NAME_MESSAGE = "is not a valid Twitch name"
 private const val MAX_NAME_LENGTH = 40
-private const val MAX_GAMES = 100
+private const val MAX_GAMES = 5000
 private const val MAX_GAME_LENGTH = 100
+
+/** Older accounts may use their e-mail address. */
+private const val STEAM_NAME = "[A-Za-z0-9_.@+-]{2,64}"
 private const val NAME_MESSAGE = "must have at most {max} characters"
 private const val NO_STORES_MESSAGE = "needs at least one store"
 
@@ -29,6 +32,8 @@ data class CreateInstanceRequest(
     @field:Schema(requiredMode = RequiredMode.NOT_REQUIRED)
     @field:Size(min = 1, message = NO_STORES_MESSAGE)
     val stores: List<GameStore> = GameStore.DEFAULT,
+    /** Name for logging in, not the one that friends see. */
+    @field:Pattern(regexp = STEAM_NAME, message = "is not a valid Steam account name") val steamLogin: String? = null,
 )
 
 /** Missing values stay as they are. */
@@ -50,6 +55,7 @@ data class UpdateInstanceRequest(
     val dropsOnly: Boolean? = null,
     @field:Valid val pointsSettings: PointsSettings? = null,
     @field:Valid val claimSettings: ClaimSettings? = null,
+    val steamSettings: SteamSettings? = null,
 )
 
 data class OpenLoginRequest(val store: GameStore)
@@ -71,10 +77,15 @@ data class InstanceResponse(
     /** Null for other types of bots, and until a running one has told it. */
     val kickLogin: KickLogin?,
     val streamers: List<String>,
-    /** What a Kick miner collects drops for. Empty means everything. */
+    /** Null for other types of bots, as are the settings, and until a running one has told it. */
+    val steamState: SteamState?,
+    val steamLogin: String?,
+    val steamSettings: SteamSettings?,
+    /** What a Kick miner collects drops for, or the ids of games for a Steam bot. Empty means everything. */
     val games: List<String>,
-    /** The games are those that it leaves out. Null for other types of bots, as is the order. */
+    /** The games are those that it leaves out. Null for other types of bots. */
     val skipGames: Boolean?,
+    /** Null for bots other than Kick miners. */
     val dropsOrder: DropsOrder?,
     /** Whether a Kick miner only runs while there are drops for it. Null for other types of bots. */
     val dropsOnly: Boolean?,

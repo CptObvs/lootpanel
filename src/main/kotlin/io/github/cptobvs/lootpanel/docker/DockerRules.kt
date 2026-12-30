@@ -10,7 +10,7 @@ import io.github.cptobvs.lootpanel.update.PanelComponent
  */
 class DockerRules(private val settings: AppProperties.Bots) {
     private val dropsImage = settings.images.twitchDrops
-    val botImages = with(settings.images) { setOf(twitchDrops, kickDrops, twitchPoints, games) }
+    val botImages = with(settings.images) { setOf(twitchDrops, kickDrops, twitchPoints, games, steam) }
     private val panelImages = PanelComponent.entries.map { it.image }
 
     fun checkContainer(name: String) = check(Instance.idOf(name) != null) { "container $name" }

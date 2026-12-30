@@ -50,10 +50,19 @@ class Instance(
     @Embedded var claimSettings: ClaimSettings?,
     var createdAt: Instant,
 ) : BaseEntity() {
-    /** What a Kick miner collects drops for, the most important first. Empty means everything. */
+    /** Name of the account that a Steam bot collects cards for, in lower case. */
+    var steamLogin: String? = null
+
+    @Embedded
+    var steamSettings: SteamSettings? = null
+
+    /**
+     * What a Kick miner collects drops for, the most important first. For a Steam bot the ids of the games
+     * whose cards it collects. Empty means everything.
+     */
     var games: List<String> = emptyList()
 
-    /** Collect drops for everything except the games. */
+    /** Collect for everything except the games. */
     var skipGames: Boolean = false
 
     /** Which drops a Kick miner collects first, when the order of the games does not tell. */
@@ -100,7 +109,7 @@ class Instance(
     @field:Transient
     var mustSearchOnStart: Boolean = true
 
-    /** Whether a Kick miner collects drops for a game. */
+    /** Whether a Kick miner or a Steam bot collects something for a game. */
     fun wantsGame(game: String?): Boolean =
         games.isEmpty() || games.any { it.equals(game, ignoreCase = true) } != skipGames
 

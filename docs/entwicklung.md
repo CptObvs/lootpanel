@@ -2,7 +2,7 @@
 
 # Entwicklung am Backend
 
-Kotlin, Spring Boot und PostgreSQL, nötig ist JDK 25. Regeln für Beiträge stehen in [AGENTS.md](../AGENTS.md), die Weboberfläche liegt in [lootpanel-web](https://github.com/CptObvs/lootpanel-web).
+Kotlin, Spring Boot und PostgreSQL, nötig ist JDK 25. Regeln für Beiträge stehen in [AGENTS.md](../AGENTS.md), was warum drin ist oder nicht in [entscheidungen.md](entscheidungen.md), die Weboberfläche liegt in [lootpanel-web](https://github.com/CptObvs/lootpanel-web).
 
 ```bash
 ./gradlew bootRun --args='--spring.profiles.active=local'   # http://127.0.0.1:8000/api
@@ -51,6 +51,7 @@ Der Code unter `src/main/kotlin` ist nach Funktionen aufgeteilt. Innerhalb eines
 | `epic` | Gratisspiele bei Epic mit Link zum Abholen im eigenen Browser |
 | `giveaway` | Gratisspiele aller Stores, Liste von GamerPower |
 | `kick` | Login, Spiele und Drops des Kick-Miners, startet ihn nur bei Drops |
+| `steam` | Login, Pause, Spiele und Karten des Steam-Bots |
 | `docker` | Steuerung der Container. Auf dem Server übernimmt das der Wächter (`GuardServer`), lokal das Backend selbst |
 | `proxy` | Weiterleitung zu den Oberflächen der Bots |
 | `event` | Live-Updates für die Weboberfläche (SSE) |

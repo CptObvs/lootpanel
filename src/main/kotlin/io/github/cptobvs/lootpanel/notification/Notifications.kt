@@ -40,6 +40,11 @@ data class KickLoginNeeded(val bot: String) : Notification {
     override val german get() = "🔑 $bot braucht einen Kick-Login. LootPanel zeigt, wie."
 }
 
+data class SteamLoginNeeded(val bot: String) : Notification {
+    override val text get() = "🔑 $bot needs a Steam login. LootPanel shows how."
+    override val german get() = "🔑 $bot braucht einen Steam-Login. LootPanel zeigt, wie."
+}
+
 data class StoreNeedsUser(val bot: String, val store: String) : Notification {
     override val text get() = "🔑 $bot needs you at $store. LootPanel shows what to do."
     override val german get() = "🔑 $bot braucht dich bei $store. LootPanel zeigt, was zu tun ist."

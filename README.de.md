@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <b>Kanalpunkte, Drops und Gratis-Spiele sammeln. Auf deinem eigenen Server, für dich und deine Freunde.</b>
+  <b>Kanalpunkte, Drops, Steam-Karten und Gratis-Spiele sammeln. Auf deinem eigenen Server, für dich und deine Freunde.</b>
 </p>
 
 <p align="center">
@@ -17,22 +17,25 @@
 
 <table>
   <tr>
-    <td align="center" width="25%"><img src="docs/media/coin.webp" height="72" alt=""><br><b>Twitch Punkte + Drops</b></td>
-    <td align="center" width="25%"><img src="docs/media/parachute.webp" height="72" alt=""><br><b>Twitch nur Drops</b></td>
-    <td align="center" width="25%"><img src="docs/media/kick-parachute.webp" height="72" alt=""><br><b>Kick Drops</b></td>
-    <td align="center" width="25%"><img src="docs/media/handheld.webp" height="72" alt=""><br><b>Gratis-Spiele</b></td>
+    <td align="center" width="20%"><img src="docs/media/coin.webp" height="72" alt=""><br><b>Twitch Punkte + Drops</b></td>
+    <td align="center" width="20%"><img src="docs/media/parachute.webp" height="72" alt=""><br><b>Twitch nur Drops</b></td>
+    <td align="center" width="20%"><img src="docs/media/kick-parachute.webp" height="72" alt=""><br><b>Kick Drops</b></td>
+    <td align="center" width="20%"><img src="docs/media/handheld.webp" height="72" alt=""><br><b>Gratis-Spiele</b></td>
+    <td align="center" width="20%"><img src="docs/media/cards.webp" height="72" alt=""><br><b>Steam Karten</b></td>
   </tr>
   <tr>
     <td valign="top">Schaut deinen Streamern zu und holt ihre Drops gleich mit ab. Ein Bot macht beides.</td>
     <td valign="top">Für Drops bestimmter Spiele. Sucht die Streams selbst.</td>
     <td valign="top">Dasselbe für Kick. Läuft nur, solange es Drops gibt.</td>
     <td valign="top">Holt ab, was Epic, Prime Gaming, GOG, Steam und fünf weitere Stores verschenken.</td>
+    <td valign="top">Sammelt die Karten deiner Steam-Spiele. Welche, suchst du aus.</td>
   </tr>
   <tr>
     <td align="center"><sub><a href="https://github.com/mpforce1/Twitch-Channel-Points-Miner">Twitch-Channel-Points-Miner</a></sub></td>
     <td align="center"><sub><a href="https://github.com/rangermix/TwitchDropsMiner">TwitchDropsMiner</a></sub></td>
     <td align="center"><sub><a href="https://github.com/jamezrin/lurkloot">Lurkloot</a></sub></td>
     <td align="center"><sub><a href="https://github.com/P-Adamiec/Free-Games-Claimer-Remaster">Free-Games-Claimer-Remaster</a></sub></td>
+    <td align="center"><sub><a href="https://github.com/JustArchiNET/ArchiSteamFarm">ArchiSteamFarm</a></sub></td>
   </tr>
 </table>
 
@@ -93,7 +96,7 @@ sudo cat data/initial-password.txt
 **Erste Schritte:** einloggen, „Neuer Bot“ anklicken, aussuchen, was er sammeln soll. Was dann noch fehlt, meist ein Login, zeigt die Seite des Bots.
 
 > [!IMPORTANT]
-> **Nur Leute einladen, denen du vertraust.** Der Browser eines Bots erreicht alles, was der Server erreicht, zum Beispiel Geräte im Heimnetz. Automatisches Sammeln kann gegen die Regeln von Twitch, Kick und den Stores verstoßen. Das Risiko tragen die Accounts.
+> **Nur Leute einladen, denen du vertraust.** Der Browser eines Bots erreicht alles, was der Server erreicht, zum Beispiel Geräte im Heimnetz. Automatisches Sammeln kann gegen die Regeln von Twitch, Kick und den Stores verstoßen, Steam verbietet es ausdrücklich. Das Risiko tragen die Accounts.
 
 ## Im Alltag
 
@@ -103,7 +106,7 @@ sudo cat data/initial-password.txt
 | `.env` geändert ([alle Optionen](.env.example)) | `sudo docker compose up -d` |
 | Logs ansehen | `sudo docker compose logs -f api` |
 
-Anleitungen: [Games Claimer](docs/betrieb.md#games-claimer) · [Kick](docs/betrieb.md#kick-drops) · [Updates](docs/betrieb.md#updates) · [Backups und Umzug](docs/betrieb.md#backups-und-umzug) · [Passwort vergessen](docs/betrieb.md#passwort-vergessen)
+Anleitungen: [Games Claimer](docs/betrieb.md#games-claimer) · [Kick](docs/betrieb.md#kick-drops) · [Steam](docs/betrieb.md#steam-karten) · [Updates](docs/betrieb.md#updates) · [Backups und Umzug](docs/betrieb.md#backups-und-umzug) · [Passwort vergessen](docs/betrieb.md#passwort-vergessen)
 
 ## Mitmachen
 

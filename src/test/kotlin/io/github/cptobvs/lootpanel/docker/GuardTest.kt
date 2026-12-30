@@ -192,7 +192,7 @@ class GuardTest : IntegrationTest() {
         val added = command.zipWithNext().filter { it.first == "--cap-add" }.map { it.second }
         assertEquals(listOf("CHOWN", "DAC_OVERRIDE", "KILL", "SETGID", "SETUID"), added)
         with(properties.bots.images) {
-            listOf(kickDrops, twitchPoints, games).forEach {
+            listOf(kickDrops, twitchPoints, games, steam).forEach {
                 assertFalse("--cap-add" in argumentsOf(spec.copy(image = it)))
             }
         }

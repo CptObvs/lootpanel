@@ -33,6 +33,7 @@ app:
       kick-drops: ${KICK_DOCKER_IMAGE:ghcr.io/jamezrin/lurkloot-cli:1.25}
       twitch-points: ${POINTS_DOCKER_IMAGE:ghcr.io/mpforce1/twitch-channel-points-miner:latest}
       games: ${GAMES_DOCKER_IMAGE:ghcr.io/p-adamiec/free-games-claimer-remaster:latest}
+      steam: ${STEAM_DOCKER_IMAGE:justarchi/archisteamfarm:7.0.0.12}
   ip-guard:
     unknown-path-limit: ${IP_BAN_HIT_THRESHOLD:5}
     window: ${IP_BAN_WINDOW_SECONDS:60}s

@@ -11,6 +11,7 @@ Alle Befehle laufen in `/opt/lootpanel`.
 - [Passwort vergessen](#passwort-vergessen)
 - [Punkte-Miner austauschen](#punkte-miner-austauschen)
 - [Kick Drops](#kick-drops)
+- [Steam Karten](#steam-karten)
 
 ## Games Claimer
 
@@ -103,3 +104,21 @@ Der Login geht mit der Kick-App auf dem Handy oder mit einem Token. Mit der App:
 Der Bot läuft nur, solange es Drops für seine Spiele gibt. LootPanel fragt Kick alle zehn Minuten nach offenen Kampagnen, stoppt den Bot, sobald er alles davon hat, und startet ihn bei neuen wieder. Frühestens nach 15 Minuten, damit Zeit für den Login bleibt. Ohne ausgewählte Spiele zählt jede Kampagne, dann läuft er fast immer. Auf der Seite des Bots lässt sich das unter „Spiele“ abschalten.
 
 Das Image ist in `.env` mit `KICK_DOCKER_IMAGE` auf eine Version festgelegt, die zu LootPanel passt. Neue Versionen kommen mit den Updates von LootPanel.
+
+## Steam Karten
+
+Der Bot lässt Steam glauben, dass deine Spiele laufen, und sammelt so ihre Karten. Installiert wird nichts, auf deinem PC läuft auch nichts.
+
+> [!WARNING]
+> Die [Nutzungsbedingungen von Steam](https://store.steampowered.com/subscriber_agreement/) verbieten Bots. Sperren deswegen sind selten, ausschließen können sie auch die [Entwickler von ArchiSteamFarm](https://github.com/JustArchiNET/ArchiSteamFarm/wiki/FAQ) nicht. Das Risiko trägt dein Account.
+
+**Einloggen:** Bot mit deinem Steam-Accountnamen anlegen, „QR-Code anzeigen“ anklicken und den Code in der Steam-App unter Steam Guard scannen. Dein Passwort braucht LootPanel nie. Ohne die Steam-App geht es nicht.
+
+- **Spiele:** Jedes lässt sich einzeln an- und ausschalten, das gilt sofort. Neue nimmt der Bot dazu, wenn du das nicht abschaltest.
+- **Zum Spielen „Pausieren“ anklicken.** Startest du ein Spiel, wartet der Bot meistens auch von selbst.
+- **Rückgabe schützen:** Gekaufte Spiele fasst der Bot erst an, wenn du sie nicht mehr zurückgeben kannst.
+- **Keine Karten?** Eingeschränkte Accounts, die noch keine 5 US-Dollar bei Steam ausgegeben haben, bekommen keine.
+
+Pro Steam-Account geht ein Bot, pro Server gehen höchstens zehn. Von mehr rät ArchiSteamFarm ab, weil alle dieselbe IP-Adresse haben. Loggen sich viele auf einmal ein, sperrt Steam die Adresse manchmal kurz, dann versucht es der Bot nach etwa 25 Minuten wieder.
+
+Das Image ist in `.env` mit `STEAM_DOCKER_IMAGE` auf eine Version festgelegt, die zu LootPanel passt. Neue Versionen kommen mit den Updates von LootPanel.

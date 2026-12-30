@@ -72,6 +72,10 @@ class InstanceServiceImpl(
             claimSettings = if (claimsGames) defaultClaimSettings() else null,
             createdAt = clock.instant(),
         )
+        if (request.minerType == BotType.STEAM) {
+            instance.steamLogin = checkSteamLogin(request.steamLogin)
+            instance.steamSettings = SteamSettings()
+        }
         return changed(instances.save(instance))
     }
 
@@ -80,7 +84,11 @@ class InstanceServiceImpl(
         val instance = requireLocked(id, user)
         if (request.streamers != null || request.pointsSettings != null) instance.requireType(BotType.TWITCH_POINTS)
         if (request.stores != null || request.claimSettings != null) instance.requireType(BotType.GAMES)
-        val kickOptions = listOfNotNull(request.games, request.skipGames, request.dropsOrder, request.dropsOnly)
+        if (request.steamSettings != null) instance.requireType(BotType.STEAM)
+        if (instance.type == BotType.STEAM) checkSteamGames(request.games)
+        val gameOptions = listOfNotNull(request.games, request.skipGames)
+        if (gameOptions.isNotEmpty() && instance.type !in BotType.WITH_GAMES) instance.requireType(BotType.KICK_DROPS)
+        val kickOptions = listOfNotNull(request.dropsOrder, request.dropsOnly)
         if (kickOptions.isNotEmpty()) instance.requireType(BotType.KICK_DROPS)
         request.claimSettings?.let { checkInterval(it, instance.claimSettings) }
 
@@ -93,6 +101,7 @@ class InstanceServiceImpl(
         request.dropsOrder?.let { instance.dropsOrder = it }
         request.pointsSettings?.let { instance.pointsSettings = it }
         request.claimSettings?.let { instance.claimSettings = it }
+        request.steamSettings?.let { instance.steamSettings = it }
         request.stores?.let { instance.stores = it.distinct() }
         if (instance.botSettings() != before) instance.settingsChangedAt = clock.instant()
         return changed(instance)
@@ -222,8 +231,26 @@ class InstanceServiceImpl(
         if (hours < shortest) throw BadRequestException("interval_hours: must be at least $shortest")
     }
 
-    private fun Instance.botSettings() =
-        listOf(streamers, games, skipGames, dropsOrder, pointsSettings, claimSettings, stores)
+    /** Steam bots learn their games while they are running. */
+    private fun Instance.botSettings(): List<Any?> {
+        val gameChoice = if (type == BotType.STEAM) null else games to skipGames
+        return listOf(streamers, gameChoice, dropsOrder, pointsSettings, claimSettings, steamSettings, stores)
+    }
+
+    private fun checkSteamLogin(name: String?): String {
+        val login = name?.lowercase() ?: throw BadRequestException("steam_login: is required for the Steam bot")
+        if (instances.existsBySteamLogin(login)) {
+            throw ConflictException("There is already a bot for this Steam account")
+        }
+        if (instances.countBySteamLoginNotNull() >= MAX_STEAM_BOTS) {
+            throw ConflictException("This server already has $MAX_STEAM_BOTS Steam bots, which is the limit")
+        }
+        return login
+    }
+
+    private fun checkSteamGames(games: List<String>?) {
+        if (games?.any { it.toLongOrNull() == null } == true) throw BadRequestException("games: must be ids of Steam")
+    }
 
     /** Twitch and Kick do not tell upper and lower case apart. */
     private fun List<String>.distinctNames() = distinctBy(String::lowercase)
@@ -232,6 +259,9 @@ class InstanceServiceImpl(
 
     private companion object {
         const val HOURS_PER_DAY = 24
+
+        /** ArchiSteamFarm advises against running more accounts. */
+        const val MAX_STEAM_BOTS = 10
         val STOP_ALL_TIMEOUT: Duration = Duration.ofMinutes(2)
         val STOP_ALL_POLL: Duration = Duration.ofMillis(200)
         const val NOT_FOUND = "Instance not found"

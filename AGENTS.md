@@ -20,8 +20,9 @@ Commits auf Englisch nach [Conventional Commits](https://www.conventionalcommits
 ## Aufbau
 
 - Pakete nach Funktion, darin Controller → Service (Interface) → ServiceImpl → Repository. Die Liste der Pakete steht in [docs/entwicklung.md](docs/entwicklung.md).
+- Was warum eingebaut ist oder nicht, steht in [docs/entscheidungen.md](docs/entscheidungen.md). Vor neuen Ideen lesen, neue Entscheidungen eintragen.
 - `docs/media` enthält die Bilder der README. Gezeigt werden nur erfundene Streamer und Spiele.
-- Anfragen und Antworten sind eigene Datenklassen, keine Entities. Ausnahme: `PointsSettings`, `ClaimSettings` und `SettingsDto` sind beides.
+- Anfragen und Antworten sind eigene Datenklassen, keine Entities. Ausnahme: `PointsSettings`, `ClaimSettings`, `SteamSettings` und `SettingsDto` sind beides.
 - Die API spricht snake_case. Enums mit API-Namen implementieren `NamedValue`.
 - Was sich zur Laufzeit ändern lässt, gehört in `settings` (Admin → Regeln). In die `.env` gehört nur, was vor dem Start feststehen muss.
 - Nach Änderungen an einem Bot `InstanceChanged` veröffentlichen, sonst aktualisiert sich die Oberfläche nicht. Beobachter eines laufenden Bots nehmen dafür `InstanceUpdates`, weil ihr Stand schon alt sein kann.
@@ -47,6 +48,8 @@ openspec archive add-something      # nach dem Umsetzen, übernimmt die Specs
 **Neue Art Bot:** Konstante in `BotType` und eine Klasse in `bot/`, die `Bot` oder `BrowserBot` implementiert, dazu das Image in `AppProperties` und `application.yml`. In der Oberfläche kommt ein Eintrag in `miner-types.ts` und `i18n` dazu.
 
 **Kick-Miner aktualisieren:** Das Image ist auf eine Version festgelegt, weil `KickClient` dessen API und `KickDropsWatcher` dessen Ausgabe liest. Lurkloot 2.0 ändert beides. Vor einer neuen Version Login, Spieleliste und abgeholte Drops prüfen.
+
+**Steam-Bot aktualisieren:** Auch hier ist die Version fest, `SteamClient` nutzt die API von ArchiSteamFarm. Vor einer neuen Version Login, Pause, das Auslassen von Spielen und schnelles Stoppen prüfen. Letztes hängt an einem Eintrag in `ASF.json`, den `SteamBot` erklärt.
 
 **Anderer Punkte-Miner:** `POINTS_DOCKER_IMAGE` ändern. `twitch-points.py` muss mit dem Original und seinen Forks laufen, also nur nutzen, was alle kennen. Es hängt sich an `claim_drop`, um Drops zu notieren. Nach einem Update prüfen, ob neue Drops noch in der Liste erscheinen.
 
@@ -101,6 +104,7 @@ Beim ersten Einsatz auf dem Server prüfen:
 - [ ] Ein Drop, den der Punkte-Miner abholt, in der Liste des Bots
 - [ ] Login im Drops-Miner und ein abgeholter Drop in der Liste
 - [ ] Kick-Login mit der Handy-App und mit Token, danach die Vorschläge bei den Spielen und ein abgeholter Drop
+- [ ] Steam-Login mit QR-Code, danach die Spieleliste, Pausieren und eine abgeholte Karte
 - [ ] Logins bei den Stores des Games Claimers und ein abgeholtes Spiel
 - [ ] DLCs und Handyspiele im Games Claimer
 - [ ] Discord-Nachricht

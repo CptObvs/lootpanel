@@ -6,4 +6,8 @@ object BotType {
     const val KICK_DROPS = "KickDropsMiner"
     const val TWITCH_POINTS = "TwitchPointsMiner"
     const val GAMES = "GamesClaimer"
+    const val STEAM = "SteamCardFarmer"
+
+    /** Their owners can choose the games. */
+    val WITH_GAMES = setOf(KICK_DROPS, STEAM)
 }

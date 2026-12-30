@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <b>Collect channel points, drops and free games. On your own server, for you and your friends.</b>
+  <b>Collect channel points, drops, Steam cards and free games. On your own server, for you and your friends.</b>
 </p>
 
 <p align="center">
@@ -17,22 +17,25 @@
 
 <table>
   <tr>
-    <td align="center" width="25%"><img src="docs/media/coin.webp" height="72" alt=""><br><b>Twitch points + drops</b></td>
-    <td align="center" width="25%"><img src="docs/media/parachute.webp" height="72" alt=""><br><b>Twitch drops only</b></td>
-    <td align="center" width="25%"><img src="docs/media/kick-parachute.webp" height="72" alt=""><br><b>Kick drops</b></td>
-    <td align="center" width="25%"><img src="docs/media/handheld.webp" height="72" alt=""><br><b>Free games</b></td>
+    <td align="center" width="20%"><img src="docs/media/coin.webp" height="72" alt=""><br><b>Twitch points + drops</b></td>
+    <td align="center" width="20%"><img src="docs/media/parachute.webp" height="72" alt=""><br><b>Twitch drops only</b></td>
+    <td align="center" width="20%"><img src="docs/media/kick-parachute.webp" height="72" alt=""><br><b>Kick drops</b></td>
+    <td align="center" width="20%"><img src="docs/media/handheld.webp" height="72" alt=""><br><b>Free games</b></td>
+    <td align="center" width="20%"><img src="docs/media/cards.webp" height="72" alt=""><br><b>Steam cards</b></td>
   </tr>
   <tr>
     <td valign="top">Watches your streamers and claims their drops along the way. One bot does both.</td>
     <td valign="top">For drops of certain games. Finds the streams by itself.</td>
     <td valign="top">The same for Kick. Only runs while there are drops.</td>
     <td valign="top">Claims what Epic, Prime Gaming, GOG, Steam and five more stores give away.</td>
+    <td valign="top">Collects the trading cards of your Steam games. You choose which.</td>
   </tr>
   <tr>
     <td align="center"><sub><a href="https://github.com/mpforce1/Twitch-Channel-Points-Miner">Twitch-Channel-Points-Miner</a></sub></td>
     <td align="center"><sub><a href="https://github.com/rangermix/TwitchDropsMiner">TwitchDropsMiner</a></sub></td>
     <td align="center"><sub><a href="https://github.com/jamezrin/lurkloot">Lurkloot</a></sub></td>
     <td align="center"><sub><a href="https://github.com/P-Adamiec/Free-Games-Claimer-Remaster">Free-Games-Claimer-Remaster</a></sub></td>
+    <td align="center"><sub><a href="https://github.com/JustArchiNET/ArchiSteamFarm">ArchiSteamFarm</a></sub></td>
   </tr>
 </table>
 
@@ -93,7 +96,7 @@ sudo cat data/initial-password.txt
 **First steps:** log in, click “New bot”, choose what to collect. The page of the bot shows what is still missing, usually a login.
 
 > [!IMPORTANT]
-> **Only invite people you trust.** The browser of a bot reaches everything the server reaches, for example devices at home. Collecting automatically can break the terms of Twitch, Kick and the stores. The accounts bear that risk.
+> **Only invite people you trust.** The browser of a bot reaches everything the server reaches, for example devices at home. Collecting automatically can break the terms of Twitch, Kick and the stores, and Steam forbids it explicitly. The accounts bear that risk.
 
 ## Everyday use
 
@@ -103,7 +106,7 @@ sudo cat data/initial-password.txt
 | Changed `.env` ([all options](.env.example)) | `sudo docker compose up -d` |
 | Read the logs | `sudo docker compose logs -f api` |
 
-The guides are in German: [games claimer](docs/betrieb.md#games-claimer) · [Kick](docs/betrieb.md#kick-drops) · [updates](docs/betrieb.md#updates) · [backups and moving](docs/betrieb.md#backups-und-umzug) · [forgotten password](docs/betrieb.md#passwort-vergessen)
+The guides are in German: [games claimer](docs/betrieb.md#games-claimer) · [Kick](docs/betrieb.md#kick-drops) · [Steam cards](docs/betrieb.md#steam-karten) · [updates](docs/betrieb.md#updates) · [backups and moving](docs/betrieb.md#backups-und-umzug) · [forgotten password](docs/betrieb.md#passwort-vergessen)
 
 ## Contribute
 

@@ -49,4 +49,8 @@ interface InstanceRepository : JpaRepository<Instance, String> {
     fun countByStatus(status: InstanceStatus): Long
 
     fun countByUserId(userId: String): Long
+
+    fun countBySteamLoginNotNull(): Long
+
+    fun existsBySteamLogin(steamLogin: String): Boolean
 }

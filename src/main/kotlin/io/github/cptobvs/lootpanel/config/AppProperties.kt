@@ -45,6 +45,7 @@ data class AppProperties(
         val kickDrops: String,
         val twitchPoints: String,
         val games: String,
+        val steam: String,
     )
 
     data class IpGuard(
