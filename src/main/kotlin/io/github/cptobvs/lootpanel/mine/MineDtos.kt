@@ -1,6 +1,7 @@
 package io.github.cptobvs.lootpanel.mine
 
 import io.github.cptobvs.lootpanel.user.Flair
+import io.github.cptobvs.lootpanel.user.NameColor
 import jakarta.validation.constraints.Max
 import jakarta.validation.constraints.Min
 
@@ -74,4 +75,4 @@ data class PerkResponse(val perk: MinePerk, val level: Int, val price: Int?)
 data class AwayResponse(val gold: Double, val chests: Int)
 
 /** The deepest mine of a user. */
-data class MineScore(val username: String, val flair: Flair?, val depth: Int)
+data class MineScore(val username: String, val flair: Flair?, val nameColor: NameColor?, val depth: Int)

@@ -1,6 +1,7 @@
 package io.github.cptobvs.lootpanel.leaderboard
 
 import io.github.cptobvs.lootpanel.user.Flair
+import io.github.cptobvs.lootpanel.user.NameColor
 
 /**
  * @property points how much the channel points of all streamers have grown
@@ -19,6 +20,7 @@ data class LeaderboardEntry(
     val userId: String,
     val username: String,
     val flair: Flair?,
+    val nameColor: NameColor?,
     val level: Level,
     val total: Loot,
     val lastThirtyDays: Loot,

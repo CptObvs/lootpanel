@@ -27,7 +27,7 @@
     <td valign="top">Schaut deinen Streamern zu und holt ihre Drops gleich mit ab. Ein Bot macht beides.</td>
     <td valign="top">Für Drops bestimmter Spiele. Sucht die Streams selbst.</td>
     <td valign="top">Dasselbe für Kick. Läuft nur, solange es Drops gibt.</td>
-    <td valign="top">Holt ab, was Epic, Prime Gaming, GOG, Steam und fünf weitere Stores verschenken.</td>
+    <td valign="top">Holt ab, was Epic, Prime Gaming, GOG und Steam verschenken.</td>
     <td valign="top">Sammelt die Karten deiner Steam-Spiele. Welche, suchst du aus.</td>
   </tr>
   <tr>
@@ -47,7 +47,7 @@
 - **Alles im Browser:** Bots starten und einstellen, Live-Konsole, Statistik, auf Deutsch und Englisch
 - **Für mehrere Leute:** Jeder hat eigene Bots, neue Nutzer brauchen eine Einladung oder deine Freigabe
 - **Epic und GOG ohne Browser im Hintergrund:** Einmal im eigenen Browser einloggen, danach holt der Bot dort alles direkt ab
-- **Coins:** Laufende Bots verdienen sie, sparsame doppelt. Ausgeben im Shop für Keys oder im Casino
+- **Coins:** Laufende Bots verdienen sie, sparsame doppelt. Ausgeben im Shop für Keys und Vorteile oder gemeinsam beim Roulette
 - **Repariert sich:** Abgestürzte und hängende Bots starten von selbst neu
 - **Gratisspiele auf einen Blick:** was alle Stores gerade verschenken, auch ohne Bot ([Quelle](https://www.gamerpower.com))
 - **Meldet sich:** auf dem Handy, am PC oder bei Discord, wenn es neue Beute gibt, ein Bot ausfällt oder ein Login fehlt

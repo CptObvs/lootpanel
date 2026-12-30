@@ -13,10 +13,12 @@ import io.github.cptobvs.lootpanel.instance.TwitchActivation
 import io.github.cptobvs.lootpanel.instance.TwitchActivations
 import io.github.cptobvs.lootpanel.user.User
 import io.github.cptobvs.lootpanel.user.UserRole
+import org.hamcrest.Matchers.greaterThan
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.mock.web.MockHttpServletResponse
+import org.springframework.test.web.servlet.ResultActionsDsl
 import java.time.Duration
 import java.time.Instant
 import java.time.temporal.ChronoUnit
@@ -47,10 +49,17 @@ class CasinoTest : IntegrationTest() {
         bob = createUser("bob")
         admin = createUser("chief", UserRole.ADMIN)
         jdbc.sql("DELETE FROM shop_rewards").update()
+        jdbc.sql("DELETE FROM roulette_spins").update()
         jdbc.sql("UPDATE users SET coins = $START").update()
     }
 
-    private fun spin(bets: String) = post("/casino/roulette", alice, """{"bets": $bets}""")
+    private fun bet(user: User, bets: String, ready: Boolean = false) =
+        put("/casino/roulette/bets", user, """{"bets": $bets, "ready": $ready}""")
+
+    private fun spin(bets: String): ResultActionsDsl {
+        val placed = bet(alice, bets)
+        return if (placed.andReturn().response.status == 200) bet(alice, bets, ready = true) else placed
+    }
 
     private fun rich(user: User) = coins.add(user.id, CoinSource.LOOT, 10_000)
 
@@ -58,8 +67,8 @@ class CasinoTest : IntegrationTest() {
     fun `spins the wheel and keeps the books`() {
         val answer = spin("""[{"field": "red", "amount": 10}, {"field": "number", "pick": 7, "amount": 5}]""")
             .andExpect { status { isOk() } }.andReturn().response.contentAsString
-        val number: Int = JsonPath.read(answer, "$.number")
-        val won: Int = JsonPath.read(answer, "$.won")
+        val number: Int = JsonPath.read(answer, "$.last_spin.number")
+        val won: Int = JsonPath.read(answer, "$.last_spin.results[0].won")
         val red = if (Roulette.wins(RouletteField.RED, null, number)) 20 else 0
         assertEquals(red + if (number == 7) 180 else 0, won)
         assertEquals(START - 15 + won, coins.balance(alice.id))
@@ -73,7 +82,6 @@ class CasinoTest : IntegrationTest() {
     @Test
     fun `rejects bets that make no sense or cost too much`() {
         val bad = listOf(
-            "[]",
             """[{"field": "number", "amount": 1}]""",
             """[{"field": "red", "amount": 0}]""",
             """[{"field": "red", "amount": -5}]""",
@@ -82,9 +90,52 @@ class CasinoTest : IntegrationTest() {
         bad.forEach { spin(it).andExpect { status { is4xxClientError() } } }
         spin("""[{"field": "red", "amount": 201}]""").andExpect { status { isConflict() } }
         assertEquals(START, coins.balance(alice.id))
-        spin("[]").andExpect { status { is4xxClientError() } }
-        post("/casino/roulette", null, """{"bets": []}""").andExpect { status { isUnauthorized() } }
+        put("/casino/roulette/bets", null, """{"bets": [], "ready": true}""").andExpect { status { isUnauthorized() } }
+        spin("[]").andExpect {
+            status { isOk() }
+            jsonPath("$.closes_in_ms") { value(null) }
+        }
     }
+
+    @Test
+    fun `plays one round of roulette together`() {
+        bet(alice, """[{"field": "red", "amount": 50}]""").andExpect {
+            jsonPath("$.closes_in_ms") { value(greaterThan(50_000)) }
+            jsonPath("$.players[0].username") { value("alice") }
+        }
+        assertEquals(START - 50, coins.balance(alice.id))
+        // Changing the bets gives the old ones back.
+        bet(alice, """[{"field": "red", "amount": 20}]""", ready = true)
+        // Alone, so it was over at once.
+        assertEquals(0, players().size)
+        // Too late for that round, and nobody has asked for another one.
+        val rest = coins.balance(alice.id)
+        bet(alice, """[{"field": "red", "amount": 20}]""", ready = true).andExpect { status { isConflict() } }
+        assertEquals(rest, coins.balance(alice.id))
+
+        bet(alice, """[{"field": "red", "amount": 20}]""")
+        bet(bob, """[{"field": "black", "amount": 30}]""")
+        bet(bob, """[{"field": "black", "amount": 30}]""", ready = true).andExpect {
+            jsonPath("$.players.length()") { value(2) }
+            jsonPath("$.players[0].bets[0].field") { value("red") }
+            jsonPath("$.players[1].ready") { value(true) }
+        }
+        val before = coins.balance(bob.id)
+        bet(bob, "[]")
+        assertEquals(before + 30, coins.balance(bob.id))
+        bet(bob, """[{"field": "black", "amount": 30}]""")
+        bet(bob, """[{"field": "black", "amount": 30}]""", ready = true)
+        assertEquals(2, players().size)
+        jdbc.sql("UPDATE roulette_bets SET placed_at = placed_at - INTERVAL '61' SECOND").update()
+        eventually { assertEquals(0, players().size) }
+        get("/casino/roulette", bob).andExpect {
+            jsonPath("$.last_spin.results.length()") { value(2) }
+            jsonPath("$.numbers.length()") { value(2) }
+        }
+    }
+
+    private fun players(): List<Any> =
+        JsonPath.read(get("/casino/roulette", bob).andReturn().response.contentAsString, "$.players")
 
     @Test
     fun `nobody can spend the same coins twice`() {
@@ -220,6 +271,69 @@ class CasinoTest : IntegrationTest() {
         assertEquals(START + 120, coins.balance(alice.id))
         assertEquals(START - 120, coins.balance(bob.id))
         eventually { assertContains(discord.messages.joinToString(), "Star Ferry") }
+    }
+
+    @Test
+    fun `sells things that help in the panel`() {
+        fun buy(extra: String, message: String? = null) =
+            post("/shop/extras", alice, """{"extra": "$extra", "message": ${message?.let { "\"$it\"" }}}""")
+        rich(alice)
+        val before = coins.balance(alice.id)
+        buy("gold_vein").andExpect { status { isConflict() } } // No helpers yet.
+        buy("megaphone").andExpect { status { isBadRequest() } }
+        assertEquals(before, coins.balance(alice.id))
+        buy("megaphone", "Look here").andExpect { status { isNoContent() } }
+        get("/chat", bob).andExpect { jsonPath("$[0].loud") { value(true) } }
+
+        val today = coins.today()
+        for (day in 2L..4L) {
+            jdbc.sql("INSERT INTO opened_chests (user_id, day, xp) VALUES (?, ?, 10)")
+                .params(alice.id, today.minusDays(day)).update()
+        }
+        get("/leaderboard/chest", alice).andExpect { jsonPath("$.streak") { value(0) } }
+        repeat(3) { buy("streak_shield").andExpect { status { isNoContent() } } }
+        buy("streak_shield").andExpect { status { isConflict() } }
+        get("/leaderboard/chest", alice).andExpect { jsonPath("$.streak") { value(4) } }
+        post("/leaderboard/chest", alice).andExpect { jsonPath("$.streak") { value(5) } }
+        get("/shop", alice).andExpect { jsonPath("$.extras[0].left") { value(2) } }
+        assertEquals(before - 200 - 3 * 150, coins.balance(alice.id) - chestXp())
+
+        // With today's chest open, a shield has nothing left to save.
+        jdbc.sql("DELETE FROM opened_chests WHERE user_id = ? AND day = ?")
+            .params(alice.id, today.minusDays(1)).update()
+        get("/leaderboard/chest", alice).andExpect { jsonPath("$.streak") { value(1) } }
+    }
+
+    @Test
+    fun `gives something free to each user once`() {
+        post("/admin/shop/rewards", admin, """{"title": "Moosburg", "note": "", "price": 0, "items": ["A", "B"]}""")
+            .andExpect { status { is2xxSuccessful() } }
+        val id: String =
+            JsonPath.read(get("/shop", bob).andReturn().response.contentAsString, "$.rewards[0].id")
+
+        fun take(user: User) = post("/shop/rewards/$id/buy", user, """{"price": 0}""")
+        take(alice).andExpect { status { isCreated() } }
+        take(alice).andExpect { status { isConflict() } }
+        take(bob).andExpect { status { isCreated() } }
+    }
+
+    private fun chestXp(): Int =
+        JsonPath.read(get("/leaderboard/chest", alice).andReturn().response.contentAsString, "$.xp")
+
+    @Test
+    fun `admins give coins and names get a colour`() {
+        val path = "/admin/users/${alice.id}/coins"
+        post(path, bob, """{"amount": 500}""").andExpect { status { isForbidden() } }
+        post(path, admin, """{"amount": -5}""").andExpect { status { isBadRequest() } }
+        post("/admin/users/nobody/coins", admin, """{"amount": 5}""").andExpect { status { isNotFound() } }
+        post(path, admin, """{"amount": 500}""").andExpect { status { isNoContent() } }
+        assertEquals(START + 500, coins.balance(alice.id))
+
+        put("/shop/name-color", alice, """{"color": "mint"}""").andExpect { status { isBadRequest() } }
+        post("/shop/name-colors", alice, """{"color": "mint"}""").andExpect { status { isNoContent() } }
+        post("/shop/name-colors", alice, """{"color": "mint"}""").andExpect { status { isConflict() } }
+        assertEquals(START + 100, coins.balance(alice.id))
+        post("/chat", alice, """{"message": "Hi"}""").andExpect { jsonPath("$.name_color") { value("mint") } }
     }
 
     private fun buyCrown() = post("/shop/flairs", alice, """{"flair": "crown"}""")

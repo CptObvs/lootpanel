@@ -4,8 +4,6 @@ package io.github.cptobvs.lootpanel.game
 interface CasinoService {
     fun overview(userId: String): CasinoResponse
 
-    fun spin(userId: String, bets: List<RouletteBet>): RouletteResponse
-
     fun deal(userId: String, bet: Long): BlackjackResponse
 
     fun hit(userId: String): BlackjackResponse

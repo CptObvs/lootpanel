@@ -32,11 +32,15 @@ The panel SHALL lead the owner through one login after another: in the owner's o
 - **THEN** the bot starts by itself
 
 ### Requirement: Captchas are solved by people
-LootPanel SHALL NOT solve captchas by itself. It asks the owner, and at Epic offers the login without the browser of the bot.
+LootPanel SHALL NOT solve captchas by itself, it asks the owner. The bot SHALL NOT open Epic in its browser, because nearly every visit there ends at a captcha.
 
 #### Scenario: A store asks for a captcha
 - **WHEN** the bot meets a captcha while claiming
 - **THEN** the panel offers to solve it by hand
+
+#### Scenario: Epic is not connected
+- **WHEN** Epic is chosen but no account is connected
+- **THEN** the bot leaves Epic out and the panel asks for the login
 
 ### Requirement: Codes are not lost
 Codes, for example from Prime Gaming, SHALL stay in the list until the owner marks them as redeemed. The owner SHALL be reminded once of each code that is still open after three days.
@@ -62,3 +66,10 @@ The bot SHALL NOT send messages itself. LootPanel reports logins, captchas and n
 #### Scenario: A login is due
 - **WHEN** a store waits for a login
 - **THEN** the owner gets one message, not two
+
+### Requirement: Stores to choose from
+The panel SHALL offer Epic, Prime Gaming, GOG and Steam. A store that was chosen earlier stays.
+
+#### Scenario: An older choice
+- **WHEN** a bot still claims at another store
+- **THEN** that store is listed until the owner removes it

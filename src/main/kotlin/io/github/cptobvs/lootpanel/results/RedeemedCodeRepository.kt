@@ -22,6 +22,16 @@ class RedeemedCodeRepository(private val jdbc: JdbcClient) {
             .params(instanceId, code)
             .update() > 0
 
+    /** For a code of which only its owner is known, not the bot. */
+    fun removeOf(userId: String, code: String) {
+        jdbc.sql(
+            """
+            DELETE FROM redeemed_codes
+            WHERE code = ? AND instance_id IN (SELECT id FROM miner_instances WHERE user_id = ?)
+            """,
+        ).params(code, userId).update()
+    }
+
     fun remove(instanceId: String, code: String) {
         jdbc.sql("DELETE FROM redeemed_codes WHERE instance_id = ? AND code = ?").params(instanceId, code).update()
     }

@@ -4,14 +4,12 @@ import com.fasterxml.jackson.annotation.JsonValue
 import io.github.cptobvs.lootpanel.coin.CoinChange
 import io.github.cptobvs.lootpanel.common.NamedValue
 import io.github.cptobvs.lootpanel.user.Flair
-import jakarta.validation.Valid
+import io.github.cptobvs.lootpanel.user.NameColor
 import jakarta.validation.constraints.Max
 import jakarta.validation.constraints.Min
-import jakarta.validation.constraints.Size
 
 const val MIN_BET = 1L
 const val MAX_BET = 500L
-private const val MAX_FIELDS = 20
 
 enum class CasinoGame(
     @get:JsonValue override val value: String,
@@ -19,23 +17,6 @@ enum class CasinoGame(
     ROULETTE("roulette"),
     BLACKJACK("blackjack"),
 }
-
-/** @property pick the number, or which dozen from 1 to 3. Null for all other fields. */
-data class RouletteBet(
-    val field: RouletteField,
-    val pick: Int?,
-    @field:Min(MIN_BET) @field:Max(MAX_BET) val amount: Long,
-)
-
-data class RouletteRequest(
-    @field:Size(min = 1, max = MAX_FIELDS) @field:Valid val bets: List<RouletteBet>,
-)
-
-/**
- * @property won what came back, with the bets that won
- * @property coins the balance afterwards
- */
-data class RouletteResponse(val number: Int, val won: Long, val coins: Long)
 
 data class BlackjackRequest(
     @field:Min(MIN_BET) @field:Max(MAX_BET) val bet: Long,
@@ -59,7 +40,13 @@ data class BlackjackResponse(
     val coins: Long,
 )
 
-data class BigWin(val username: String, val flair: Flair?, val game: CasinoGame, val amount: Long)
+data class BigWin(
+    val username: String,
+    val flair: Flair?,
+    val nameColor: NameColor?,
+    val game: CasinoGame,
+    val amount: Long,
+)
 
 /**
  * @property round the current or latest one of blackjack, null before the first

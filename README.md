@@ -27,7 +27,7 @@
     <td valign="top">Watches your streamers and claims their drops along the way. One bot does both.</td>
     <td valign="top">For drops of certain games. Finds the streams by itself.</td>
     <td valign="top">The same for Kick. Only runs while there are drops.</td>
-    <td valign="top">Claims what Epic, Prime Gaming, GOG, Steam and five more stores give away.</td>
+    <td valign="top">Claims what Epic, Prime Gaming, GOG and Steam give away.</td>
     <td valign="top">Collects the trading cards of your Steam games. You choose which.</td>
   </tr>
   <tr>
@@ -47,7 +47,7 @@
 - **All in the browser:** start and set up bots, live console, statistics, in English and German
 - **For several people:** everyone has their own bots, new users need an invitation or your approval
 - **Epic and GOG without a browser in the background:** Log in once in your own, then the bot claims there directly
-- **Coins:** Running bots earn them, thrifty ones twice as many. Spend them on keys in the shop or in the casino
+- **Coins:** Running bots earn them, thrifty ones twice as many. Spend them on keys and perks in the shop, or play roulette together
 - **Repairs itself:** bots that crash or hang start again
 - **Free games at a glance:** what all stores give away right now, even without a bot ([source](https://www.gamerpower.com))
 - **Tells you:** on the phone, the PC or Discord, when there is new loot, a bot fails or a login is missing

@@ -1,6 +1,7 @@
 package io.github.cptobvs.lootpanel.mine
 
 import io.github.cptobvs.lootpanel.user.Flair
+import io.github.cptobvs.lootpanel.user.NameColor
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Repository
 
@@ -27,7 +28,7 @@ class MineRepository(private val jdbc: JdbcClient) {
     /** The deepest first. Not of blocked users, and of those who hide only for themselves. */
     fun findBest(userId: String, count: Int): List<MineScore> = jdbc.sql(
         """
-        SELECT username, flair, best_depth FROM mines JOIN users ON users.id = user_id
+        SELECT username, flair, name_color, best_depth FROM mines JOIN users ON users.id = user_id
         WHERE best_depth > 1 AND NOT blocked AND (on_leaderboard OR user_id = ?)
         ORDER BY best_depth DESC, username LIMIT ?
         """,
@@ -37,6 +38,7 @@ class MineRepository(private val jdbc: JdbcClient) {
             MineScore(
                 username = row.getString("username"),
                 flair = row.getString("flair")?.let(Flair::valueOf),
+                nameColor = row.getString("name_color")?.let(NameColor::valueOf),
                 depth = row.getInt("best_depth"),
             )
         }

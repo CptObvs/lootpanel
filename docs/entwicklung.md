@@ -48,10 +48,10 @@ Der Code unter `src/main/kotlin` ist nach Funktionen aufgeteilt. Innerhalb eines
 | `console`, `results` | Konsole, Kanalpunkte, Drops und abgeholte Spiele |
 | `leaderboard` | Rangliste, Erfahrungspunkte (`Experience`) und die tägliche Truhe |
 | `chat` | Chat aller Nutzer |
-| `game` | Schloss des Tages: Regeln in `Lock`. Casino: Regeln in `Roulette` und `Blackjack` |
+| `game` | Schloss des Tages: Regeln in `Lock`. Casino: Regeln in `Roulette` und `Blackjack`, die gemeinsame Runde in `RouletteTable` |
 | `mine` | Schatzgrube: Regeln in `Mine` |
 | `coin` | Coins: Kontostand, Verlauf und wofür es welche gibt (`CoinEarnings`) |
-| `shop` | Keys und andere Belohnungen für Coins, Zeichen neben dem Namen |
+| `shop` | Keys und andere Belohnungen für Coins, Vorteile, Zeichen und Farben für den Namen |
 | `store` | Holt für die Games Claimer bei Epic und GOG ohne Browser ab (`StoreClaimer`). Welche Stores den Browser brauchen, sagt `BrowserStores`. Jeder Store setzt `OwnStore` um |
 | `epic`, `gog` | Die Schnittstellen der beiden Stores |
 | `twitch` | Welche Streamer live sind, startet und stoppt danach Punkte-Bots |

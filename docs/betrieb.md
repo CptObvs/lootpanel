@@ -26,7 +26,7 @@ Passwörter für die Stores speichert LootPanel nicht, nur die Browser-Sitzung i
 
 Jeder stellt seinen Bot selbst ein:
 
-- **Stores:** Am Anfang sind Epic Games, Prime Gaming, GOG und Steam gewählt.
+- **Stores:** Epic Games, Prime Gaming, GOG und Steam. Wer früher einen anderen gewählt hat, behält ihn.
 - **Zeitplan:** alle paar Stunden oder jeden Tag zu einer festen Uhrzeit. Admins legen den kürzesten Abstand unter „Regeln“ fest.
 - **Pro Store:** DLCs bei Steam, Epic und Microsoft, Handyspiele für Android und iOS bei Epic. Steam lässt sich auf die Aktionen beschränken, die GamerPower listet. DLCs, zu denen das Hauptspiel fehlt, überspringt der Bot bei Steam und Epic. Ist das Hauptspiel bei Steam kostenlos, holt er es mit.
 - **Login:** wie lange der Bot wartet.
@@ -37,7 +37,7 @@ Gratisspiele bei Steam kann auch der Steam-Bot holen, ganz ohne Browser. Einscha
 
 Änderungen gelten ab dem nächsten Start des Bots, bei Epic und GOG sofort. Bei Steam holt er nur Bezahlspiele, die gerade zu 100 % reduziert sind. Codes, zum Beispiel von Prime Gaming, stehen in der Liste und lassen sich als eingelöst abhaken. An jeden Code, der nach drei Tagen noch offen ist, erinnert LootPanel einmal um 18 Uhr.
 
-Fragt ein Store beim Abholen nach einem Captcha, zeigt das Panel „Captcha lösen“ an und öffnet das Browserfenster des Bots. Epic lehnt die Lösung dort manchmal ab, vor allem bei Servern in Rechenzentren, auch wenn sie stimmt. Dann hilft „Epic Games verbinden“ auf der Login-Seite: Danach braucht der Bot den Browser bei Epic nicht mehr. `DOCKER_TIMEZONE` muss zur Zeitzone des Internetanschlusses passen. Automatisiertes Abholen kann gegen die Nutzungsbedingungen der Stores verstoßen, das Risiko trägt der Account.
+Fragt ein Store beim Abholen nach einem Captcha, zeigt das Panel „Captcha lösen“ an und öffnet das Browserfenster des Bots. Bei Epic nutzt der Bot diesen Browser nicht mehr, weil dort fast immer eins kam. `DOCKER_TIMEZONE` muss zur Zeitzone des Internetanschlusses passen. Automatisiertes Abholen kann gegen die Nutzungsbedingungen der Stores verstoßen, das Risiko trägt der Account.
 
 ### Epic und GOG
 
@@ -54,13 +54,21 @@ Gut zu wissen:
 - **Captchas löst LootPanel nicht.** Verlangt ein Store eins, kommt eine Nachricht. In der Liste des Bots führt der Titel des Spiels dann zum Store.
 - **Gekauft wird nie etwas.** Bei Epic prüft LootPanel direkt vor dem Abholen, ob das Spiel 0 € kostet. Bei GOG holt es nur das Geschenk der Startseite.
 - **GOG schickt Werbung:** Wer ein Geschenk abholt, stimmt Mails zu. Abstellen lässt sich das im GOG-Konto.
-- **Von früher:** Wer bei Epic oder GOG noch im Browser des Bots eingeloggt ist, kann es bleiben. „Neu einloggen“ wechselt.
+- **Von früher:** Wer bei GOG noch im Browser des Bots eingeloggt ist, kann es bleiben. „Neu einloggen“ wechselt. Bei Epic ist der neue Login einmal nötig.
 
 ## Coins, Casino und Shop
 
 Coins gibt es für laufende Bots, für Beute, die tägliche Truhe, das Schloss des Tages und die ersten 20 Truhen am Tag in der Schatzgrube. Bots, die nur laufen, wenn es sich lohnt, bringen doppelt so viele. Kaufen oder auszahlen kann man Coins nicht.
 
-Im Shop gibt es dafür Keys und andere Belohnungen. Admins legen sie unter „Admin → Shop“ an. Auch Nutzer können übrige Keys anbieten, zu sehen sind sie erst nach einer Freigabe. Geht ein Key nicht, lässt sich der Kauf dort erstatten.
+Admins können Coins schenken: „Admin → Nutzer“, im Menü des Nutzers.
+
+**Roulette** spielen alle an einem Tisch. Der erste Einsatz startet eine Minute, dann dreht das Rad. Sind alle bereit, dreht es sofort.
+
+**Im Shop** gibt es:
+
+- **Vorteile:** Das Streak-Schild rettet die Serie bei der Truhe, die Goldader bringt Gold in der Schatzgrube, das Megafon hält eine Nachricht eine Stunde oben im Chat.
+- **Zeichen und Farben** für den eigenen Namen.
+- **Keys und andere Belohnungen:** Admins legen sie unter „Admin → Shop“ an. Codes aus der eigenen Beute gibt man in der Liste des Games Claimers mit „An andere geben“ weiter, auch kostenlos. Andere Keys sind erst nach einer Freigabe zu sehen. Geht ein Key nicht, lässt sich der Kauf dort erstatten.
 
 ## Schatzgrube
 

@@ -41,10 +41,12 @@ class StoreMigrationTest {
         for ((id, created) in listOf("old" to "2026-01-01", "new" to "2026-02-01")) {
             run(
                 """INSERT INTO miner_instances (id, user_id, miner_type, status, streamers, stores, search_on_start,
-                steam_dlcs, steam_search, epic_dlcs, epic_android, epic_ios, microsoft_dlcs, login_minutes, created_at)
+                steam_dlcs, steam_search, epic_dlcs, epic_android, epic_ios, microsoft_dlcs, login_minutes, created_at,
+                signed_in_stores)
                 VALUES ('$id', 'with', 'GamesClaimer', 'STOPPED', CAST(ARRAY[] AS varchar ARRAY),
                 CAST(ARRAY['EPIC', 'STEAM'] AS varchar ARRAY), false, false, true, true, true, true, false, 30,
-                '$created 12:00:00+00')""",
+                '$created 12:00:00+00',
+                CAST(ARRAY['EPIC'${if (id == "old") ", 'STEAM'" else ""}] AS varchar ARRAY))""",
             )
         }
         migrate(source, "latest")
@@ -56,6 +58,8 @@ class StoreMigrationTest {
         val stores = "SELECT id || ' ' || array_to_string(stores, ',') FROM miner_instances ORDER BY 1"
         val expected = listOf("new EPIC,STEAM", "old EPIC,STEAM,GOG", "without EPIC,GOG")
         assertEquals(expected, list(stores))
+        val signedIn = "SELECT id || ' ' || array_to_string(signed_in_stores, ',') FROM miner_instances ORDER BY 1"
+        assertEquals(listOf("new ", "old STEAM", "without "), list(signedIn))
         val choices = "SELECT id FROM miner_instances WHERE epic_discounts AND NOT epic_android"
         assertEquals(listOf("without"), list(choices))
         assertEquals(listOf("new"), list("SELECT id FROM miner_instances WHERE NOT epic_discounts"))

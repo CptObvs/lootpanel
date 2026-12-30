@@ -18,4 +18,12 @@ class OpenedChestRepository(private val jdbc: JdbcClient) {
     fun add(userId: String, chest: OpenedChest): Boolean =
         jdbc.sql("INSERT INTO opened_chests (user_id, day, xp) VALUES (?, ?, ?) ON CONFLICT DO NOTHING")
             .params(userId, chest.day, chest.xp).update() > 0
+
+    fun hasShield(userId: String): Boolean =
+        jdbc.sql("SELECT streak_shields > 0 FROM users WHERE id = ?").param(userId).query(Boolean::class.java).single()
+
+    fun useShield(userId: String) {
+        jdbc.sql("UPDATE users SET streak_shields = streak_shields - 1 WHERE id = ? AND streak_shields > 0")
+            .param(userId).update()
+    }
 }

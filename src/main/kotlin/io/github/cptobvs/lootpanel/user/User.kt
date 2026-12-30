@@ -36,6 +36,9 @@ class User(
     @Enumerated(EnumType.STRING)
     var flair: Flair? = null
 
+    @Enumerated(EnumType.STRING)
+    var nameColor: NameColor? = null
+
     /** Null for users who have not come back since it is recorded. */
     var lastSeenAt: Instant? = null
 

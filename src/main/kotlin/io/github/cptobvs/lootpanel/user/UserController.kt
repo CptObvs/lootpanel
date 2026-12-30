@@ -51,6 +51,14 @@ class UserController(private val userService: UserService) {
     ) =
         userService.updateBlocked(id, request.blocked, requestedBy = user.id)
 
+    /** For playing and for the shop. */
+    @PostMapping("/{id}/coins")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    fun giveCoins(
+        @PathVariable id: String,
+        @Valid @RequestBody request: GiveCoinsRequest,
+    ) = userService.giveCoins(id, request.amount)
+
     @PostMapping("/{id}/reset-password")
     fun resetPassword(
         @PathVariable id: String,

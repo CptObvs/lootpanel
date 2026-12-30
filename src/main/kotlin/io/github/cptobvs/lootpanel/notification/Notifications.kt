@@ -122,8 +122,15 @@ data class PasswordRequested(val username: String) : Notification {
 
 data class RewardSold(val title: String, val price: Long) : Notification {
     override val kind get() = NotificationKind.SHOP
-    override val text get() = "🪙 Sold: $title. You get $price coins."
-    override val german get() = "🪙 Verkauft: $title. Du bekommst $price Coins."
+    override val text get() = if (price > 0) "🪙 Sold: $title. You get $price coins." else "🎟️ Someone took: $title"
+    override val german
+        get() = if (price >
+            0
+        ) {
+            "🪙 Verkauft: $title. Du bekommst $price Coins."
+        } else {
+            "🎟️ Jemand hat sich geholt: $title"
+        }
 }
 
 data class OfferMade(val username: String, val title: String) : Notification {

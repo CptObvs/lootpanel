@@ -1,6 +1,7 @@
 package io.github.cptobvs.lootpanel.chat
 
 import io.github.cptobvs.lootpanel.user.Flair
+import io.github.cptobvs.lootpanel.user.NameColor
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Repository
 import java.time.Instant
@@ -13,7 +14,7 @@ class ChatRepository(private val jdbc: JdbcClient) {
     fun findLatest(count: Int): List<ChatMessage> =
         jdbc.sql(
             """
-            SELECT chat_messages.id, user_id, username, flair, message, sent_at FROM chat_messages
+            SELECT chat_messages.id, user_id, username, flair, name_color, message, loud, sent_at FROM chat_messages
             JOIN users ON users.id = user_id ORDER BY sent_at DESC LIMIT ?
             """,
         )
@@ -24,7 +25,9 @@ class ChatRepository(private val jdbc: JdbcClient) {
                     userId = row.getString("user_id"),
                     username = row.getString("username"),
                     flair = row.getString("flair")?.let(Flair::valueOf),
+                    nameColor = row.getString("name_color")?.let(NameColor::valueOf),
                     message = row.getString("message"),
+                    loud = row.getBoolean("loud"),
                     sentAt = row.getObject("sent_at", OffsetDateTime::class.java).toInstant(),
                 )
             }
@@ -35,9 +38,10 @@ class ChatRepository(private val jdbc: JdbcClient) {
         jdbc.sql("SELECT user_id FROM chat_messages WHERE id = ?").param(id)
             .query(String::class.java).optional().orElse(null)
 
-    fun add(id: String, userId: String, message: String, sentAt: Instant) {
-        jdbc.sql("INSERT INTO chat_messages (id, user_id, message, sent_at) VALUES (?, ?, ?, ?)")
-            .params(id, userId, message, sentAt.atOffset(ZoneOffset.UTC)).update()
+    fun add(message: ChatMessage) {
+        jdbc.sql("INSERT INTO chat_messages (id, user_id, message, loud, sent_at) VALUES (?, ?, ?, ?, ?)")
+            .params(message.id, message.userId, message.message, message.loud, message.sentAt.atOffset(ZoneOffset.UTC))
+            .update()
     }
 
     fun delete(id: String) {

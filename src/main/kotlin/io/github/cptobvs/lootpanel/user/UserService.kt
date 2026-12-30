@@ -1,6 +1,8 @@
 package io.github.cptobvs.lootpanel.user
 
 interface UserService {
+    fun giveCoins(userId: String, amount: Long)
+
     fun list(): List<UserResponse>
 
     /** Create a user with a random password and return it. */

@@ -13,6 +13,9 @@ interface MineService {
 
     fun catchDrop(userId: String): MineResponse
 
+    /** From the shop. Fails without helpers, because it is worth as much as their work. */
+    fun findVein(userId: String): MineResponse
+
     /** Leaves everything behind for stars. */
     fun moveOn(userId: String): MineResponse
 }

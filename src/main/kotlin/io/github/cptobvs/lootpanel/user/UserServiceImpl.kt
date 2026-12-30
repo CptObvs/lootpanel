@@ -1,5 +1,7 @@
 package io.github.cptobvs.lootpanel.user
 
+import io.github.cptobvs.lootpanel.coin.CoinSource
+import io.github.cptobvs.lootpanel.coin.Coins
 import io.github.cptobvs.lootpanel.common.ConflictException
 import io.github.cptobvs.lootpanel.common.NotFoundException
 import io.github.cptobvs.lootpanel.common.PasswordGenerator
@@ -24,6 +26,7 @@ class UserServiceImpl(
     private val clock: Clock,
     private val pushSubscriptions: PushSubscriptionRepository,
     private val events: ApplicationEventPublisher,
+    private val coins: Coins,
 ) : UserService {
     private val logger = LoggerFactory.getLogger(javaClass)
 
@@ -64,6 +67,13 @@ class UserServiceImpl(
             instances.stopAllOf(userId)
         }
         return user
+    }
+
+    @Transactional
+    override fun giveCoins(userId: String, amount: Long) {
+        if (!users.existsById(userId)) throw NotFoundException("User not found")
+        coins.add(userId, CoinSource.GIFT, amount)
+        logger.info("Gave {} coins to user {}", amount, userId)
     }
 
     @Transactional

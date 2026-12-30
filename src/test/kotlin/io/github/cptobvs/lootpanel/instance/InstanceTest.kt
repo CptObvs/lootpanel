@@ -1,5 +1,6 @@
 package io.github.cptobvs.lootpanel.instance
 
+import com.jayway.jsonpath.JsonPath
 import io.github.cptobvs.lootpanel.IntegrationTest
 import io.github.cptobvs.lootpanel.bot.BotType
 import io.github.cptobvs.lootpanel.bot.GameStore
@@ -884,6 +885,38 @@ class InstanceTest : IntegrationTest() {
 
         put(path, user, """{"code": "XYZ", "redeemed": true}""").andExpect { status { isNotFound() } }
         put(path, createUser("eve"), """{"code": "ABC", "redeemed": true}""").andExpect { status { isNotFound() } }
+    }
+
+    @Test
+    fun `shares a code with the others`() {
+        val bot = createGamesBot()
+        saveGames(bot, "'prime', 'me', 'Game', 'claimed', '2020-01-02 12:00:00', NULL, 'ABC', NULL")
+        val bob = createUser("bob")
+
+        fun share(from: User, code: String = "ABC") =
+            post("/shop/codes", from, """{"instance_id": "${bot.id}", "code": "$code", "price": 0}""")
+
+        fun isRedeemed(expected: Boolean) =
+            get("/instances/${bot.id}/games", user).andExpect { jsonPath("$.games[0].redeemed") { value(expected) } }
+        share(bob).andExpect { status { isNotFound() } }
+        share(createUser("chief", UserRole.ADMIN)).andExpect { status { isForbidden() } }
+        share(user, "XYZ").andExpect { status { isNotFound() } }
+        val first = share(user).andExpect { status { isCreated() } }.andReturn().response.contentAsString
+        isRedeemed(true)
+        share(user).andExpect { status { isConflict() } }
+        delete("/shop/offers/${JsonPath.read<String>(first, "$.id")}", user).andExpect { status { isNoContent() } }
+        isRedeemed(false)
+
+        val id: String = JsonPath.read(share(user).andReturn().response.contentAsString, "$.id")
+        post("/shop/rewards/$id/buy", bob, """{"price": 0}""").andExpect {
+            status { isCreated() }
+            jsonPath("$.content") { value("ABC") }
+        }
+        isRedeemed(true)
+        // Without the tick it is still sold.
+        put("/instances/${bot.id}/redeemed-codes", user, """{"code": "ABC", "redeemed": false}""")
+        isRedeemed(false)
+        share(user).andExpect { status { isConflict() } }
     }
 
     @Test

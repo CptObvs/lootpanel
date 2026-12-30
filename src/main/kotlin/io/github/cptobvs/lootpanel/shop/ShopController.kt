@@ -48,6 +48,35 @@ class ShopController(private val shop: ShopService) {
         @AuthenticationPrincipal user: CurrentUser,
     ) = shop.withdraw(user.id, id)
 
+    /** Offers a code of the user's own bot. The bot has proven it, so no admin has to approve it. */
+    @PostMapping("/codes")
+    @ResponseStatus(HttpStatus.CREATED)
+    fun shareCode(
+        @AuthenticationPrincipal user: CurrentUser,
+        @Valid @RequestBody request: ShareCodeRequest,
+    ) = shop.shareCode(user, request)
+
+    @PostMapping("/name-colors")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    fun buyNameColor(
+        @AuthenticationPrincipal user: CurrentUser,
+        @RequestBody request: BuyNameColorRequest,
+    ) = shop.buyNameColor(user.id, request.color)
+
+    @PutMapping("/name-color")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    fun chooseNameColor(
+        @AuthenticationPrincipal user: CurrentUser,
+        @RequestBody request: NameColorRequest,
+    ) = shop.chooseNameColor(user.id, request.color)
+
+    @PostMapping("/extras")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    fun buyExtra(
+        @AuthenticationPrincipal user: CurrentUser,
+        @Valid @RequestBody request: BuyExtraRequest,
+    ) = shop.buyExtra(user.id, request)
+
     @PostMapping("/flairs")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     fun buyFlair(

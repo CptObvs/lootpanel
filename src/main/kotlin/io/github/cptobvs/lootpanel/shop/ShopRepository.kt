@@ -1,6 +1,7 @@
 package io.github.cptobvs.lootpanel.shop
 
 import io.github.cptobvs.lootpanel.user.Flair
+import io.github.cptobvs.lootpanel.user.NameColor
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Repository
 import java.sql.ResultSet
@@ -60,6 +61,10 @@ class ShopRepository(private val jdbc: JdbcClient) {
         return content
     }
 
+    fun findItems(rewardId: String): List<String> =
+        jdbc.sql("SELECT content FROM shop_items WHERE reward_id = ?").param(rewardId)
+            .query { row, _ -> row.getString("content") }.list()
+
     fun approve(id: String): Boolean =
         jdbc.sql("UPDATE shop_rewards SET approved = true WHERE id = ?").param(id).update() > 0
 
@@ -101,6 +106,21 @@ class ShopRepository(private val jdbc: JdbcClient) {
     fun refund(id: String): Boolean =
         jdbc.sql("UPDATE shop_purchases SET refunded = true WHERE id = ? AND NOT refunded").param(id).update() > 0
 
+    /** So that one user cannot take all of them. */
+    fun hasTakenFree(userId: String, title: String): Boolean = jdbc.sql(
+        "SELECT EXISTS (SELECT 1 FROM shop_purchases WHERE user_id = ? AND title = ? AND price = 0 AND NOT refunded)",
+    ).params(userId, title).query(Boolean::class.java).single()
+
+    /** Whether it is on offer or was sold. */
+    fun hasOffered(sellerId: String, content: String): Boolean = jdbc.sql(
+        """
+        SELECT EXISTS (
+            SELECT 1 FROM shop_items JOIN shop_rewards ON shop_rewards.id = reward_id
+            WHERE seller_id = :seller AND content = :content
+        ) OR EXISTS (SELECT 1 FROM shop_purchases WHERE seller_id = :seller AND content = :content)
+        """,
+    ).param("seller", sellerId).param("content", content).query(Boolean::class.java).single()
+
     fun findFlairs(userId: String): Set<Flair> =
         jdbc.sql("SELECT flair FROM owned_flairs WHERE user_id = ?").param(userId)
             .query { row, _ -> Flair.valueOf(row.getString("flair")) }.set()
@@ -109,6 +129,23 @@ class ShopRepository(private val jdbc: JdbcClient) {
     fun addFlair(userId: String, flair: Flair): Boolean =
         jdbc.sql("INSERT INTO owned_flairs (user_id, flair) VALUES (?, ?) ON CONFLICT DO NOTHING")
             .params(userId, flair.name).update() > 0
+
+    fun findNameColors(userId: String): Set<NameColor> =
+        jdbc.sql("SELECT color FROM owned_name_colors WHERE user_id = ?").param(userId)
+            .query { row, _ -> NameColor.valueOf(row.getString("color")) }.set()
+
+    /** Returns false if the user already has it. */
+    fun addNameColor(userId: String, color: NameColor): Boolean =
+        jdbc.sql("INSERT INTO owned_name_colors (user_id, color) VALUES (?, ?) ON CONFLICT DO NOTHING")
+            .params(userId, color.name).update() > 0
+
+    fun countShields(userId: String): Int =
+        jdbc.sql("SELECT streak_shields FROM users WHERE id = ?").param(userId).query(Int::class.java).single()
+
+    /** Returns false if the user already has [most]. */
+    fun addShield(userId: String, most: Int): Boolean =
+        jdbc.sql("UPDATE users SET streak_shields = streak_shields + 1 WHERE id = ? AND streak_shields < ?")
+            .params(userId, most).update() > 0
 
     private fun reward(row: ResultSet) = Reward(
         id = row.getString("id"),

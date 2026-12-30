@@ -9,6 +9,8 @@ import java.time.Instant
 const val USERNAME_PATTERN = "[\\w.-]{1,64}"
 const val USERNAME_MESSAGE = "only letters, digits and . _ - are allowed (at most 64)"
 
+private const val MAX_GIFT = 1_000_000L
+
 data class UserResponse(
     val id: String,
     val username: String,
@@ -40,6 +42,10 @@ data class UpdateLimitsRequest(
     @field:Min(0) @field:Max(1000) val maxInviteCodes: Int,
     /** Null for the limit from the settings. */
     @field:Min(0) @field:Max(1000) val maxBots: Int?,
+)
+
+data class GiveCoinsRequest(
+    @field:Min(1) @field:Max(MAX_GIFT) val amount: Long,
 )
 
 data class GeneratedPasswordResponse(val password: String)

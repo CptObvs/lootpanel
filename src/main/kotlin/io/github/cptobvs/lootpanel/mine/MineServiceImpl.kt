@@ -51,6 +51,13 @@ class MineServiceImpl(
     }
 
     @Transactional
+    override fun findVein(userId: String) = change(userId) { state, bots ->
+        val gold = Mine.veinGold(state, bots)
+        if (gold == 0.0) throw ConflictException("Hire a helper in the mine first")
+        state.copy(gold = state.gold + gold)
+    }
+
+    @Transactional
     override fun moveOn(userId: String) = change(userId) { state, _ ->
         if (Mine.starsFor(state.depth) == 0) throw ConflictException("Dig deeper first")
         Mine.moveOn(state)

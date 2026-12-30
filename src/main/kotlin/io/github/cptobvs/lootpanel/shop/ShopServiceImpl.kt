@@ -1,17 +1,26 @@
 package io.github.cptobvs.lootpanel.shop
 
+import io.github.cptobvs.lootpanel.chat.ChatService
 import io.github.cptobvs.lootpanel.coin.CoinSource
 import io.github.cptobvs.lootpanel.coin.Coins
 import io.github.cptobvs.lootpanel.common.BadRequestException
 import io.github.cptobvs.lootpanel.common.ConflictException
+import io.github.cptobvs.lootpanel.common.ForbiddenException
 import io.github.cptobvs.lootpanel.common.NotFoundException
+import io.github.cptobvs.lootpanel.instance.InstanceService
 import io.github.cptobvs.lootpanel.leaderboard.LootChanged
+import io.github.cptobvs.lootpanel.mine.MineService
 import io.github.cptobvs.lootpanel.notification.OfferMade
 import io.github.cptobvs.lootpanel.notification.RewardSold
 import io.github.cptobvs.lootpanel.notification.StaffNotification
 import io.github.cptobvs.lootpanel.notification.UserNotification
+import io.github.cptobvs.lootpanel.results.RedeemedCodeRepository
+import io.github.cptobvs.lootpanel.results.ResultsService
+import io.github.cptobvs.lootpanel.user.CurrentUser
 import io.github.cptobvs.lootpanel.user.Flair
+import io.github.cptobvs.lootpanel.user.NameColor
 import io.github.cptobvs.lootpanel.user.Permission
+import io.github.cptobvs.lootpanel.user.User
 import io.github.cptobvs.lootpanel.user.UserRepository
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.data.repository.findByIdOrNull
@@ -25,12 +34,19 @@ class ShopServiceImpl(
     private val shop: ShopRepository,
     private val coins: Coins,
     private val users: UserRepository,
+    private val instances: InstanceService,
+    private val results: ResultsService,
+    private val redeemedCodes: RedeemedCodeRepository,
+    private val mine: MineService,
+    private val chat: ChatService,
     private val events: ApplicationEventPublisher,
     private val clock: Clock,
 ) : ShopService {
     @Transactional(readOnly = true)
     override fun shop(userId: String): ShopResponse {
         val owned = shop.findFlairs(userId)
+        val ownedColors = shop.findNameColors(userId)
+        val user = users.findByIdOrNull(userId)!!
         return ShopResponse(
             coins = coins.balance(userId),
             rewards = shop.findRewards()
@@ -38,7 +54,12 @@ class ShopServiceImpl(
                 .map { it.toResponse(userId) },
             purchases = shop.findPurchases(userId).map { it.toResponse() },
             flairs = Flair.entries.map { FlairResponse(it, it.price, it in owned) },
-            wearing = users.findByIdOrNull(userId)!!.flair,
+            wearing = user.flair,
+            nameColors = NameColor.entries.map { NameColorResponse(it, it.price, it in ownedColors) },
+            nameColor = user.nameColor,
+            extras = ShopExtra.entries.map {
+                ExtraResponse(it, it.price, if (it == ShopExtra.STREAK_SHIELD) shop.countShields(userId) else null)
+            },
         )
     }
 
@@ -48,8 +69,11 @@ class ShopServiceImpl(
         val reward = shop.findReward(rewardId)?.takeIf(Reward::approved) ?: throw NotFoundException(GONE)
         if (reward.sellerId == userId) throw BadRequestException("This is your own offer")
         if (reward.price != request.price) throw ConflictException("The price has changed")
+        if (reward.price == 0L && shop.hasTakenFree(userId, reward.title)) {
+            throw ConflictException("You already have this")
+        }
         val content = shop.takeItem(rewardId) ?: throw ConflictException("Sold out")
-        coins.spend(userId, CoinSource.SHOP, reward.price)
+        if (reward.price > 0) coins.spend(userId, CoinSource.SHOP, reward.price)
         val buyer = users.findByIdOrNull(userId)!!.username
         val purchase = StoredPurchase(
             id = UUID.randomUUID().toString(),
@@ -75,9 +99,7 @@ class ShopServiceImpl(
 
     @Transactional
     override fun offer(userId: String, request: OfferRequest): RewardResponse {
-        // Also makes a second tab wait.
-        val seller = users.findLockedById(userId)!!
-        if (shop.countOffers(userId) >= MAX_OFFERS) throw ConflictException("You have too many offers")
+        val seller = lockSeller(userId)
         val id = store(request.title, request.note, request.price, listOf(request.content), userId)
         events.publishEvent(StaffNotification(Permission.MANAGE_SERVER, OfferMade(seller.username, request.title)))
         return shop.findReward(id)!!.toResponse(userId)
@@ -85,8 +107,37 @@ class ShopServiceImpl(
 
     @Transactional
     override fun withdraw(userId: String, rewardId: String) {
-        if (shop.findReward(rewardId)?.sellerId != userId) throw NotFoundException(GONE)
+        if (!shop.lockReward(rewardId) || shop.findReward(rewardId)?.sellerId != userId) throw NotFoundException(GONE)
         delete(rewardId)
+    }
+
+    @Transactional
+    override fun shareCode(user: CurrentUser, request: ShareCodeRequest): RewardResponse {
+        val bot = instances.require(request.instanceId, user)
+        if (bot.userId != user.id) throw ForbiddenException("Only the owner can share the codes of a bot")
+        val _ = lockSeller(user.id)
+        val game = results.freeGames(bot.id, user).games.find { it.code == request.code }
+            ?: throw NotFoundException("Code not found")
+        if (game.redeemed) throw ConflictException("This code is already ticked off")
+        // The owner can remove the tick, and another bot can have the same code.
+        if (shop.hasOffered(user.id, request.code)) throw ConflictException("You have already given this code away")
+        redeemedCodes.add(bot.id, request.code)
+        val id = store(
+            title = game.title.take(MAX_TITLE),
+            note = game.redeemOn ?: game.store.logName,
+            price = request.price,
+            items = listOf(request.code),
+            sellerId = user.id,
+            approved = true,
+        )
+        return shop.findReward(id)!!.toResponse(user.id)
+    }
+
+    /** Also makes a second tab wait. */
+    private fun lockSeller(userId: String): User {
+        val seller = users.findLockedById(userId)!!
+        if (shop.countOffers(userId) >= MAX_OFFERS) throw ConflictException("You have too many offers")
+        return seller
     }
 
     @Transactional
@@ -104,6 +155,47 @@ class ShopServiceImpl(
         if (flair != null && flair !in shop.findFlairs(userId)) throw BadRequestException("You do not have this")
         users.findLockedById(userId)!!.flair = flair
         events.publishEvent(LootChanged)
+    }
+
+    @Transactional
+    override fun buyNameColor(userId: String, color: NameColor) {
+        val user = users.findLockedById(userId)!!
+        if (!shop.addNameColor(userId, color)) throw ConflictException("You already have this")
+        user.nameColor = color
+        users.flush()
+        coins.spend(userId, CoinSource.SHOP, color.price)
+        events.publishEvent(LootChanged)
+    }
+
+    @Transactional
+    override fun chooseNameColor(userId: String, color: NameColor?) {
+        if (color != null && color !in shop.findNameColors(userId)) throw BadRequestException("You do not have this")
+        users.findLockedById(userId)!!.nameColor = color
+        events.publishEvent(LootChanged)
+    }
+
+    @Transactional
+    override fun buyExtra(userId: String, request: BuyExtraRequest) {
+        // The mine is always locked before the coins.
+        if (request.extra == ShopExtra.GOLD_VEIN) {
+            val _ = mine.findVein(userId)
+        }
+        coins.spend(userId, CoinSource.SHOP, request.extra.price)
+        when (request.extra) {
+            ShopExtra.STREAK_SHIELD -> {
+                if (!shop.addShield(userId, MAX_SHIELDS)) {
+                    throw ConflictException("You cannot have more of these")
+                }
+            }
+
+            ShopExtra.GOLD_VEIN -> {}
+
+            ShopExtra.MEGAPHONE -> {
+                val message = request.message?.takeIf(String::isNotBlank)
+                    ?: throw BadRequestException("message: must not be blank")
+                val _ = chat.send(userId, message, loud = true)
+            }
+        }
     }
 
     @Transactional(readOnly = true)
@@ -130,7 +222,12 @@ class ShopServiceImpl(
         if (!shop.approve(rewardId)) throw NotFoundException(GONE)
     }
 
+    @Transactional
     override fun delete(rewardId: String) {
+        // A code of a bot is open again.
+        shop.findReward(rewardId)?.sellerId?.let { seller ->
+            shop.findItems(rewardId).forEach { redeemedCodes.removeOf(seller, it) }
+        }
         if (!shop.delete(rewardId)) throw NotFoundException(GONE)
     }
 
@@ -143,7 +240,14 @@ class ShopServiceImpl(
     }
 
     /** Returns the id. */
-    private fun store(title: String, note: String, price: Long, items: List<String>, sellerId: String?): String {
+    private fun store(
+        title: String,
+        note: String,
+        price: Long,
+        items: List<String>,
+        sellerId: String?,
+        approved: Boolean = sellerId == null,
+    ): String {
         val id = UUID.randomUUID().toString()
         shop.add(
             Reward(
@@ -153,7 +257,7 @@ class ShopServiceImpl(
                 price = price,
                 sellerId = sellerId,
                 sellerName = null,
-                approved = sellerId == null,
+                approved = approved,
                 stock = items.size,
                 createdAt = clock.instant(),
             ),
@@ -178,6 +282,7 @@ class ShopServiceImpl(
     private companion object {
         const val GONE = "This is no longer in the shop"
         const val MAX_OFFERS = 10
+        const val MAX_SHIELDS = 3
         const val SHOWN_PURCHASES = 50
     }
 }

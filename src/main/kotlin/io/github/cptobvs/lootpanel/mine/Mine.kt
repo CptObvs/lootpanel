@@ -116,6 +116,7 @@ object Mine {
     private const val DROP_HITS = 25
     private const val MAGNET_BONUS = 0.5
 
+    private val VEIN: Duration = Duration.ofHours(2)
     private val AWAY: Duration = Duration.ofHours(4)
 
     /** Shorter than fingers need, but longer than most programs that click. */
@@ -174,6 +175,9 @@ object Mine {
         val damage = (real + critical * (CRITICAL - 1)) * hitPower(state, bots)
         return work(state, damage).copy(hits = state.hits + real, dugAt = from + HIT_TAKES.multipliedBy(real.toLong()))
     }
+
+    /** Work of the helpers for some hours, at once. */
+    fun veinGold(state: MineState, bots: Int) = perSecond(state, bots) * VEIN.toSeconds()
 
     fun dropGold(state: MineState, bots: Int) = (1 + MAGNET_BONUS * state.level(MinePerk.MAGNET)) *
         (DROP_SECONDS * perSecond(state, bots) + DROP_HITS * hitPower(state, bots))

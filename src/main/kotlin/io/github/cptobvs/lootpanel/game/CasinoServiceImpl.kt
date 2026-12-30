@@ -2,7 +2,6 @@ package io.github.cptobvs.lootpanel.game
 
 import io.github.cptobvs.lootpanel.coin.CoinSource
 import io.github.cptobvs.lootpanel.coin.Coins
-import io.github.cptobvs.lootpanel.common.BadRequestException
 import io.github.cptobvs.lootpanel.common.ConflictException
 import io.github.cptobvs.lootpanel.common.NotFoundException
 import org.springframework.scheduling.annotation.Scheduled
@@ -12,7 +11,6 @@ import tools.jackson.databind.json.JsonMapper
 import tools.jackson.module.kotlin.readValue
 import java.time.Clock
 import java.time.Duration
-import java.util.UUID
 import java.util.concurrent.TimeUnit
 
 @Service
@@ -28,18 +26,6 @@ class CasinoServiceImpl(
         changes = coins.changesSince(userId, coins.today().minusDays(SHOWN_DAYS - 1)),
         wins = rounds.findWins(userId, clock.instant() - SHOWN_WINS, WINS),
     )
-
-    @Transactional
-    override fun spin(userId: String, bets: List<RouletteBet>): RouletteResponse {
-        if (!bets.all { Roulette.isValid(it.field, it.pick) }) throw BadRequestException("Not a valid bet")
-        val stake = bets.sumOf(RouletteBet::amount)
-        coins.spend(userId, CoinSource.ROULETTE, stake)
-        val number = Roulette.spin()
-        val won = bets.filter { Roulette.wins(it.field, it.pick, number) }.sumOf { it.amount * (it.field.payout + 1) }
-        coins.add(userId, CoinSource.ROULETTE, won)
-        remember(userId, CasinoGame.ROULETTE, won - stake)
-        return RouletteResponse(number, won, coins.balance(userId))
-    }
 
     @Transactional
     override fun deal(userId: String, bet: Long): BlackjackResponse {
@@ -77,13 +63,9 @@ class CasinoServiceImpl(
         rounds.saveRound(userId, json.writeValueAsString(round))
         if (round.result != null) {
             coins.add(userId, CoinSource.BLACKJACK, round.payout)
-            remember(userId, CasinoGame.BLACKJACK, round.payout - round.bet)
+            rounds.addBigWin(userId, CasinoGame.BLACKJACK, round.payout - round.bet, clock.instant())
         }
         return response(userId, round)
-    }
-
-    private fun remember(userId: String, game: CasinoGame, gain: Long) {
-        if (gain >= BIG_WIN) rounds.addWin(UUID.randomUUID().toString(), userId, game, gain, clock.instant())
     }
 
     private fun response(userId: String, round: BlackjackRound): BlackjackResponse {
@@ -104,7 +86,6 @@ class CasinoServiceImpl(
     private companion object {
         const val SHOWN_DAYS = 30L
         const val WINS = 5
-        const val BIG_WIN = 100L
         val SHOWN_WINS: Duration = Duration.ofDays(7)
         val KEEP_WINS: Duration = Duration.ofDays(30)
     }

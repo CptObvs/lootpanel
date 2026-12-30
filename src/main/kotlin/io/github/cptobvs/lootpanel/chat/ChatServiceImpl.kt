@@ -28,19 +28,20 @@ class ChatServiceImpl(
     override fun latest() = messages.findLatest(SHOWN)
 
     @Transactional
-    override fun send(userId: String, message: String): ChatMessage {
+    override fun send(userId: String, message: String, loud: Boolean): ChatMessage {
         if (sent.add(userId) > MAX_IN_WINDOW) throw TooManyRequestsException("Too many messages. Wait a moment.")
-        val now = clock.instant()
         val author = users.findById(userId).orElseThrow()
         val added = ChatMessage(
-            UUID.randomUUID().toString(),
-            userId,
-            author.username,
-            author.flair,
-            message.trim(),
-            now,
+            id = UUID.randomUUID().toString(),
+            userId = userId,
+            username = author.username,
+            flair = author.flair,
+            nameColor = author.nameColor,
+            message = message.trim(),
+            loud = loud,
+            sentAt = clock.instant(),
         )
-        messages.add(added.id, userId, added.message, now)
+        messages.add(added)
         events.publishEvent(ChatMessageSent(added))
         return added
     }

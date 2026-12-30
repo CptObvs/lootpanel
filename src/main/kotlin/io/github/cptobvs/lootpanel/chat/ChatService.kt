@@ -7,7 +7,8 @@ interface ChatService {
     /** The oldest first. */
     fun latest(): List<ChatMessage>
 
-    fun send(userId: String, message: String): ChatMessage
+    /** @param loud for all to notice, see the shop */
+    fun send(userId: String, message: String, loud: Boolean = false): ChatMessage
 
     /** Users can delete their own messages, and those who manage users all of them. */
     fun delete(id: String, requestedBy: CurrentUser)

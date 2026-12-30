@@ -34,6 +34,9 @@ enum class CoinSource(
 
     /** Rewards sold to others. */
     SALES("sales"),
+
+    /** From an admin. */
+    GIFT("gift"),
 }
 
 data class CoinChange(val day: LocalDate, val source: CoinSource, val amount: Long)

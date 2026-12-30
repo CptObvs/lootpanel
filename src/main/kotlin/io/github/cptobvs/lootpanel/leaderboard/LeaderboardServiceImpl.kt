@@ -78,20 +78,31 @@ class LeaderboardServiceImpl(
     override fun chest(userId: String): ChestResponse {
         val opened = chests.findAll(userId)
         val today = dayOf(clock.instant())
-        return ChestResponse(
-            xp = opened.find { it.day == today }?.xp,
-            streak = currentStreak(opened.map(OpenedChest::day).toSet(), today),
-        )
+        val xp = opened.find { it.day == today }?.xp
+        // Only opening a chest saves the day, so afterwards there is nothing left to promise.
+        val saved = if (xp == null) dayToSave(userId) else null
+        return ChestResponse(xp, currentStreak(opened.map(OpenedChest::day).toSet() + setOfNotNull(saved), today))
     }
 
     @Transactional
     override fun openChest(userId: String): ChestResponse {
         val xp = if (Random.nextInt(JACKPOT_CHANCE) == 0) JACKPOT_XP else Random.nextInt(MIN_XP, MAX_XP + 1)
         if (chests.add(userId, OpenedChest(dayOf(clock.instant()), xp))) {
+            dayToSave(userId)?.let {
+                if (chests.add(userId, OpenedChest(it, 0))) chests.useShield(userId)
+            }
             coins.add(userId, CoinSource.CHEST, xp.toLong())
             events.publishEvent(LootChanged)
         }
         return chest(userId)
+    }
+
+    /** Yesterday, if only that is missing in a streak and the user has something against it. */
+    private fun dayToSave(userId: String): LocalDate? {
+        val yesterday = dayOf(clock.instant()).minusDays(1)
+        val days = chests.findAll(userId).map(OpenedChest::day)
+        val isMissing = yesterday !in days && yesterday.minusDays(1) in days
+        return yesterday.takeIf { isMissing && chests.hasShield(userId) }
     }
 
     @TransactionalEventListener
@@ -121,6 +132,7 @@ class LeaderboardServiceImpl(
             userId = user.id,
             username = user.username,
             flair = user.flair,
+            nameColor = user.nameColor,
             level = Experience.level(total.xp),
             total = total,
             lastThirtyDays = loot(

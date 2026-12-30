@@ -1,6 +1,8 @@
 package io.github.cptobvs.lootpanel.shop
 
+import io.github.cptobvs.lootpanel.user.CurrentUser
 import io.github.cptobvs.lootpanel.user.Flair
+import io.github.cptobvs.lootpanel.user.NameColor
 
 /** Where coins turn into keys and other rewards. */
 interface ShopService {
@@ -17,6 +19,16 @@ interface ShopService {
     fun buyFlair(userId: String, flair: Flair)
 
     fun wear(userId: String, flair: Flair?)
+
+    /** Also uses it. */
+    fun buyNameColor(userId: String, color: NameColor)
+
+    fun chooseNameColor(userId: String, color: NameColor?)
+
+    fun buyExtra(userId: String, request: BuyExtraRequest)
+
+    /** Puts a code of a games bot into the shop and ticks it off there. Taking it back undoes both. */
+    fun shareCode(user: CurrentUser, request: ShareCodeRequest): RewardResponse
 
     fun overview(): AdminShopResponse
 
