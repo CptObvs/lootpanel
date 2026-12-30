@@ -43,3 +43,10 @@ The drops bot SHALL look for streams with drops by itself, for the games its own
 #### Scenario: No streamers needed
 - **WHEN** a user creates a drops bot
 - **THEN** the panel does not ask for streamers
+
+### Requirement: Betting styles
+Betting SHALL offer careful, balanced and bold as ready-made styles next to custom values.
+
+#### Scenario: Betting carefully
+- **WHEN** a user picks the careful style
+- **THEN** the bot bets with its values after the next start

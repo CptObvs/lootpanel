@@ -128,7 +128,10 @@ class InstanceLifecycleImpl(
         val notification = BotExpired(bots.nameOf(observed))
         if (observed.status != STOPPED) return stopAndTell(observed, null, notification)
         // It was waiting, so its container has already stopped.
-        changeIfUnchanged(observed) { it.waitsForDrops = false } ?: return
+        changeIfUnchanged(observed) {
+            it.waitsForDrops = false
+            it.lastStoppedAt = clock.instant()
+        } ?: return
         events.publishEvent(UserNotification(observed.userId, notification))
     }
 

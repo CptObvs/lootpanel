@@ -281,6 +281,8 @@ class KickTest : IntegrationTest() {
         schedule.apply(listOf(campaign("Rust", "hat")))
         eventually {
             assertFalse(reload(bot).waitsForDrops)
+            // Tells the web app that the time was over, not that the owner has stopped it.
+            assertTrue(reload(bot).lastStoppedAt!! > reload(bot).expiresAt)
             assertEquals(InstanceStatus.STOPPED, reload(bot).status)
         }
     }
