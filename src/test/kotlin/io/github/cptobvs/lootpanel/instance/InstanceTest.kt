@@ -81,7 +81,8 @@ class InstanceTest : IntegrationTest() {
         )
 
     private fun pointsSettings(betPercent: Int) =
-        """{"priority": "fewest_points", "claim_drops": true, "follow_raids": false, "join_chat": false,
+        """{"priority": "fewest_points", "subscribed_first": true, "claim_drops": true,
+            "follow_raids": false, "join_chat": false,
             "predictions": true, "bet_strategy": "high_odds", "bet_percent": $betPercent,
             "bet_max_points": 1000, "bet_min_balance": 0, "bet_max_users": null, "community_goals": true}"""
 
@@ -178,7 +179,7 @@ class InstanceTest : IntegrationTest() {
             jsonPath("$.points_settings.bet_strategy") { value("high_odds") }
         }
         val changed = pointsBot.renderScript(reload(bot))
-        assertContains(changed, "Priority.POINTS_ASCENDING]")
+        assertContains(changed, "Priority.DROPS, Priority.SUBSCRIBED, Priority.POINTS_ASCENDING]")
         assertContains(changed, "chat=ChatPresence.NEVER")
         assertContains(changed, "make_predictions=True")
         assertContains(changed, "strategy=Strategy.HIGH_ODDS")
@@ -200,7 +201,6 @@ class InstanceTest : IntegrationTest() {
         assertEquals(listOf(GameStore.GOG, GameStore.STEAM), bot.stores)
 
         fun environment() = docker.specs.getValue(bot.containerName).environment
-        val webhook = users.findAll().first { it.id == user.id }.discordWebhook
         val expected = mapOf(
             "STORES" to "gog,steam",
             "SCHEDULER_HOURS" to "0",
@@ -211,14 +211,13 @@ class InstanceTest : IntegrationTest() {
             "EG_MOBILE" to "true",
             "EG_MOBILE_PLATFORMS" to "android,ios",
             "VNC_LOGIN_TIMEOUT" to "1800",
-            "NOTIFY_ERRORS" to "true",
-            "DISCORD_WEBHOOK" to webhook,
+            "NOTIFY_LOGIN_REQUEST" to "false",
+            "NOTIFY_ERRORS" to "false",
         )
         assertEquals(expected, environment().filterKeys { it in expected })
 
-        put("/account/notifications", user, """{"muted": ["bots"]}""")
         val changes = """{"claim_settings": {"daily_at": "18:05", "steam_dlcs": true, "steam_search": false,
-            "epic_dlcs": false, "epic_android": false, "epic_ios": true, "microsoft_dlcs": false, "login_minutes": 5, "login_messages": false}}"""
+            "epic_dlcs": false, "epic_android": false, "epic_ios": true, "microsoft_dlcs": false, "login_minutes": 5}}"""
         patch("/instances/${bot.id}", user, changes).andExpect {
             jsonPath("$.claim_settings.daily_at") { value("18:05") }
             jsonPath("$.restart_required") { value(true) }
@@ -236,8 +235,6 @@ class InstanceTest : IntegrationTest() {
             "EG_MOBILE" to "true",
             "EG_MOBILE_PLATFORMS" to "ios",
             "VNC_LOGIN_TIMEOUT" to "300",
-            "NOTIFY_LOGIN_REQUEST" to "false",
-            "NOTIFY_ERRORS" to "false",
         )
         assertEquals(changed, environment().filterKeys { it in changed })
 
@@ -257,7 +254,7 @@ class InstanceTest : IntegrationTest() {
                 user,
                 """{"claim_settings": {$settings, "steam_dlcs": false, "steam_search": true,
                 "epic_dlcs": false, "epic_android": false, "epic_ios": false, "microsoft_dlcs": false,
-                "login_minutes": 30, "login_messages": true}}""",
+                "login_minutes": 30}}""",
             )
         choose(""""interval_hours": 11""").andExpect { status { isBadRequest() } }
         choose(""""interval_hours": 48""").andExpect {

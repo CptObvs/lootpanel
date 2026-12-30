@@ -13,12 +13,20 @@ object Experience {
     private const val DROPS_PER_DAY = 2
     private const val POINTS_FOR_ONE = 100
     private const val POINTS_XP_PER_DAY = 20L
+    private const val GAMES_XP_PER_DAY = 30
 
-    fun of(games: Int, dropDays: List<LocalDate>, points: List<DailyPoints>, chests: List<OpenedChest>): Int {
+    fun of(
+        games: Int,
+        dropDays: List<LocalDate>,
+        points: List<DailyPoints>,
+        chests: List<OpenedChest>,
+        played: List<GameReward>,
+    ): Int {
         val drops = dropDays.groupingBy { it }.eachCount().values.sumOf { minOf(it, DROPS_PER_DAY) }
         // Who spends points does not lose anything.
         val watching = points.sumOf { minOf(it.gained / POINTS_FOR_ONE, POINTS_XP_PER_DAY) }
-        return games * GAME + drops * DROP + watching.toInt() + chests.sumOf(OpenedChest::xp)
+        val playing = played.groupBy(GameReward::day).values.sumOf { minOf(it.sumOf(GameReward::xp), GAMES_XP_PER_DAY) }
+        return games * GAME + drops * DROP + watching.toInt() + chests.sumOf(OpenedChest::xp) + playing
     }
 
     /** Every level takes 100 more than the one before. */

@@ -23,13 +23,17 @@ enum class PointSource(
     }
 }
 
-/** @property points null while they are not known */
+/**
+ * @property points null while they are not known
+ * @property days the changes of the last 30 days, the oldest first
+ */
 data class StreamerPoints(
     val name: String,
     val online: Boolean,
     val points: Long?,
     val today: Long,
     val lastSevenDays: Long,
+    val days: List<Long>,
 )
 
 /** @property change can be negative, because users also spend points */

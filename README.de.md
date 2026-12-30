@@ -57,7 +57,7 @@
     <td width="50%" valign="top"><img src="docs/media/games.webp" alt=""><br><b>Deine Beute</b><br>Was abgeholt wurde, aus welchem Store, und Codes zum Einlösen</td>
   </tr>
   <tr>
-    <td valign="top"><img src="docs/media/community.webp" alt=""><br><b>Community</b><br>Level, Abzeichen, Rangliste, tägliche Truhe und Chat</td>
+    <td valign="top"><img src="docs/media/community.webp" alt=""><br><b>Community</b><br>Level, Abzeichen, Rangliste, tägliche Truhe, Minispiele und Chat</td>
     <td valign="top" align="center"><img src="docs/media/phone.webp" width="240" alt=""><br><b>Auch auf dem Handy</b><br>Hell und dunkel</td>
   </tr>
 </table>

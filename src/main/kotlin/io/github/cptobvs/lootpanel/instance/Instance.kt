@@ -69,6 +69,10 @@ class Instance(
     @Enumerated(EnumType.STRING)
     var dropsOrder: DropsOrder = DropsOrder.ENDING_SOONEST
 
+    /** Null for other types of bots. */
+    @Embedded
+    var kickSettings: KickSettings? = null
+
     /** Whether a Kick miner only runs while there are drops for it. */
     var dropsOnly: Boolean = true
 

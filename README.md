@@ -57,7 +57,7 @@
     <td width="50%" valign="top"><img src="docs/media/games.webp" alt=""><br><b>Your loot</b><br>What was claimed, from which store, and codes to redeem</td>
   </tr>
   <tr>
-    <td valign="top"><img src="docs/media/community.webp" alt=""><br><b>Community</b><br>Levels, badges, leaderboard, daily chest and chat</td>
+    <td valign="top"><img src="docs/media/community.webp" alt=""><br><b>Community</b><br>Levels, badges, leaderboard, daily chest, mini games and chat</td>
     <td valign="top" align="center"><img src="docs/media/phone.webp" width="240" alt=""><br><b>On the phone, too</b><br>Light and dark</td>
   </tr>
 </table>

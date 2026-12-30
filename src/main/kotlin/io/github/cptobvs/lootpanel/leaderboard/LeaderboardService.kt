@@ -1,8 +1,10 @@
 package io.github.cptobvs.lootpanel.leaderboard
 
 interface LeaderboardService {
-    /** Everyone who has collected something. */
-    fun entries(): List<LeaderboardEntry>
+    /** Everyone who has collected something, without others who hide. */
+    fun entries(userId: String): List<LeaderboardEntry>
+
+    fun show(userId: String, visible: Boolean)
 
     fun chest(userId: String): ChestResponse
 

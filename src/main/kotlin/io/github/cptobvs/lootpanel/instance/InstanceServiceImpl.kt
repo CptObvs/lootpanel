@@ -76,6 +76,7 @@ class InstanceServiceImpl(
             instance.steamLogin = checkSteamLogin(request.steamLogin)
             instance.steamSettings = SteamSettings()
         }
+        if (request.minerType == BotType.KICK_DROPS) instance.kickSettings = KickSettings()
         return changed(instances.save(instance))
     }
 
@@ -88,7 +89,7 @@ class InstanceServiceImpl(
         if (instance.type == BotType.STEAM) checkSteamGames(request.games)
         val gameOptions = listOfNotNull(request.games, request.skipGames)
         if (gameOptions.isNotEmpty() && instance.type !in BotType.WITH_GAMES) instance.requireType(BotType.KICK_DROPS)
-        val kickOptions = listOfNotNull(request.dropsOrder, request.dropsOnly)
+        val kickOptions = listOfNotNull(request.dropsOrder, request.dropsOnly, request.kickSettings)
         if (kickOptions.isNotEmpty()) instance.requireType(BotType.KICK_DROPS)
         request.claimSettings?.let { checkInterval(it, instance.claimSettings) }
 
@@ -102,6 +103,7 @@ class InstanceServiceImpl(
         request.pointsSettings?.let { instance.pointsSettings = it }
         request.claimSettings?.let { instance.claimSettings = it }
         request.steamSettings?.let { instance.steamSettings = it }
+        request.kickSettings?.let { instance.kickSettings = it }
         request.stores?.let { instance.stores = it.distinct() }
         if (instance.botSettings() != before) instance.settingsChangedAt = clock.instant()
         return changed(instance)
@@ -234,7 +236,9 @@ class InstanceServiceImpl(
     /** Steam bots learn their games while they are running. */
     private fun Instance.botSettings(): List<Any?> {
         val gameChoice = if (type == BotType.STEAM) null else games to skipGames
-        return listOf(streamers, gameChoice, dropsOrder, pointsSettings, claimSettings, steamSettings, stores)
+        // The panel claims games itself, so that needs no restart.
+        val steam = steamSettings?.copy(claimGames = false, claimExtras = false)
+        return listOf(streamers, gameChoice, dropsOrder, kickSettings, pointsSettings, claimSettings, steam, stores)
     }
 
     private fun checkSteamLogin(name: String?): String {

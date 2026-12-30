@@ -5,6 +5,7 @@ import io.github.cptobvs.lootpanel.common.NamedValue
 import jakarta.persistence.Embeddable
 import jakarta.persistence.EnumType
 import jakarta.persistence.Enumerated
+import jakarta.validation.constraints.Pattern
 
 /** Which games a Steam bot plays first. */
 enum class FarmingOrder(
@@ -27,4 +28,11 @@ data class SteamSettings(
     val showOnline: Boolean = false,
     /** For old accounts without refunds. Others only get cards after some hours in a game. */
     val cardsAtOnce: Boolean = false,
+    /** Add games to the library that are free for a short time. The panel does this, so it needs no restart. */
+    val claimGames: Boolean = false,
+    /** The same for DLCs. */
+    val claimExtras: Boolean = false,
+    /** What friends see instead of the game. ArchiSteamFarm would replace text in braces. */
+    @field:Pattern(regexp = "[^{}\\p{Cntrl}]{1,60}", message = "must have at most 60 characters and no braces")
+    val statusText: String? = null,
 )

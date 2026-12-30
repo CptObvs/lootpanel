@@ -2,6 +2,7 @@ package io.github.cptobvs.lootpanel.notification
 
 import com.fasterxml.jackson.annotation.JsonValue
 import io.github.cptobvs.lootpanel.common.NamedValue
+import io.github.cptobvs.lootpanel.game.Game
 import io.github.cptobvs.lootpanel.user.Permission
 
 /** What users can turn off separately. */
@@ -15,6 +16,9 @@ enum class NotificationKind(
 
     /** A bot has stopped. */
     BOTS("bots"),
+
+    /** Someone wants to play. */
+    DUELS("duels"),
 
     /** Only for those who take care of the panel. */
     ADMIN("admin"),
@@ -117,14 +121,22 @@ data class PasswordRequested(val username: String) : Notification {
     override val german get() = "🔑 $username hat das Passwort vergessen. Die Anfrage steht im Admin-Bereich."
 }
 
+data class DuelStarted(val challenger: String, val game: Game) : Notification {
+    override val kind get() = NotificationKind.DUELS
+    override val text get() = "🎲 $challenger challenges you to ${name("a treasure hunt", "a bot heist")}."
+    override val german get() = "🎲 $challenger fordert dich heraus: ${name("Schatzsuche", "Bot-Raubzug")}."
+
+    private fun name(hunt: String, heist: String) = if (game == Game.HUNT) hunt else heist
+}
+
 data object TestNotification : Notification {
     override val kind = null
     override val text = "✅ LootPanel notifications work."
     override val german = "✅ Die Benachrichtigungen funktionieren."
 }
 
-/** Application event that asks for a notification about a bot. */
-data class UserNotification(val userId: String, val notification: Notification, val instanceId: String)
+/** Application event that asks for a notification about a bot, or without one about a game. */
+data class UserNotification(val userId: String, val notification: Notification, val instanceId: String?)
 
 /** Like [UserNotification], but for everyone with a permission. */
 data class StaffNotification(val permission: Permission, val notification: Notification)

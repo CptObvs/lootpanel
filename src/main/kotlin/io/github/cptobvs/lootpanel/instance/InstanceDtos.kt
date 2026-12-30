@@ -55,7 +55,8 @@ data class UpdateInstanceRequest(
     val dropsOnly: Boolean? = null,
     @field:Valid val pointsSettings: PointsSettings? = null,
     @field:Valid val claimSettings: ClaimSettings? = null,
-    val steamSettings: SteamSettings? = null,
+    @field:Valid val steamSettings: SteamSettings? = null,
+    val kickSettings: KickSettings? = null,
 )
 
 data class OpenLoginRequest(val store: GameStore)
@@ -87,6 +88,7 @@ data class InstanceResponse(
     val skipGames: Boolean?,
     /** Null for bots other than Kick miners. */
     val dropsOrder: DropsOrder?,
+    val kickSettings: KickSettings?,
     /** Whether a Kick miner only runs while there are drops for it. Null for other types of bots. */
     val dropsOnly: Boolean?,
     /** The bot is stopped and starts by itself as soon as there are drops for it. */

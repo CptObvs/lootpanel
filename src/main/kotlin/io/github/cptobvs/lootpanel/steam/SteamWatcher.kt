@@ -23,6 +23,7 @@ class SteamWatcher(
     private val bots: Bots,
     private val events: ApplicationEventPublisher,
     private val updates: InstanceUpdates,
+    private val claimer: SteamClaimer,
 ) : InstanceWatcher {
     /** The bots that have to search again. */
     private val outdated = PerRun<Boolean>()
@@ -44,6 +45,7 @@ class SteamWatcher(
         if (state.signedIn) {
             remember(instance, report.games)
             applyChoice(instance, isCollecting = state.farming.isNotEmpty())
+            claimer.claimNext(instance)
         }
     }
 

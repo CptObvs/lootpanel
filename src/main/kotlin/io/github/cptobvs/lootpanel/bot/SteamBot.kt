@@ -86,6 +86,7 @@ class SteamBot(
                 (if (settings.skipRefundable) SKIP_REFUNDABLE else 0) +
                 (if (settings.skipUnplayed) SKIP_UNPLAYED else 0),
             "FarmingOrders" to listOf(orderOf(settings.farmingOrder)),
+            "CustomGamePlayedWhileFarming" to settings.statusText,
             "HoursUntilCardDrops" to if (settings.cardsAtOnce) 0 else HOURS_UNTIL_DROPS,
             "RemoteCommunication" to 0,
             "TradingPreferences" to 0,

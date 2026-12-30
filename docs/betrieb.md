@@ -29,9 +29,11 @@ Jeder stellt seinen Bot selbst ein:
 - **Stores:** Am Anfang sind Epic Games, Prime Gaming, GOG und Steam gewählt.
 - **Zeitplan:** alle paar Stunden oder jeden Tag zu einer festen Uhrzeit. Admins legen den kürzesten Abstand unter „Regeln“ fest.
 - **Pro Store:** DLCs bei Steam, Epic und Microsoft, Handyspiele für Android und iOS bei Epic. Steam lässt sich auf die Aktionen beschränken, die GamerPower listet. DLCs, zu denen das Hauptspiel fehlt, überspringt der Bot bei Steam und Epic. Ist das Hauptspiel bei Steam kostenlos, holt er es mit.
-- **Login:** wie lange der Bot wartet und ob er sich dafür auf Discord meldet.
+- **Login:** wie lange der Bot wartet.
 
-Worüber LootPanel jemanden benachrichtigt, stellt jeder unter „Einstellungen“ ein. Das gilt für Push und Discord. Was der Games Claimer selbst an Discord schickt, folgt erst nach seinem nächsten Start.
+Worüber LootPanel jemanden benachrichtigt, stellt jeder über die Glocke ein. Das gilt für Push und Discord. Der Games Claimer schreibt nicht mehr selbst an Discord, sobald er einmal neu gestartet wurde.
+
+Gratisspiele bei Steam kann auch der Steam-Bot holen, ganz ohne Browser. Einschalten lässt es sich in seinen Einstellungen.
 
 Änderungen gelten ab dem nächsten Start des Bots. Bei Steam holt er nur Bezahlspiele, die gerade zu 100 % reduziert sind. Codes, zum Beispiel von Prime Gaming, stehen in der Liste und lassen sich als eingelöst abhaken. An jeden Code, der nach drei Tagen noch offen ist, erinnert LootPanel einmal um 18 Uhr.
 

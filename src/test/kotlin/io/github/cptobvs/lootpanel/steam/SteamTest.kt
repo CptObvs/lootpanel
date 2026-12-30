@@ -12,7 +12,9 @@ import io.github.cptobvs.lootpanel.user.User
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.mockito.Mockito.`when`
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.test.context.bean.override.mockito.MockitoBean
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.util.concurrent.ConcurrentHashMap
@@ -30,6 +32,8 @@ class SteamTest : IntegrationTest() {
 
     @Autowired private lateinit var steamBot: SteamBot
 
+    @MockitoBean private lateinit var offers: SteamOffers
+
     private lateinit var user: User
     private lateinit var bot: Instance
     private lateinit var api: HttpServer
@@ -39,6 +43,8 @@ class SteamTest : IntegrationTest() {
     @Volatile private var state = LOGGED_OUT
 
     @Volatile private var games = ""
+
+    @Volatile private var license = "OK/NoDetail"
 
     @BeforeEach
     fun startBot() {
@@ -77,6 +83,8 @@ class SteamTest : IntegrationTest() {
             "fbadd" in body -> "\"Done!\"".also { skipped += ids }
 
             "fbrm" in body -> "\"Done!\"".also { skipped -= ids }
+
+            "addlicense" in body -> "\"<steam> ID: sub/${ids.single()} | Status: $license\""
 
             path.endsWith("/Command") -> "\"<steam> ${skipped.joinToString().ifEmpty { "Empty!" }}\""
 
@@ -182,6 +190,46 @@ class SteamTest : IntegrationTest() {
     }
 
     @Test
+    fun `adds free games to the library only if the owner wants it`() {
+        `when`(offers.free()).thenReturn(
+            listOf(SteamOffer(11, 1, "Racer", isExtra = false), SteamOffer(22, 2, "Hats", isExtra = true)),
+        )
+        state = LOGGED_IN
+        monitor.check()
+        assertEquals(0, licenses())
+
+        patch("/instances/${bot.id}", user, """{"steam_settings": ${settings("\"claim_games\": true")}}""").andExpect {
+            jsonPath("$.restart_required") { value(false) }
+        }
+        repeat(2) { monitor.check() }
+        assertEquals(1, licenses())
+        get("/instances/${bot.id}/games", user).andExpect {
+            jsonPath("$.games.length()") { value(1) }
+            jsonPath("$.games[0].title") { value("Racer") }
+            jsonPath("$.games[0].state") { value("claimed") }
+        }
+        get("/leaderboard", user).andExpect { jsonPath("$[0].total.games") { value(1) } }
+
+        license = "Fail/DoesNotOwnRequiredApp"
+        patch("/instances/${bot.id}", user, """{"steam_settings": ${settings("\"claim_extras\": true")}}""")
+        repeat(2) { monitor.check() }
+        assertEquals(2, licenses(), "It must not ask again at once")
+        get("/instances/${bot.id}/games", user).andExpect { jsonPath("$.games[0].state") { value("open") } }
+
+        // The answer to the last try came too late, so the game is there by now.
+        license = "Fail/AlreadyPurchased"
+        jdbc.sql("UPDATE steam_claims SET tried_at = TIMESTAMP WITH TIME ZONE '2026-01-01 00:00:00+00'").update()
+        monitor.check()
+        assertEquals(3, licenses())
+        get("/leaderboard", user).andExpect { status { isOk() } }
+        get("/instances/${bot.id}/games", user).andExpect { jsonPath("$.games[0].state") { value("claimed") } }
+    }
+
+    private fun licenses() = requests.count { "addlicense" in it }
+
+    private fun settings(more: String) = """{"farming_order": "most_cards", "skip_refundable": true, $more}"""
+
+    @Test
     fun `pauses for its owner`() {
         state = LOGGED_IN
         post("/instances/${bot.id}/steam/pause", user).andExpect { status { isOk() } }
@@ -204,7 +252,7 @@ class SteamTest : IntegrationTest() {
         assertFalse(loginKey in configFile("general.json"), "The key must not be next to the login that it encrypts")
 
         val settings = """{"farming_order": "fewest_cards", "skip_refundable": false, "skip_unplayed": true,
-            "show_online": true, "cards_at_once": true}"""
+            "show_online": true, "cards_at_once": true, "status_text": "Holt Karten"}"""
         patch("/instances/${bot.id}", user, """{"steam_settings": $settings}""").andExpect {
             jsonPath("$.restart_required") { value(true) }
             jsonPath("$.steam_settings.farming_order") { value("fewest_cards") }
@@ -216,6 +264,9 @@ class SteamTest : IntegrationTest() {
             assertTrue(reload(bot).lastStartedAt!! > started)
         }
         val changed = configFile("account.json")
+        patch("/instances/${bot.id}", user, """{"steam_settings": ${settings("\"status_text\": \"{0}\"")}}""")
+            .andExpect { status { isBadRequest() } }
+        assertContains(changed, "\"CustomGamePlayedWhileFarming\":\"Holt Karten\"")
         listOf("\"OnlineStatus\":1", "\"FarmingPreferences\":32", "\"FarmingOrders\":[3]", "\"HoursUntilCardDrops\":0")
             .forEach { assertContains(changed, it) }
     }

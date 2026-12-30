@@ -29,6 +29,9 @@ class User(
     @Enumerated(EnumType.STRING)
     var mutedNotifications: List<NotificationKind> = emptyList()
 
+    /** Whether others see them there. */
+    var onLeaderboard: Boolean = true
+
     /** Null for users who have not come back since it is recorded. */
     var lastSeenAt: Instant? = null
 

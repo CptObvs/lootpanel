@@ -171,7 +171,8 @@ class KickTest : IntegrationTest() {
         patch(
             "/instances/${bot.id}",
             user,
-            """{"skip_games": true, "drops_order": "lowest_availability"}""",
+            """{"skip_games": true, "drops_order": "lowest_availability", "kick_settings":
+                {"unlinked_campaigns": "last", "skip_subscriptions": true, "claim_challenges": false}}""",
         ).andExpect {
             jsonPath("$.skip_games") { value(true) }
             jsonPath("$.restart_required") { value(true) }
@@ -186,6 +187,10 @@ class KickTest : IntegrationTest() {
         assertContains(all, """"categoryMode":"all"""")
         assertContains(all, """"blockedCategories":[{"id":"Rust"""")
         assertContains(all, """"priorityMode":"lowest_availability"""")
+        assertContains(
+            all,
+            """"unlinkedCampaigns":"last","rewardFilter":{"subscriptions":"skip"},"autoClaimChallenges":false""",
+        )
     }
 
     @Test

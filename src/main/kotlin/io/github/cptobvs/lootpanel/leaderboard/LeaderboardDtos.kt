@@ -28,3 +28,5 @@ data class LeaderboardEntry(
  * @property streak days in a row with an opened chest
  */
 data class ChestResponse(val xp: Int?, val streak: Int)
+
+data class VisibilityRequest(val visible: Boolean)

@@ -23,12 +23,12 @@ class PushSubscriptionRepository(private val jdbc: JdbcClient, private val clock
             }
             .list()
 
-    /** Replaces what is known about the browser, and forgets the oldest ones of users with too many. */
+    /** Replaces what is known about the browser, which may report from two tabs at once, and forgets the oldest ones of users with too many. */
     fun save(userId: String, subscription: PushSubscription) {
         delete(subscription.endpoint)
         jdbc.sql(
             """INSERT INTO push_subscriptions (endpoint, user_id, public_key, auth, language, created_at)
-               VALUES (?, ?, ?, ?, ?, ?)""",
+               VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING""",
         ).params(
             subscription.endpoint,
             userId,

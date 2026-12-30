@@ -4,6 +4,7 @@ import io.github.cptobvs.lootpanel.chat.ChatMessageDeleted
 import io.github.cptobvs.lootpanel.chat.ChatMessageSent
 import io.github.cptobvs.lootpanel.common.EventStream
 import io.github.cptobvs.lootpanel.common.ServerSentEvent
+import io.github.cptobvs.lootpanel.game.DuelChanged
 import io.github.cptobvs.lootpanel.instance.InstanceChanged
 import io.github.cptobvs.lootpanel.instance.InstanceDeleted
 import io.github.cptobvs.lootpanel.instance.InstanceMapper
@@ -27,17 +28,22 @@ class LiveEventServiceImpl(private val mapper: InstanceMapper, private val json:
 
     @TransactionalEventListener
     fun onChanged(event: InstanceChanged) =
-        publish(event.instance.userId, EventType.INSTANCE, mapper.toResponse(event.instance))
+        publish(EventType.INSTANCE, mapper.toResponse(event.instance)) { it.canAccessBotsOf(event.instance.userId) }
 
     @TransactionalEventListener
     fun onDeleted(event: InstanceDeleted) =
-        publish(event.userId, EventType.INSTANCE_DELETED, mapOf("id" to event.instanceId))
+        publish(EventType.INSTANCE_DELETED, mapOf("id" to event.instanceId)) { it.canAccessBotsOf(event.userId) }
 
     @TransactionalEventListener
-    fun onSent(event: ChatMessageSent) = publish(null, EventType.CHAT_MESSAGE, event.message)
+    fun onSent(event: ChatMessageSent) = publish(EventType.CHAT_MESSAGE, event.message)
 
     @TransactionalEventListener
-    fun onDeleted(event: ChatMessageDeleted) = publish(null, EventType.CHAT_MESSAGE_DELETED, event)
+    fun onDeleted(event: ChatMessageDeleted) = publish(EventType.CHAT_MESSAGE_DELETED, event)
+
+    /** Without the game itself, because each player may see something else. Not for admins either. */
+    @TransactionalEventListener
+    fun onChanged(event: DuelChanged) =
+        publish(EventType.DUEL, mapOf("id" to event.duel.id)) { it.id in event.duel.players }
 
     /** Browsers connect again if they are still allowed to. */
     @TransactionalEventListener(fallbackExecution = true)
@@ -48,11 +54,10 @@ class LiveEventServiceImpl(private val mapper: InstanceMapper, private val json:
         }
     }
 
-    /** Without an owner, it is for everyone. */
-    private fun publish(ownerId: String?, type: EventType, data: Any) {
+    private fun publish(type: EventType, data: Any, isFor: (CurrentUser) -> Boolean = { true }) {
         val event = ServerSentEvent(json.writeValueAsString(data), type.value)
         subscribers.forEach { (stream, user) ->
-            if (ownerId == null || user.canAccessBotsOf(ownerId)) stream.offer(event)
+            if (isFor(user)) stream.offer(event)
         }
     }
 
@@ -61,5 +66,6 @@ class LiveEventServiceImpl(private val mapper: InstanceMapper, private val json:
         INSTANCE_DELETED("instance_deleted"),
         CHAT_MESSAGE("chat_message"),
         CHAT_MESSAGE_DELETED("chat_message_deleted"),
+        DUEL("duel"),
     }
 }

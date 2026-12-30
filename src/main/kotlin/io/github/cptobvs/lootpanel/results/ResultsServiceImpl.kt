@@ -7,6 +7,7 @@ import io.github.cptobvs.lootpanel.cover.CoverRequest
 import io.github.cptobvs.lootpanel.cover.CoverService
 import io.github.cptobvs.lootpanel.instance.InstanceService
 import io.github.cptobvs.lootpanel.instance.InstanceStatus
+import io.github.cptobvs.lootpanel.steam.SteamClaimRepository
 import io.github.cptobvs.lootpanel.user.CurrentUser
 import org.springframework.stereotype.Service
 import java.time.Clock
@@ -24,6 +25,7 @@ class ResultsServiceImpl(
     private val properties: AppProperties,
     private val clock: Clock,
     private val gamesReader: GamesReader,
+    private val steamClaims: SteamClaimRepository,
 ) : ResultsService {
     override fun points(instanceId: String, user: CurrentUser): PointsResponse {
         val instance = instances.require(instanceId, user)
@@ -35,6 +37,7 @@ class ResultsServiceImpl(
         val changes = pointsHistory.changesSince(instanceId, today.minusDays(CHART_DAYS - 1))
         val byStreamer = changes.groupBy(PointsChange::streamer)
         val byDay = changes.groupBy(PointsChange::day)
+        val days = (CHART_DAYS - 1 downTo 0).map(today::minusDays)
         return PointsResponse(
             streamers = instance.streamers.map { name ->
                 val now = current.streamers[name.lowercase()]
@@ -45,9 +48,10 @@ class ResultsServiceImpl(
                     points = now?.points?.takeIf { it > 0 },
                     today = changed.filter { it.day == today }.sumOf(PointsChange::change),
                     lastSevenDays = changed.filter { it.day > today.minusWeeks(1) }.sumOf(PointsChange::change),
+                    days = days.map { day -> changed.filter { it.day == day }.sumOf(PointsChange::change) },
                 )
             },
-            days = (CHART_DAYS - 1 downTo 0).map(today::minusDays).map { day ->
+            days = days.map { day ->
                 DayPoints(day, byDay[day].orEmpty().sumOf(PointsChange::change))
             },
             earned = current.earned.filterValues { it != 0L }
@@ -86,7 +90,11 @@ class ResultsServiceImpl(
     }
 
     private fun readGames(instanceId: String, user: CurrentUser): FreeGamesResponse {
-        instances.require(instanceId, user).requireType(BotType.GAMES)
+        val instance = instances.require(instanceId, user)
+        if (instance.type == BotType.STEAM) {
+            return FreeGamesResponse(accounts = emptyList(), games = steamClaims.findAll(instanceId))
+        }
+        instance.requireType(BotType.GAMES)
         return gamesReader.read(instanceId)
     }
 

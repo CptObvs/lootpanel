@@ -29,6 +29,9 @@ interface UserRepository : JpaRepository<User, String> {
 
     fun findAllByOrderByCreatedAt(): List<User>
 
+    @Query("select u.id from User u where not u.onLeaderboard")
+    fun findHiddenIds(): Set<String>
+
     @Modifying
     @Transactional
     @Query("update User u set u.lastSeenAt = :time where u.id = :id")

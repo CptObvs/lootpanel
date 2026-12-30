@@ -72,9 +72,25 @@ class SteamClient(
         command(instance, "farm")
     }
 
-    private fun command(instance: Instance, name: String, arguments: String = ""): String {
+    /** Returns what Steam says to it, for example `OK/NoDetail`. */
+    fun addToLibrary(instance: Instance, packageId: Long): String =
+        command(instance, "addlicense", "sub/$packageId", LICENSE_TIMEOUT)
+            .substringAfterLast("Status: ").trim().take(MAX_NAME_LENGTH)
+
+    private fun command(
+        instance: Instance,
+        name: String,
+        arguments: String = "",
+        timeout: Duration = TIMEOUT,
+    ): String {
         val command = "$name ${SteamBot.ACCOUNT} $arguments".trim()
-        return call(instance, HttpMethod.POST, "/Command", mapOf("Command" to command)).text("Result").orEmpty()
+        return call(
+            instance,
+            HttpMethod.POST,
+            "/Command",
+            mapOf("Command" to command),
+            timeout,
+        ).text("Result").orEmpty()
     }
 
     private fun stateOf(instance: Instance, bot: JsonNode, farmer: JsonNode, games: List<GameToFarm>): SteamState? {
@@ -155,6 +171,9 @@ class SteamClient(
 
         /** The bot only answers when its search is over, or its break of a minute after the owner has played. */
         val PATIENCE: Duration = Duration.ofSeconds(75)
+
+        /** The bot asks Steam first. */
+        val LICENSE_TIMEOUT: Duration = Duration.ofSeconds(20)
         val STARTUP_TIME: Duration = Duration.ofMinutes(1)
         const val MAX_BYTES = 4L * 1024 * 1024
         const val MAX_GAMES = 5000

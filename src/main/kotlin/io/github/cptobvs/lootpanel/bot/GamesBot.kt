@@ -3,10 +3,7 @@ package io.github.cptobvs.lootpanel.bot
 import io.github.cptobvs.lootpanel.config.AppProperties
 import io.github.cptobvs.lootpanel.instance.ClaimSettings
 import io.github.cptobvs.lootpanel.instance.Instance
-import io.github.cptobvs.lootpanel.notification.NotificationKind
 import io.github.cptobvs.lootpanel.settings.SettingsService
-import io.github.cptobvs.lootpanel.user.UserRepository
-import org.springframework.data.repository.findByIdOrNull
 import org.springframework.stereotype.Component
 import java.time.Duration
 
@@ -14,7 +11,6 @@ import java.time.Duration
 @Component
 class GamesBot(
     properties: AppProperties,
-    private val users: UserRepository,
     private val panelSettings: SettingsService,
 ) : BrowserBot(properties.bots) {
     override val type = BotType.GAMES
@@ -38,14 +34,8 @@ class GamesBot(
         put("EG_MOBILE", platforms.isNotEmpty().toString())
         if (platforms.isNotEmpty()) put("EG_MOBILE_PLATFORMS", platforms.joinToString(","))
         put("VNC_LOGIN_TIMEOUT", Duration.ofMinutes(wanted.loginMinutes.toLong()).toSeconds().toString())
-        val owner = users.findByIdOrNull(instance.userId)
-        val wantsLogins = wanted.loginMessages && owner?.wants(NotificationKind.LOGINS) == true
-        put("NOTIFY_LOGIN_REQUEST", wantsLogins.toString())
-        put("NOTIFY_ERRORS", (owner?.wants(NotificationKind.BOTS) == true).toString())
-        // LootPanel updates the image and reports claimed games itself.
-        put("NOTIFY_UPDATES", "false")
-        put("NOTIFY_SUMMARY", "false")
-        owner?.discordWebhook?.let { put("DISCORD_WEBHOOK", it) }
+        // LootPanel tells the owner itself, wherever they want, and updates the image.
+        listOf("LOGIN_REQUEST", "ERRORS", "UPDATES", "SUMMARY").forEach { put("NOTIFY_$it", "false") }
     }
 
     /** Instead of the bot, only its browser with the login page of a store. The bot finds the login there later. */

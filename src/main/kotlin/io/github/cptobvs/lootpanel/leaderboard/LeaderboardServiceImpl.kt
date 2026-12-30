@@ -13,9 +13,12 @@ import io.github.cptobvs.lootpanel.results.FreeGame
 import io.github.cptobvs.lootpanel.results.GameState
 import io.github.cptobvs.lootpanel.results.GamesReader
 import io.github.cptobvs.lootpanel.results.PointsHistoryRepository
+import io.github.cptobvs.lootpanel.steam.SteamClaimRepository
 import io.github.cptobvs.lootpanel.user.User
 import io.github.cptobvs.lootpanel.user.UserRepository
 import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Transactional
+import org.springframework.transaction.event.TransactionalEventListener
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
@@ -32,15 +35,27 @@ class LeaderboardServiceImpl(
     private val claimedDrops: ClaimedDropRepository,
     private val pointsHistory: PointsHistoryRepository,
     private val chests: OpenedChestRepository,
+    private val gameRewards: GameRewardRepository,
+    private val steamClaims: SteamClaimRepository,
     private val properties: AppProperties,
     private val clock: Clock,
 ) : LeaderboardService {
     private var known: List<LeaderboardEntry> = emptyList()
     private var knownUntil: Instant = Instant.MIN
 
+    override fun entries(userId: String): List<LeaderboardEntry> {
+        val hidden = users.findHiddenIds() - userId
+        return all().filter { it.userId !in hidden }
+    }
+
+    @Transactional
+    override fun show(userId: String, visible: Boolean) {
+        users.findLockedById(userId)!!.onLeaderboard = visible
+    }
+
     /** Reads the files of all bots, so not for every visitor again. */
     @Synchronized
-    override fun entries(): List<LeaderboardEntry> {
+    private fun all(): List<LeaderboardEntry> {
         val now = clock.instant()
         if (now >= knownUntil) {
             val bots = instances.findAll().groupBy(Instance::userId)
@@ -68,6 +83,9 @@ class LeaderboardServiceImpl(
         return chest(userId)
     }
 
+    @TransactionalEventListener
+    fun onChanged(event: LootChanged) = forget()
+
     @Synchronized
     private fun forget() {
         knownUntil = Instant.MIN
@@ -80,12 +98,14 @@ class LeaderboardServiceImpl(
         // Two bots with the same account find the same games.
         val games = bots.filter { it.type == BotType.GAMES }
             .flatMap { gamesReader.read(it.id).games }
+            .plus(bots.filter { it.type == BotType.STEAM }.flatMap { steamClaims.findAll(it.id) })
             .filter { it.state == GameState.CLAIMED }
             .distinctBy { it.store to it.title }
         val drops = bots.flatMap(::drops)
         val opened = chests.findAll(user.id)
+        val played = gameRewards.findAll(user.id)
         val firstDay = dayOf(now).minusDays(PERIOD.toDays() - 1)
-        val total = loot(games, drops, points, opened)
+        val total = loot(games, drops, points, opened, played)
         return LeaderboardEntry(
             userId = user.id,
             username = user.username,
@@ -96,6 +116,7 @@ class LeaderboardServiceImpl(
                 drops.filter { it.claimedAt.isAfter(start) },
                 points.filter { it.day >= firstDay },
                 opened.filter { it.day >= firstDay },
+                played.filter { it.day >= firstDay },
             ),
             stores = games.distinctBy(FreeGame::store).size,
             longestStreak = longestStreak(opened.map(OpenedChest::day).toSet()),
@@ -107,11 +128,12 @@ class LeaderboardServiceImpl(
         drops: List<ClaimedDrop>,
         points: List<DailyPoints>,
         chests: List<OpenedChest>,
+        played: List<GameReward>,
     ) = Loot(
         games = games.size,
         drops = drops.size,
         points = points.sumOf(DailyPoints::change),
-        xp = Experience.of(games.size, drops.map { dayOf(it.claimedAt) }, points, chests),
+        xp = Experience.of(games.size, drops.map { dayOf(it.claimedAt) }, points, chests, played),
     )
 
     private fun drops(bot: Instance): List<ClaimedDrop> = when (bot.type) {

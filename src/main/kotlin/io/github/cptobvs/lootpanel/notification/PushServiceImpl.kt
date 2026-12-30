@@ -38,7 +38,11 @@ class PushServiceImpl(
         subscriptions.findAll(userId).count { send(userId, it, notification, path) }
 
     override fun sendTest(userId: String) {
-        if (send(userId, TestNotification, "/settings") == 0) throw BadGatewayException("No browser could be reached")
+        if (send(userId, TestNotification, "/notifications") ==
+            0
+        ) {
+            throw BadGatewayException("No browser could be reached")
+        }
     }
 
     private fun send(

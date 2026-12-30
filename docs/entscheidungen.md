@@ -8,6 +8,11 @@ Wie einzelne Änderungen gebaut sind, steht in den `design.md` unter [`openspec/
 
 | Seit | Was | Warum |
 |---|---|---|
+| 1.3.0 | Duelle in Zügen statt live | Freunde sind selten gleichzeitig online. Der Server hält das Spielfeld, im Browser kommt nur an, was man sehen darf |
+| 1.3.0 | Höchstens 30 XP am Tag aus Minispielen, pro Spiel und Gegner nur einmal | Sonst lohnt sich ein Zweit-Account mehr als die Bots |
+| 1.3.0 | Der Steam-Bot holt Gratisspiele und DLCs über `addlicense` | Geht ohne Browser und ohne Captcha. Anfangs aus, weil es die Bibliothek verändert. Höchstens ein Versuch pro Prüfung |
+| 1.3.0 | Der Games Claimer schreibt nicht mehr selbst an Discord | LootPanel meldet dasselbe schon, per Push und Discord. Vorher kam es doppelt |
+| 1.3.0 | Push wird einmal pro Browser angeboten | Der Schalter war zu versteckt. Wer ablehnt, wird nicht wieder gefragt |
 | 1.2.0 | Login-Browser des Games Claimers mit `--ignore-gpu-blocklist` | Ohne Grafikkarte fehlte ihm WebGL, das der Bot selbst für Epic einschaltet. Der Browser gibt sich nicht als etwas anderes aus. Rechenzentren vertraut Epic trotzdem weniger als Hausanschlüssen |
 | 1.2.0 | DLCs und Extras in „Gerade gratis“ | GamerPower liefert sie mit. Playtests, Betas und Apps bleiben weg |
 | 1.2.0 | Eine Erinnerung pro Code, drei Tage nachdem er kam | Codes laufen ab. Öfter wäre lästig |
@@ -24,7 +29,7 @@ Wie einzelne Änderungen gebaut sind, steht in den `design.md` unter [`openspec/
 
 | Was | Was dagegen spricht oder fehlt |
 |---|---|
-| Steam-Punkteshop: Gratis-Sticker und Avatare ([FreePointsShop](https://github.com/JackieWaltRyan/FreePointsShop)) | Erst, wenn der Steam-Bot sich bewährt hat. Ein Plugin muss zur Version von ArchiSteamFarm passen |
+| Steam-Punkteshop: Gratis-Sticker und Avatare ([FreePointsShop](https://github.com/DevSplash/FreePointsShop)) | Erst, wenn der Steam-Bot sich bewährt hat. Ein Plugin muss zur Version von ArchiSteamFarm passen |
 | Alarm, wenn der ganze Server aus ist ([Healthchecks](https://healthchecks.io)) | Braucht ein Konto bei einem fremden Dienst |
 | Kick-Kampagnen mit Belohnungen und Enddatum | Die Schnittstelle ist nicht dokumentiert, die Einheit der nötigen Zeit nicht bestätigt |
 | Wochenübersicht aufs Handy oder bei Discord | Nichts, `LeaderboardServiceImpl.loot` kann die Zahlen schon |
@@ -33,10 +38,24 @@ Wie einzelne Änderungen gebaut sind, steht in den `design.md` unter [`openspec/
 | Nachricht bei neuem Epic-Spiel | Nur mit eigenem Schalter, sonst doppelt für alle mit Games Claimer |
 | Drops des Bots „Twitch nur Drops“ melden | Seine Liste kann nur der Wächter lesen, das braucht einen eigenen, langsameren Takt |
 
+| Games Claimer nur starten, wenn er sucht | Spart etwa 1 GB pro Bot. Vorher mit echten Logins prüfen, ob sie den Neustart überstehen |
+| Saisons, gemeinsames Wochenziel und Titel in der Community | Erst sehen, ob die Minispiele genutzt werden |
+
 ## Nicht eingebaut
 
 | Was | Warum |
 |---|---|
+| Einen der Bots selbst nachbauen | Ihr Wert ist, dass jemand sie fast jede Woche an geänderte Webseiten anpasst. Der Kick-Miner müsste außerdem einen Browser nachahmen. Beides könnten wir nicht besser. LootPanel macht deshalb nur selbst, was über offene Schnittstellen geht |
+| Eigene Abspaltung des Games Claimers | 18 Versionen in fünf Monaten: Wir kämen mit dem Übernehmen nicht nach. Fehler besser dort melden |
+| Plugins für Gratis-Pakete bei Steam ([FreePackages](https://github.com/Citrinate/FreePackages), [ASFFreeGames](https://github.com/maxisoft/ASFFreeGames)) | Das eine flutet die Bibliothek, das andere liest Reddit und ist seit März 2025 ohne neue Version. Der eingebaute Befehl reicht |
+| Discord Quests | Discord verbietet automatisierte Nutzerkonten, 2026 wurden Konten dafür gesperrt |
+| Microsoft Rewards | Bots sind verboten, und am selben Konto hängen oft Mails und Xbox-Käufe |
+| Drops bei YouTube und Rumble | Kein gepflegter Bot. Für YouTube müsste ein Google-Konto auf dem Server eingeloggt sein |
+| Trovo | Hat das Ende seiner Streams für Juni 2026 angekündigt |
+| Eigener Bot für itch.io ([ItchClaim](https://github.com/Smart123s/ItchClaim)) | Braucht das Passwort und umgeht Cloudflare. itch.io kann schon der Games Claimer |
+| Drops bei Bilibili | Nur für chinesische Spielkonten |
+| [GrubDrops](https://github.com/grubdrops/grubdrops) für Twitch und Kick | Kann nichts Neues und will Zugriff auf Docker |
+| Stores von PlayStation und Xbox | Im Konto liegen Zahlungsdaten. Den Microsoft Store kann der Games Claimer |
 | Tauschen, Marktplatz und Level-Aufstieg bei Steam | Bewegt Dinge von Wert, ein Fehler wäre nicht rückgängig zu machen |
 | Automatischer Check-in bei HoYoLAB | Lohnt nur für wenige Spiele wie Genshin Impact, und Nutzer müssten ein Login-Cookie hergeben, das Zugriff auf das Spielkonto gibt |
 | Drops-Kalender von ttv-alerts.com | Die Bedingungen verbieten die Weitergabe der Liste |

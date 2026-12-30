@@ -30,6 +30,4 @@ data class ClaimSettings(
     val microsoftDlcs: Boolean = false,
     /** How long the bot waits for a login before it goes on to the next store. */
     @field:Min(3) @field:Max(120) val loginMinutes: Int = 30,
-    /** Tell the user on Discord when a login is needed. */
-    val loginMessages: Boolean = true,
 )

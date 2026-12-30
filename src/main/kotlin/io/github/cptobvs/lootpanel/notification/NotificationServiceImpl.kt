@@ -49,7 +49,13 @@ class NotificationServiceImpl(
     @EventListener
     fun onNotification(event: UserNotification) {
         users.findByIdOrNull(event.userId)?.takeUnless(User::blocked)
-            ?.let { notify(it, event.notification, "/instances/${event.instanceId}") }
+            ?.let {
+                notify(
+                    it,
+                    event.notification,
+                    event.instanceId?.let { id -> "/instances/$id" } ?: "/community/games",
+                )
+            }
     }
 
     @Async

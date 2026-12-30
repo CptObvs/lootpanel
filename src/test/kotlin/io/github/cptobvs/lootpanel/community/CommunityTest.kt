@@ -4,6 +4,7 @@ import com.jayway.jsonpath.JsonPath
 import io.github.cptobvs.lootpanel.IntegrationTest
 import io.github.cptobvs.lootpanel.chat.ChatService
 import io.github.cptobvs.lootpanel.leaderboard.Experience
+import io.github.cptobvs.lootpanel.leaderboard.GameReward
 import io.github.cptobvs.lootpanel.leaderboard.Level
 import io.github.cptobvs.lootpanel.leaderboard.OpenedChest
 import io.github.cptobvs.lootpanel.leaderboard.currentStreak
@@ -27,12 +28,15 @@ class CommunityTest : IntegrationTest() {
     @Test
     fun `more streamers and more drops do not give more experience`() {
         val points = listOf(DailyPoints(today, change = 95_000, gained = 100_000))
-        assertEquals(20, Experience.of(0, emptyList(), points, emptyList()))
-        assertEquals(5, Experience.of(0, emptyList(), listOf(DailyPoints(today, -500, 500)), emptyList()))
-        assertEquals(40, Experience.of(0, List(50) { today }, emptyList(), emptyList()))
+        assertEquals(20, Experience.of(0, emptyList(), points, emptyList(), emptyList()))
+        val spent = listOf(DailyPoints(today, -500, 500))
+        assertEquals(5, Experience.of(0, emptyList(), spent, emptyList(), emptyList()))
+        assertEquals(40, Experience.of(0, List(50) { today }, emptyList(), emptyList(), emptyList()))
         val yesterday = today.minusDays(1)
-        assertEquals(60, Experience.of(0, listOf(today, today, yesterday), emptyList(), emptyList()))
-        assertEquals(130, Experience.of(2, emptyList(), emptyList(), listOf(OpenedChest(today, 30))))
+        assertEquals(60, Experience.of(0, listOf(today, today, yesterday), emptyList(), emptyList(), emptyList()))
+        assertEquals(130, Experience.of(2, emptyList(), emptyList(), listOf(OpenedChest(today, 30)), emptyList()))
+        val played = listOf(GameReward(today, 25), GameReward(today, 25), GameReward(yesterday, 10))
+        assertEquals(40, Experience.of(0, emptyList(), emptyList(), emptyList(), played))
     }
 
     @Test
@@ -72,7 +76,13 @@ class CommunityTest : IntegrationTest() {
             jsonPath("$[0].total.xp") { value(xp) }
             jsonPath("$[0].longest_streak") { value(1) }
         }
-        get("/leaderboard/chest", createUser("bob")).andExpect { jsonPath("$.xp") { value(null) } }
+        val bob = createUser("bob")
+        get("/leaderboard/chest", bob).andExpect { jsonPath("$.xp") { value(null) } }
+
+        put("/leaderboard/visibility", alice, """{"visible": false}""").andExpect { status { isNoContent() } }
+        get("/leaderboard", bob).andExpect { jsonPath("$.length()") { value(0) } }
+        get("/leaderboard", alice).andExpect { jsonPath("$.length()") { value(1) } }
+        get("/auth/me", alice).andExpect { jsonPath("$.on_leaderboard") { value(false) } }
     }
 
     @Test

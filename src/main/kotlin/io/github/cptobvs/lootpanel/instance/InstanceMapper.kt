@@ -39,6 +39,7 @@ class InstanceMapper(
             games = instance.games,
             skipGames = instance.skipGames.takeIf { instance.type in BotType.WITH_GAMES },
             dropsOrder = instance.dropsOrder.takeIf { instance.type == BotType.KICK_DROPS },
+            kickSettings = instance.kickSettings,
             dropsOnly = instance.dropsOnly.takeIf { instance.type == BotType.KICK_DROPS },
             waitsForDrops = instance.status == InstanceStatus.STOPPED && instance.waitsForDrops,
             retryAt = instance.retryAt.takeIf { instance.status == InstanceStatus.STOPPED },

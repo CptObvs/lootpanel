@@ -6,6 +6,7 @@ import io.github.cptobvs.lootpanel.docker.BotFolder
 import io.github.cptobvs.lootpanel.docker.ContainerSpec
 import io.github.cptobvs.lootpanel.docker.PublishedPort
 import io.github.cptobvs.lootpanel.instance.Instance
+import io.github.cptobvs.lootpanel.instance.KickSettings
 import org.springframework.stereotype.Component
 import tools.jackson.databind.json.JsonMapper
 
@@ -41,12 +42,16 @@ class KickDropsBot(
     private fun config(instance: Instance): Map<String, Any> {
         val games = instance.games.map { mapOf("id" to it, "name" to it) }
         val wanted = if (instance.skipGames) emptyList() else games
+        val chosen = instance.kickSettings ?: KickSettings()
         val kick = mapOf(
             "enabled" to true,
             "categoryMode" to if (wanted.isEmpty()) "all" else "include",
             "categories" to wanted,
             "favouriteCategories" to wanted,
             "blockedCategories" to if (instance.skipGames) games else emptyList(),
+            "unlinkedCampaigns" to chosen.unlinkedCampaigns.value,
+            "rewardFilter" to mapOf("subscriptions" to if (chosen.skipSubscriptions) "skip" else "include"),
+            "autoClaimChallenges" to chosen.claimChallenges,
         )
         val platforms = mapOf("twitch" to mapOf("enabled" to false), "kick" to kick)
         val settings = mapOf("priorityMode" to instance.dropsOrder.value, "platform" to platforms)

@@ -54,3 +54,10 @@ The browser for logins SHALL offer the same abilities as the one the bot claims 
 #### Scenario: A server without a graphics card
 - **WHEN** a store checks the login with a captcha that needs WebGL
 - **THEN** WebGL is available
+
+### Requirement: No messages of its own
+The bot SHALL NOT send messages itself. LootPanel reports logins, captchas and new games the way its user has chosen.
+
+#### Scenario: A login is due
+- **WHEN** a store waits for a login
+- **THEN** the owner gets one message, not two

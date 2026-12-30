@@ -18,6 +18,8 @@ data class UserResponse(
     val createdAt: Instant,
     val maxInviteCodes: Int,
     val notificationsEnabled: Boolean,
+    /** Whether others see the user on the leaderboard. */
+    val onLeaderboard: Boolean,
     /** Null for users who can have any number. */
     val maxBots: Int?,
     /** Limit for this user only. Null if the limit from the settings applies. */
@@ -58,6 +60,7 @@ fun User.toResponse(settings: SettingsDto) = UserResponse(
     createdAt = createdAt,
     maxInviteCodes = maxInviteCodes,
     notificationsEnabled = discordWebhook != null,
+    onLeaderboard = onLeaderboard,
     maxBots = maxBots(settings),
     ownMaxBots = maxBots,
     lastSeenAt = lastSeenAt,

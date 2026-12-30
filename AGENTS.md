@@ -106,6 +106,8 @@ Beim ersten Einsatz auf dem Server prüfen:
 - [ ] Kick-Login mit der Handy-App und mit Token, danach die Vorschläge bei den Spielen und ein abgeholter Drop
 - [x] Steam-Login mit QR-Code und eine abgeholte Karte
 - [ ] Pausieren des Steam-Bots
+- [ ] Ein Gratisspiel, das der Steam-Bot holt
+- [ ] „Abos zuerst“ beim Punkte-Miner und die neuen Einstellungen des Kick-Miners
 - [ ] Logins bei den Stores des Games Claimers und ein abgeholtes Spiel
 - [ ] DLCs und Handyspiele im Games Claimer
 - [ ] Discord-Nachricht

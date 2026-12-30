@@ -54,3 +54,10 @@ Users SHALL be able to turn off each kind of notification, for browsers and Disc
 #### Scenario: A click
 - **WHEN** a user clicks a notification about a bot
 - **THEN** the page of this bot opens, also in a LootPanel that is already open
+
+### Requirement: Challenges are reported
+Users SHALL be told when somebody challenges them, unless they turned this kind off.
+
+#### Scenario: A challenge
+- **WHEN** a user is challenged to a duel
+- **THEN** they get a notification that opens the page with the games
