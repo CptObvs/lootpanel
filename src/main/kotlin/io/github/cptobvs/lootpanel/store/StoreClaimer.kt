@@ -245,7 +245,9 @@ class StoreClaimer(
 
         /** Not in the last minutes, when it might already cost something. */
         val MARGIN: Duration = Duration.ofMinutes(10)
-        val LAST_CALL: Duration = Duration.ofHours(24)
+
+        /** Some offers only last a day, and a single failed try is no reason to tell. */
+        val LAST_CALL: Duration = Duration.ofHours(12)
         val PAUSE: Duration = Duration.ofHours(1)
         val SOON: Duration = Duration.ofHours(1)
         val RETRY: Duration = Duration.ofHours(6)

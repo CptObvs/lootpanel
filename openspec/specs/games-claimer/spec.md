@@ -79,8 +79,8 @@ The panel SHALL offer Epic, Prime Gaming, GOG and Steam. A store that was chosen
 - **THEN** that store is listed until the owner removes it
 
 ### Requirement: Last call
-LootPanel SHALL tell the owner once when a free game at Epic or GOG ends within 24 hours and could not be claimed, unless the login has ended.
+LootPanel SHALL tell the owner once when a free game at Epic or GOG ends within twelve hours and could not be claimed, unless the login has ended.
 
 #### Scenario: The store keeps failing
-- **WHEN** a game is still missing on its last day
+- **WHEN** a game is still missing twelve hours before its end
 - **THEN** the owner gets one notification to claim it themselves

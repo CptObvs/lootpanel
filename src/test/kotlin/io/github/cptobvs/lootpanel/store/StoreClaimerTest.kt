@@ -378,7 +378,11 @@ class StoreClaimerTest : IntegrationTest() {
         failures["entitlements"] = HttpStatus.SERVICE_UNAVAILABLE to ""
         logIn()
         assertEquals(emptyList(), news)
+        // Some offers only last a day, so there is still time to try again.
         clock.now = Instant.parse("2026-01-14T17:00:00Z")
+        claimer.check(epic, bot)
+        assertEquals(emptyList(), news)
+        clock.now = Instant.parse("2026-01-15T05:00:00Z")
         repeat(2) {
             claimer.check(epic, bot)
             clock.now += Duration.ofHours(2)
@@ -391,7 +395,7 @@ class StoreClaimerTest : IntegrationTest() {
     fun `does not send users to a game when they have to log in again`() {
         failures["entitlements"] = HttpStatus.SERVICE_UNAVAILABLE to ""
         logIn()
-        clock.now = Instant.parse("2026-01-14T17:00:00Z")
+        clock.now = Instant.parse("2026-01-15T05:00:00Z")
         failures["/token"] = HttpStatus.BAD_REQUEST to """{"errorCode": "errors.epic.invalid_refresh_token"}"""
         repeat(2) { claimer.check(epic, bot) }
         assertEquals(listOf<Notification>(StoreLoginNeeded("Epic")), news)

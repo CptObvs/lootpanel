@@ -7,7 +7,7 @@ import java.time.Instant
 @Component
 class IdleBots : PerRun<Instant>()
 
-/** Streamers that Twitch does not know any more, by name in lower case. Most of them have a new name. */
+/** Streamers and users that Twitch does not know, by name in lower case. Most of them have a new name. */
 @Component
 class MissingStreamers {
     private var lastMissing = emptySet<String>()

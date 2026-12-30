@@ -55,6 +55,8 @@ Standardmäßig sehen Fremde nur den Login, und Suchmaschinen lassen LootPanel a
 PUBLIC_URL=https://panel.example.com
 ```
 
+Wer LootPanel vor 1.6.0 installiert hat, lädt vorher die neue `compose.yaml`, wie unter [Updates](betrieb.md#updates) beschrieben. Mit der alten passiert nichts.
+
 Dort können Fremde einen Zugang anfragen. Wer eingeloggt ist, landet weiter direkt bei seinen Bots.
 
 - **Impressum und Datenschutzerklärung sind deine Aufgabe.** LootPanel verlinkt sie nur. Lege sie als `impressum.html` und `datenschutz.html` in den Ordner `legal` neben der `compose.yaml`. Fehlt eine Datei, führt ihr Link ins Leere (404).

@@ -35,7 +35,7 @@ class TwitchActivationWatcher(
     }
 
     private companion object {
-        /** Once the bot is logged in, its output pushes the code out of these lines. */
+        /** In case a fork does not tell that it is logged in, its output pushes the code out of these lines. */
         const val RECENT_LINES = 20
     }
 }

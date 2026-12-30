@@ -52,7 +52,7 @@ Gut zu wissen:
 - **Store abwählen trennt das Konto.** Zurück geht es nur mit einem neuen Login.
 - **Mehr von Epic:** Handyspiele sind an, alles mit 100 % Rabatt lässt sich dazunehmen. DLCs holt nur der Browser des Bots.
 - **Captchas löst LootPanel nicht.** Verlangt ein Store eins, kommt eine Nachricht. In der Liste des Bots führt der Titel des Spiels dann zum Store.
-- **Letzter Aufruf:** Endet ein Spiel in weniger als 24 Stunden und LootPanel hat es noch nicht bekommen, sagt es dir einmal Bescheid.
+- **Letzter Aufruf:** Endet ein Spiel in weniger als zwölf Stunden und LootPanel hat es noch nicht bekommen, sagt es dir einmal Bescheid.
 - **Gekauft wird nie etwas.** Bei Epic prüft LootPanel direkt vor dem Abholen, ob das Spiel 0 € kostet. Bei GOG holt es nur das Geschenk der Startseite.
 - **GOG schickt Werbung:** Wer ein Geschenk abholt, stimmt Mails zu. Abstellen lässt sich das im GOG-Konto.
 - **Von früher:** Wer bei GOG noch im Browser des Bots eingeloggt ist, kann es bleiben. „Neu einloggen“ wechselt. Bei Epic ist der neue Login einmal nötig.
@@ -64,6 +64,7 @@ Gut zu wissen:
 - **„Gibt es nicht mehr“** neben einem Streamer: Twitch kennt den Namen nicht. Meist hat der Kanal einen neuen.
 - **Login:** Ein Code gilt 30 Minuten, danach zeigt LootPanel von selbst einen neuen. Eine Nachricht kommt nur beim ersten. Nimmt Twitch den Login später nicht mehr an, fragt der Bot spätestens nach einer Stunde nach einem neuen.
 - **Der Drops-Miner „ist nicht bei Twitch eingeloggt“:** „Miner öffnen“ anklicken und dort neu einloggen. Bis dahin bringt er keine Coins.
+- **„Twitch kennt deinen Namen nicht“:** Der Twitch-Name des Bots ist falsch geschrieben oder du hast ihn geändert. Leg den Bot mit dem richtigen Namen neu an.
 
 ## Coins, Casino und Shop
 

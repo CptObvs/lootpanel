@@ -10,3 +10,7 @@ CREATE TABLE told_offers (
 INSERT INTO told_offers (instance_id, store, offer_id)
 SELECT instance_id, store, offer_id FROM bot_claims
 WHERE state = 'OPEN' AND only_look AND detail <> 'unconfirmed';
+
+-- Running points miners still use the old script.
+UPDATE miner_instances SET settings_changed_at = CURRENT_TIMESTAMP
+WHERE miner_type = 'TwitchPointsMiner' AND status <> 'STOPPED';

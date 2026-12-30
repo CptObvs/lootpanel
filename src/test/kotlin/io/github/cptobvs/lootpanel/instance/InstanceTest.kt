@@ -54,6 +54,8 @@ class InstanceTest : IntegrationTest() {
 
     @Autowired private lateinit var monitor: InstanceMonitor
 
+    @Autowired private lateinit var missingStreamers: MissingStreamers
+
     @Autowired private lateinit var codeReminder: CodeReminder
 
     @Autowired private lateinit var pointsBot: TwitchPointsBot
@@ -658,9 +660,16 @@ class InstanceTest : IntegrationTest() {
         Thread.sleep(200)
         assertEquals(1, discord.messages.size)
 
-        docker.output[bot.containerName] = List(20) { "One (${it}k points) is Online!" }
+        docker.output[bot.containerName] =
+            listOf("enter this code: WXYZ5678", "Saving cookies to your computer..", "One (1k points) is Offline!")
         monitor.check()
-        get("/instances/${bot.id}", user).andExpect { jsonPath("$.activation_code") { value(null) } }
+        get("/instances/${bot.id}", user).andExpect {
+            jsonPath("$.activation_code") { value(null) }
+            jsonPath("$.unknown_username") { value(false) }
+        }
+        repeat(2) { missingStreamers.update(setOf("me")) }
+        get("/instances/${bot.id}", user).andExpect { jsonPath("$.unknown_username") { value(true) } }
+        missingStreamers.update(emptySet())
     }
 
     @Test
@@ -769,6 +778,7 @@ class InstanceTest : IntegrationTest() {
 
     @Test
     fun `does not take a login that Steam has not confirmed for one`() {
+        enableDiscord()
         val created = createBot("""{"miner_type": "GamesClaimer", "stores": ["steam", "prime"]}""")
         // From before, when it counted as one.
         val bot = start(instances.save(created.apply { signedInStores = listOf(GameStore.STEAM) }))
@@ -785,6 +795,25 @@ class InstanceTest : IntegrationTest() {
             jsonPath("$.store_logins[0].state") { value("missed") }
         }
         assertEquals(listOf(GameStore.PRIME), reload(bot).signedInStores)
+        // Told once, although nobody saw it waiting and the next game asks again.
+        docker.output[bot.containerName] = docker.output.getValue(bot.containerName) +
+            "INFO     [Steam] Open http://localhost:7080/ to finish manually (waiting 1800s)."
+        monitor.check()
+        eventually { assertEquals(1, discord.messages.size) }
+    }
+
+    @Test
+    fun `keeps a Steam login that the bot does not mention`() {
+        val created = createBot("""{"miner_type": "GamesClaimer", "stores": ["steam", "prime"]}""")
+        val bot = start(instances.save(created.apply { signedInStores = listOf(GameStore.STEAM) }))
+        docker.output[bot.containerName] = listOf(
+            "INFO     Starting claiming run… Steam, Prime Gaming",
+            "INFO     [Steam] 'Star Ferry' already in library.",
+            "INFO     [Prime] Signed in as: m***",
+        )
+        monitor.check()
+        get("/instances/${bot.id}", user).andExpect { jsonPath("$.store_logins[0].state") { value("signed_in") } }
+        assertEquals(listOf(GameStore.STEAM, GameStore.PRIME), reload(bot).signedInStores)
     }
 
     @Test

@@ -16,6 +16,7 @@ class InstanceMapper(
     private val outdatedBots: OutdatedBots,
     private val crashingBots: CrashingBots,
     private val idleBots: IdleBots,
+    private val missingStreamers: MissingStreamers,
     private val settings: SettingsService,
 ) {
     fun toResponse(instance: Instance): InstanceResponse {
@@ -32,6 +33,7 @@ class InstanceMapper(
             idleSince = idleBots[instance],
             hasWebUi = isRunning && bots.find(instance.type)?.webUi != null,
             twitchUsername = instance.twitchUsername,
+            unknownUsername = instance.twitchUsername?.let { it in missingStreamers } == true,
             activationCode = activation?.code,
             activationUrl = activation?.url,
             kickLogin = kickLogins[instance],

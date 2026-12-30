@@ -75,6 +75,8 @@ data class InstanceResponse(
     /** The bot has a web interface that can be opened now. */
     val hasWebUi: Boolean,
     val twitchUsername: String?,
+    /** Twitch does not know the name, so no login can succeed. */
+    val unknownUsername: Boolean,
     val activationCode: String?,
     val activationUrl: String?,
     /** Null for other types of bots, and until a running one has told it. */

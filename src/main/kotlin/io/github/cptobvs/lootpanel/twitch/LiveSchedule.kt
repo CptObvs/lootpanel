@@ -14,7 +14,7 @@ import java.time.Clock
 import java.time.Duration
 import java.time.Instant
 
-/** Lets points miners run only while one of their streamers is live, and finds streamers that no longer exist. */
+/** Lets points miners run only while one of their streamers is live, and finds names that Twitch does not know. */
 @Component
 class LiveSchedule(
     private val instances: InstanceRepository,
@@ -32,7 +32,7 @@ class LiveSchedule(
     @Scheduled(initialDelayString = INTERVAL, fixedDelayString = INTERVAL)
     fun check() {
         val bots = instances.findActive().filter { it.type == BotType.TWITCH_POINTS }
-        val names = bots.flatMap(Instance::streamers).map(String::lowercase).distinct()
+        val names = bots.flatMap { it.streamers + listOfNotNull(it.twitchUsername) }.map(String::lowercase).distinct()
         val channels = try {
             twitch.channels(names)
         } catch (e: RestClientException) {

@@ -38,9 +38,11 @@ class StoreLoginWatcher(
     override fun check(instance: Instance) {
         if (instance.loginStore != null) return endForgottenLogin(instance)
         val found = StoreLogins.find(console.recentLines(instance, RECENT_LINES), browserStores[instance])
-        val known = logins[instance].thatNeedUser()
+        val known = logins[instance].let { it.thatNeedUser() + it.storesIn(LoginState.MISSED) }
         if (!logins.update(instance, found)) return
-        (found.thatNeedUser() - known).forEach {
+        // Steam gives up so fast that nobody may have seen it waiting.
+        val lost = found.storesIn(LoginState.MISSED) intersect instance.signedInStores.toSet()
+        (found.thatNeedUser() + lost - known).forEach {
             val notification = StoreNeedsUser(bots.nameOf(instance), it.logName)
             events.publishEvent(UserNotification(instance.userId, notification, instance.id))
         }

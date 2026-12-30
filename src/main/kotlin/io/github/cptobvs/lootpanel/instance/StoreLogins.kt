@@ -176,11 +176,18 @@ private class StoreLoginParser {
         val progress = stores[store] ?: return if (finished) LoginState.NOT_NEEDED else null
         return when {
             progress.waiting -> if (progress.waitsForCaptcha) LoginState.CAPTCHA else LoginState.WAITING
+
             progress.kept.isNotEmpty() -> LoginState.CAPTCHA
+
             progress.signedIn -> LoginState.SIGNED_IN
+
             progress.nothingFree && !progress.asked -> LoginState.NOT_NEEDED
+
             progress.waitsForCaptcha -> null
-            store != current -> LoginState.MISSED
+
+            // Steam does not mention a login that still works.
+            progress.asked -> LoginState.MISSED
+
             else -> null
         }
     }

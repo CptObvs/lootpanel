@@ -13,7 +13,11 @@ class TwitchActivations : PerRun<TwitchActivation>() {
     companion object {
         private val CODE = Regex("enter this code: ([A-Z0-9]{6,})")
 
+        /** The miner prints this right after the login. */
+        private const val LOGGED_IN = "Saving cookies"
+
         fun find(lines: List<String>): TwitchActivation? =
-            lines.asReversed().firstNotNullOfOrNull { CODE.find(it) }?.let { TwitchActivation(it.groupValues[1]) }
+            lines.asReversed().takeWhile { LOGGED_IN !in it }.firstNotNullOfOrNull { CODE.find(it) }
+                ?.let { TwitchActivation(it.groupValues[1]) }
     }
 }

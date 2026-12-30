@@ -34,6 +34,10 @@ The points bot SHALL log in with a code that its owner enters at Twitch. The pan
 - **WHEN** Twitch refuses the login
 - **THEN** the owner gets a new code within an hour
 
+#### Scenario: A wrong name
+- **WHEN** Twitch does not know the name of the user
+- **THEN** the panel says so instead of showing codes that cannot work
+
 #### Scenario: Twitch has problems
 - **WHEN** the login cannot be checked
 - **THEN** the bot keeps it
