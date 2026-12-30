@@ -48,8 +48,11 @@ Der Code unter `src/main/kotlin` ist nach Funktionen aufgeteilt. Innerhalb eines
 | `console`, `results` | Konsole, Kanalpunkte, Drops und abgeholte Spiele |
 | `leaderboard` | Rangliste, Erfahrungspunkte (`Experience`) und die tägliche Truhe |
 | `chat` | Chat aller Nutzer |
-| `game` | Minispiele: Regeln in `Hunt`, `Heist` und `Lock`, Duelle in Zügen |
-| `epic` | Gratisspiele bei Epic mit Link zum Abholen im eigenen Browser |
+| `game` | Schloss des Tages: Regeln in `Lock`. Casino: Regeln in `Roulette` und `Blackjack` |
+| `coin` | Coins: Kontostand, Verlauf und wofür es welche gibt (`CoinEarnings`) |
+| `shop` | Keys und andere Belohnungen für Coins, Zeichen neben dem Namen |
+| `epic` | Gratisspiele bei Epic: holt sie für verbundene Konten ab (`EpicClaimer`), für alle anderen gibt es den Link |
+| `twitch` | Welche Streamer live sind, startet und stoppt danach Punkte-Bots |
 | `giveaway` | Gratisspiele aller Stores, Liste von GamerPower |
 | `kick` | Login, Spiele und Drops des Kick-Miners, startet ihn nur bei Drops |
 | `steam` | Login, Pause, Spiele, Karten und Gratisspiele des Steam-Bots |

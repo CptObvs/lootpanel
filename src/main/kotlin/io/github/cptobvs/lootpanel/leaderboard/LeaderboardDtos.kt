@@ -1,5 +1,7 @@
 package io.github.cptobvs.lootpanel.leaderboard
 
+import io.github.cptobvs.lootpanel.user.Flair
+
 /**
  * @property points how much the channel points of all streamers have grown
  * @property xp what all of it and the daily chests are worth, see [Experience]
@@ -16,6 +18,7 @@ data class Level(val number: Int, val startsAt: Int, val endsAt: Int)
 data class LeaderboardEntry(
     val userId: String,
     val username: String,
+    val flair: Flair?,
     val level: Level,
     val total: Loot,
     val lastThirtyDays: Loot,

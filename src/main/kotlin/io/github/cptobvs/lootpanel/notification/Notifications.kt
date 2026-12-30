@@ -2,7 +2,6 @@ package io.github.cptobvs.lootpanel.notification
 
 import com.fasterxml.jackson.annotation.JsonValue
 import io.github.cptobvs.lootpanel.common.NamedValue
-import io.github.cptobvs.lootpanel.game.Game
 import io.github.cptobvs.lootpanel.user.Permission
 
 /** What users can turn off separately. */
@@ -17,8 +16,8 @@ enum class NotificationKind(
     /** A bot has stopped. */
     BOTS("bots"),
 
-    /** Someone wants to play. */
-    DUELS("duels"),
+    /** Someone has bought what the user offered. */
+    SHOP("shop"),
 
     /** Only for those who take care of the panel. */
     ADMIN("admin"),
@@ -121,12 +120,28 @@ data class PasswordRequested(val username: String) : Notification {
     override val german get() = "🔑 $username hat das Passwort vergessen. Die Anfrage steht im Admin-Bereich."
 }
 
-data class DuelStarted(val challenger: String, val game: Game) : Notification {
-    override val kind get() = NotificationKind.DUELS
-    override val text get() = "🎲 $challenger challenges you to ${name("a treasure hunt", "a bot heist")}."
-    override val german get() = "🎲 $challenger fordert dich heraus: ${name("Schatzsuche", "Bot-Raubzug")}."
+data class RewardSold(val title: String, val price: Long) : Notification {
+    override val kind get() = NotificationKind.SHOP
+    override val text get() = "🪙 Sold: $title. You get $price coins."
+    override val german get() = "🪙 Verkauft: $title. Du bekommst $price Coins."
+}
 
-    private fun name(hunt: String, heist: String) = if (game == Game.HUNT) hunt else heist
+data class OfferMade(val username: String, val title: String) : Notification {
+    override val kind get() = NotificationKind.ADMIN
+    override val text get() = "🪙 $username offers $title for the shop. The admin area shows the offer."
+    override val german get() = "🪙 $username bietet $title für den Shop an. Das Angebot steht im Admin-Bereich."
+}
+
+data object EpicLoginNeeded : Notification {
+    override val kind get() = NotificationKind.LOGINS
+    override val text get() = "🔑 Epic Games: please log in again."
+    override val german get() = "🔑 Epic Games: Bitte logge dich neu ein."
+}
+
+data class EpicNeedsUser(val title: String) : Notification {
+    override val kind get() = NotificationKind.GAMES
+    override val text get() = "🎮 $title is free at Epic, but you have to claim it yourself."
+    override val german get() = "🎮 $title ist gratis bei Epic, aber du musst es selbst abholen."
 }
 
 data object TestNotification : Notification {
@@ -135,7 +150,7 @@ data object TestNotification : Notification {
     override val german = "✅ Die Benachrichtigungen funktionieren."
 }
 
-/** Application event that asks for a notification about a bot, or without one about a game. */
+/** Application event that asks for a notification about a bot, or without one about the community. */
 data class UserNotification(val userId: String, val notification: Notification, val instanceId: String?)
 
 /** Like [UserNotification], but for everyone with a permission. */

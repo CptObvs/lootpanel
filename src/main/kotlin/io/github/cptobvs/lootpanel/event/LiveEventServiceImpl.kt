@@ -4,7 +4,6 @@ import io.github.cptobvs.lootpanel.chat.ChatMessageDeleted
 import io.github.cptobvs.lootpanel.chat.ChatMessageSent
 import io.github.cptobvs.lootpanel.common.EventStream
 import io.github.cptobvs.lootpanel.common.ServerSentEvent
-import io.github.cptobvs.lootpanel.game.DuelChanged
 import io.github.cptobvs.lootpanel.instance.InstanceChanged
 import io.github.cptobvs.lootpanel.instance.InstanceDeleted
 import io.github.cptobvs.lootpanel.instance.InstanceMapper
@@ -40,11 +39,6 @@ class LiveEventServiceImpl(private val mapper: InstanceMapper, private val json:
     @TransactionalEventListener
     fun onDeleted(event: ChatMessageDeleted) = publish(EventType.CHAT_MESSAGE_DELETED, event)
 
-    /** Without the game itself, because each player may see something else. Not for admins either. */
-    @TransactionalEventListener
-    fun onChanged(event: DuelChanged) =
-        publish(EventType.DUEL, mapOf("id" to event.duel.id)) { it.id in event.duel.players }
-
     /** Browsers connect again if they are still allowed to. */
     @TransactionalEventListener(fallbackExecution = true)
     fun onAccessChanged(event: AccessChanged) {
@@ -66,6 +60,5 @@ class LiveEventServiceImpl(private val mapper: InstanceMapper, private val json:
         INSTANCE_DELETED("instance_deleted"),
         CHAT_MESSAGE("chat_message"),
         CHAT_MESSAGE_DELETED("chat_message_deleted"),
-        DUEL("duel"),
     }
 }

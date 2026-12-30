@@ -8,8 +8,15 @@ Wie einzelne Änderungen gebaut sind, steht in den `design.md` unter [`openspec/
 
 | Seit | Was | Warum |
 |---|---|---|
-| 1.3.0 | Duelle in Zügen statt live | Freunde sind selten gleichzeitig online. Der Server hält das Spielfeld, im Browser kommt nur an, was man sehen darf |
-| 1.3.0 | Höchstens 30 XP am Tag aus Minispielen, pro Spiel und Gegner nur einmal | Sonst lohnt sich ein Zweit-Account mehr als die Bots |
+| 1.4.0 | Eigener Abholer für Epic statt eines Bots | Epic fragt im Browser der Bots fast immer nach einem Captcha und lehnt die Lösung oft ab. LootPanel nimmt deshalb die Schnittstelle von Epics Launcher: kein Browser, kein Container, kein Passwort. Epic sieht das nicht vor, deshalb nur mit bestätigtem Hinweis. Verlangt Epic ein Captcha, bekommt der Nutzer den Link. Der Games Claimer kann Epic weiterhin |
+| 1.4.0 | Warum Epic und nicht Twitch oder Kick | Twitch verlangt einen Nachweis aus dem Browser, Kick prüft, ob ein echter Browser anfragt. Beides ginge nur mit Tarnung |
+| 1.4.0 | Punkte-Bots laufen auf Wunsch nur, wenn jemand live ist | Spart Speicher. Eine Abfrage für alle Bots alle zwei Minuten, ohne Login. Zehn Minuten Nachlauf, weil Streams oft kurz abreißen |
+| 1.4.0 | Coins für laufende Bots, doppelt für sparsame, bezahlt für höchstens fünf | Wer Speicher spart, soll mehr davon haben. Ohne Grenze lohnte es sich, nutzlose Bots laufen zu lassen |
+| 1.4.0 | Coins lassen sich weder kaufen noch auszahlen | Sonst wäre das Casino Glücksspiel. Einsatz höchstens 500 Coins, vor dem ersten Spiel ein Hinweis |
+| 1.4.0 | Keys im Shop, auch von Nutzern, aber erst nach Freigabe | So bekommt ein übriger Key einen neuen Besitzer. Ob ein Key geht, kann LootPanel nicht prüfen, Admins können Käufe erstatten |
+| 1.4.0 | Roulette und Blackjack statt weiterer Minispiele | So gewünscht. Der Server zieht die Zahlen und Karten |
+| 1.4.0 | Coins zum Start nur für Nutzer, die es schon gab | Sonst lohnt es sich, mit Einladungen neue Konten anzulegen |
+| 1.3.0 | Das Schloss des Tages bringt einmal am Tag 10 XP | Sonst lohnt sich ein Zweit-Account mehr als die Bots |
 | 1.3.0 | Der Steam-Bot holt Gratisspiele und DLCs über `addlicense` | Geht ohne Browser und ohne Captcha. Anfangs aus, weil es die Bibliothek verändert. Höchstens ein Versuch pro Prüfung |
 | 1.3.0 | Der Games Claimer schreibt nicht mehr selbst an Discord | LootPanel meldet dasselbe schon, per Push und Discord. Vorher kam es doppelt |
 | 1.3.0 | Push wird einmal pro Browser angeboten | Der Schalter war zu versteckt. Wer ablehnt, wird nicht wieder gefragt |
@@ -30,6 +37,7 @@ Wie einzelne Änderungen gebaut sind, steht in den `design.md` unter [`openspec/
 | Was | Was dagegen spricht oder fehlt |
 |---|---|
 | Steam-Punkteshop: Gratis-Sticker und Avatare ([FreePointsShop](https://github.com/DevSplash/FreePointsShop)) | Erst, wenn der Steam-Bot sich bewährt hat. Ein Plugin muss zur Version von ArchiSteamFarm passen |
+| Coins an andere verschenken | Mit Zweit-Accounts ließe sich die Grenze für Bots umgehen |
 | Alarm, wenn der ganze Server aus ist ([Healthchecks](https://healthchecks.io)) | Braucht ein Konto bei einem fremden Dienst |
 | Kick-Kampagnen mit Belohnungen und Enddatum | Die Schnittstelle ist nicht dokumentiert, die Einheit der nötigen Zeit nicht bestätigt |
 | Wochenübersicht aufs Handy oder bei Discord | Nichts, `LeaderboardServiceImpl.loot` kann die Zahlen schon |
@@ -39,13 +47,14 @@ Wie einzelne Änderungen gebaut sind, steht in den `design.md` unter [`openspec/
 | Drops des Bots „Twitch nur Drops“ melden | Seine Liste kann nur der Wächter lesen, das braucht einen eigenen, langsameren Takt |
 
 | Games Claimer nur starten, wenn er sucht | Spart etwa 1 GB pro Bot. Vorher mit echten Logins prüfen, ob sie den Neustart überstehen |
+| Duelle (Schatzsuche und Bot-Raubzug) | Gab es in 1.3.0, seit 1.4.0 wieder weg, so gewünscht. Roulette, Blackjack und das Schloss des Tages reichen |
 | Saisons, gemeinsames Wochenziel und Titel in der Community | Erst sehen, ob die Minispiele genutzt werden |
 
 ## Nicht eingebaut
 
 | Was | Warum |
 |---|---|
-| Einen der Bots selbst nachbauen | Ihr Wert ist, dass jemand sie fast jede Woche an geänderte Webseiten anpasst. Der Kick-Miner müsste außerdem einen Browser nachahmen. Beides könnten wir nicht besser. LootPanel macht deshalb nur selbst, was über offene Schnittstellen geht |
+| Die übrigen Bots selbst nachbauen | Ihr Wert ist, dass jemand sie fast jede Woche an geänderte Webseiten anpasst. Der Kick-Miner müsste außerdem einen Browser nachahmen. Beides könnten wir nicht besser. LootPanel macht deshalb nur selbst, was ohne Browser geht, bisher Epic |
 | Eigene Abspaltung des Games Claimers | 18 Versionen in fünf Monaten: Wir kämen mit dem Übernehmen nicht nach. Fehler besser dort melden |
 | Plugins für Gratis-Pakete bei Steam ([FreePackages](https://github.com/Citrinate/FreePackages), [ASFFreeGames](https://github.com/maxisoft/ASFFreeGames)) | Das eine flutet die Bibliothek, das andere liest Reddit und ist seit März 2025 ohne neue Version. Der eingebaute Befehl reicht |
 | Discord Quests | Discord verbietet automatisierte Nutzerkonten, 2026 wurden Konten dafür gesperrt |

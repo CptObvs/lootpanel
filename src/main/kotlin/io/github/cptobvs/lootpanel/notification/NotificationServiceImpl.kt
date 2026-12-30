@@ -53,7 +53,7 @@ class NotificationServiceImpl(
                 notify(
                     it,
                     event.notification,
-                    event.instanceId?.let { id -> "/instances/$id" } ?: "/community/games",
+                    event.instanceId?.let { id -> "/instances/$id" } ?: page(event.notification),
                 )
             }
     }
@@ -64,6 +64,12 @@ class NotificationServiceImpl(
         users.findByRoleInAndBlockedFalse(UserRole.having(event.permission)).forEach {
             notify(it, event.notification, "/admin")
         }
+
+    /** Where to go for news that are not about a bot. */
+    private fun page(news: Notification) = when (news) {
+        is RewardSold -> "/community/shop"
+        else -> "/bots"
+    }
 
     private fun notify(user: User, notification: Notification, path: String) {
         if (notification.kind?.let(user::wants) == false) return

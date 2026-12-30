@@ -22,11 +22,14 @@
 
 ## Was gespeichert wird
 
-- Die Datenbank enthält nur Nutzer samt Discord-Webhook und letztem Besuch, Einladungscodes, Bots samt Kick-Token und Steam-Accountnamen, bei Steam auch Spiele, Karten und geholte Gratisspiele, IP-Sperren, Regeln, eingelöste Codes und die Kanalpunkte: eine Zeile pro Streamer und Tag. Dazu kommen offene Anfragen nach Zugang oder Passwort (höchstens 30 Tage), die geöffneten Truhen, die Minispiele (30 Tage) und der Chat, dessen Nachrichten nach 30 Tagen gelöscht werden.
+- Die Datenbank enthält nur Nutzer samt Discord-Webhook und letztem Besuch, Einladungscodes, Bots samt Kick-Token und Steam-Accountnamen, bei Steam auch Spiele, Karten und geholte Gratisspiele, IP-Sperren, Regeln, eingelöste Codes und die Kanalpunkte: eine Zeile pro Streamer und Tag. Dazu kommen offene Anfragen nach Zugang oder Passwort (höchstens 30 Tage), die geöffneten Truhen, die Versuche beim Schloss des Tages und der Chat, dessen Nachrichten nach 30 Tagen gelöscht werden.
 - In der Rangliste und im Chat sehen alle Nutzer den Namen, das Level und die Beute der anderen, aber nicht deren Bots.
 - Besucher-IPs für den Admin-Bereich und der Name, der sich von dort zuletzt angemeldet hat, liegen nur im Arbeitsspeicher (höchstens 1.000). Mit der Regel „Länder der Besucher anzeigen“ fragt das Backend ihr Land bei ipwho.is ab; ohne sie nicht.
 - Für die Update-Prüfung fragt das Backend GitHub und die Docker-Registries ab. `UPDATE_CHECK_CRON=-` schaltet sie ab.
 - Bilder der Spiele holt das Backend bei Epic Games, GOG und Steam, einmal je Spiel, und speichert sie in `data/covers`. Der Browser fragt nur den eigenen Server. Die Listen der Gratisspiele bei Epic und GamerPower und der Kampagnen bei Kick ruft das Backend ohne Angaben zu Nutzern ab.
+- Von einem verbundenen Epic-Konto speichert LootPanel Name, Land, Kennung und den Login, nicht das Passwort. Der Login ist verschlüsselt, der Schlüssel steht nicht in der Datenbank. „Trennen“ löscht ihn und meldet ihn bei Epic ab.
+- Im Shop angebotene Keys stehen lesbar in der Datenbank und in Backups. Zu sehen bekommt sie nur, wer sie kauft oder angeboten hat.
+- Für Bots, die nur laufen, wenn jemand live ist, fragt das Backend Twitch nach den Streamern, ohne Angaben zu Nutzern.
 - Den Steam-Login behält nur der Bot, verschlüsselt mit einem Schlüssel, der nicht in seinem Ordner liegt. Ein Passwort fragt LootPanel nie ab.
 - Geloggt werden nur Änderungen von Admins, keine anderen API-Aufrufe.
 - Die Konsolenausgabe ist auf `MINER_LOG_MAX_MB` (5 MB) je Bot begrenzt. Sie bleibt nach dem Stoppen bis zum nächsten Start lesbar.

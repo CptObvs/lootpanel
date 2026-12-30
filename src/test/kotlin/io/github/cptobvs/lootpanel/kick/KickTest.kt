@@ -263,9 +263,12 @@ class KickTest : IntegrationTest() {
         docker.images.clear()
         schedule.apply(listOf(campaign("Rust", "new")))
         eventually { assertContains(reload(bot).lastError.orEmpty(), "Could not start") }
-        assertTrue(reload(bot).waitsForDrops)
+        // From now on like every bot that fails: a limited number of attempts, then a message.
+        assertFalse(reload(bot).waitsForDrops)
+        assertTrue(reload(bot).retryAt!! > Instant.now())
         docker.pullError = null
-        schedule.apply(listOf(campaign("Rust", "new")))
+        jdbc.sql("UPDATE miner_instances SET retry_at = now() - interval '1 minute'").update()
+        monitor.check()
         eventually { assertStaysRunning() }
         assertFalse(reload(bot).waitsForDrops)
         assertEquals(expiresAt, reload(bot).expiresAt)

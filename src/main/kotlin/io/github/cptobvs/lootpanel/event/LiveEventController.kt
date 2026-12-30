@@ -12,7 +12,7 @@ import org.springframework.web.bind.annotation.RestController
 @RestController
 class LiveEventController(private val events: LiveEventService) {
     /**
-     * Server-Sent Events `instance`, `instance_deleted`, `chat_message`, `chat_message_deleted` and `duel` after each
+     * Server-Sent Events `instance`, `instance_deleted`, `chat_message` and `chat_message_deleted` after each
      * change.
      */
     @EventStreamResponse

@@ -1,5 +1,6 @@
 package io.github.cptobvs.lootpanel.chat
 
+import io.github.cptobvs.lootpanel.user.Flair
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Repository
 import java.time.Instant
@@ -12,7 +13,7 @@ class ChatRepository(private val jdbc: JdbcClient) {
     fun findLatest(count: Int): List<ChatMessage> =
         jdbc.sql(
             """
-            SELECT chat_messages.id, user_id, username, message, sent_at FROM chat_messages
+            SELECT chat_messages.id, user_id, username, flair, message, sent_at FROM chat_messages
             JOIN users ON users.id = user_id ORDER BY sent_at DESC LIMIT ?
             """,
         )
@@ -22,6 +23,7 @@ class ChatRepository(private val jdbc: JdbcClient) {
                     id = row.getString("id"),
                     userId = row.getString("user_id"),
                     username = row.getString("username"),
+                    flair = row.getString("flair")?.let(Flair::valueOf),
                     message = row.getString("message"),
                     sentAt = row.getObject("sent_at", OffsetDateTime::class.java).toInstant(),
                 )

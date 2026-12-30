@@ -55,6 +55,10 @@ openspec archive add-something      # nach dem Umsetzen, übernimmt die Specs
 
 **Neuer Store für den Games Claimer:** Konstante in `GameStore` mit dem Namen, den der Bot in `STORES` erwartet, dem aus seiner Ausgabe, der Login-Seite und dem Browserprofil. `StoreLogins` liest aus der Ausgabe, welcher Store auf den Login wartet. In der Oberfläche ein Eintrag in `stores.ts`.
 
+**Epic-Abholer:** `EpicClient` spricht wie der Launcher von Epic, nichts davon ist dokumentiert. Schlägt er fehl, erst die Antwort ansehen (`EpicClaimer` loggt nur Status, nie Inhalte). Captchas nie umgehen: Dann bekommt der Nutzer den Link.
+
+**Etwas gibt Coins:** Wert in `CoinSource`, in der Oberfläche ein Name unter `casino.sources` in `i18n`. Abziehen nur mit `Coins.spend` in derselben Transaktion.
+
 **Neue Rolle (z. B. Support):** Zeile in `UserRole` mit ihren Rechten aus `Permission`. In der Oberfläche ihr Name unter `roles` in `i18n` und eine Auswahl in der Nutzerliste, die bisher nur zwischen Admin und Nutzer umschaltet. Der Code fragt immer nach Rechten (`user.can(…)`), nie nach Rollen.
 
 **Etwas aus einem laufenden Bot auswerten:** `InstanceWatcher` implementieren. Dateien der Bots nur über `BotFiles.readJson` lesen.
@@ -109,6 +113,8 @@ Beim ersten Einsatz auf dem Server prüfen:
 - [ ] Ein Gratisspiel, das der Steam-Bot holt
 - [ ] „Abos zuerst“ beim Punkte-Miner und die neuen Einstellungen des Kick-Miners
 - [ ] Logins bei den Stores des Games Claimers und ein abgeholtes Spiel
+- [ ] Epic-Konto verbinden, ein Spiel abholen, Login nach einigen Stunden noch gültig
+- [ ] Punkte-Bot, der nur läuft, wenn jemand live ist
 - [ ] DLCs und Handyspiele im Games Claimer
 - [ ] Discord-Nachricht
 - [ ] Benachrichtigung auf einem Android-Handy und einem iPhone

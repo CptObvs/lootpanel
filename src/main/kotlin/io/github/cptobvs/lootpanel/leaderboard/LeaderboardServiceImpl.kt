@@ -1,8 +1,11 @@
 package io.github.cptobvs.lootpanel.leaderboard
 
 import io.github.cptobvs.lootpanel.bot.BotType
+import io.github.cptobvs.lootpanel.coin.CoinSource
+import io.github.cptobvs.lootpanel.coin.Coins
 import io.github.cptobvs.lootpanel.common.BadGatewayException
 import io.github.cptobvs.lootpanel.config.AppProperties
+import io.github.cptobvs.lootpanel.epic.EpicRepository
 import io.github.cptobvs.lootpanel.instance.Instance
 import io.github.cptobvs.lootpanel.instance.InstanceRepository
 import io.github.cptobvs.lootpanel.results.ClaimedDrop
@@ -16,6 +19,7 @@ import io.github.cptobvs.lootpanel.results.PointsHistoryRepository
 import io.github.cptobvs.lootpanel.steam.SteamClaimRepository
 import io.github.cptobvs.lootpanel.user.User
 import io.github.cptobvs.lootpanel.user.UserRepository
+import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.transaction.event.TransactionalEventListener
@@ -37,6 +41,9 @@ class LeaderboardServiceImpl(
     private val chests: OpenedChestRepository,
     private val gameRewards: GameRewardRepository,
     private val steamClaims: SteamClaimRepository,
+    private val epicAccounts: EpicRepository,
+    private val coins: Coins,
+    private val events: ApplicationEventPublisher,
     private val properties: AppProperties,
     private val clock: Clock,
 ) : LeaderboardService {
@@ -77,9 +84,13 @@ class LeaderboardServiceImpl(
         )
     }
 
+    @Transactional
     override fun openChest(userId: String): ChestResponse {
         val xp = if (Random.nextInt(JACKPOT_CHANCE) == 0) JACKPOT_XP else Random.nextInt(MIN_XP, MAX_XP + 1)
-        if (chests.add(userId, OpenedChest(dayOf(clock.instant()), xp))) forget()
+        if (chests.add(userId, OpenedChest(dayOf(clock.instant()), xp))) {
+            coins.add(userId, CoinSource.CHEST, xp.toLong())
+            events.publishEvent(LootChanged)
+        }
         return chest(userId)
     }
 
@@ -99,6 +110,7 @@ class LeaderboardServiceImpl(
         val games = bots.filter { it.type == BotType.GAMES }
             .flatMap { gamesReader.read(it.id).games }
             .plus(bots.filter { it.type == BotType.STEAM }.flatMap { steamClaims.findAll(it.id) })
+            .plus(epicAccounts.findGames(user.id))
             .filter { it.state == GameState.CLAIMED }
             .distinctBy { it.store to it.title }
         val drops = bots.flatMap(::drops)
@@ -109,6 +121,7 @@ class LeaderboardServiceImpl(
         return LeaderboardEntry(
             userId = user.id,
             username = user.username,
+            flair = user.flair,
             level = Experience.level(total.xp),
             total = total,
             lastThirtyDays = loot(

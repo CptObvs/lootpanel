@@ -210,7 +210,7 @@ class InstanceLifecycleImpl(
             removeLeftovers(instance)
             val error = "Could not start: ${e.message}"
             val stopped = transition(instance.id, STARTING) {
-                it.markAsStopped(clock.instant(), error, it.waitsForDrops, mayRetry = true)
+                it.markAsStopped(clock.instant(), error, mayRetry = true)
             }
             // Otherwise its owner has just tried to start it.
             if (stopped.retries > 0 && !stopped.startsByItself) {

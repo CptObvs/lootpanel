@@ -37,6 +37,8 @@ data class PointsSettings(
     @Enumerated(EnumType.STRING) val priority: StreamerPriority = StreamerPriority.LIST_ORDER,
     /** Before the priority: channels that the owner has subscribed to give more points. */
     val subscribedFirst: Boolean = false,
+    /** Run only while one of the streamers is live. */
+    val liveOnly: Boolean = false,
     val claimDrops: Boolean = true,
     val followRaids: Boolean = true,
     val joinChat: Boolean = true,

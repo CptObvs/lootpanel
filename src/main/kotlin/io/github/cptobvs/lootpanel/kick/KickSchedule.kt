@@ -3,10 +3,8 @@ package io.github.cptobvs.lootpanel.kick
 import com.fasterxml.jackson.annotation.JsonProperty
 import io.github.cptobvs.lootpanel.bot.BotType
 import io.github.cptobvs.lootpanel.instance.Instance
-import io.github.cptobvs.lootpanel.instance.InstanceLifecycle
-import io.github.cptobvs.lootpanel.instance.InstanceRepository
-import io.github.cptobvs.lootpanel.instance.InstanceStatus
 import io.github.cptobvs.lootpanel.instance.KickLogins
+import io.github.cptobvs.lootpanel.instance.PowerSaver
 import org.slf4j.LoggerFactory
 import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Component
@@ -14,7 +12,6 @@ import org.springframework.web.client.RestClient
 import org.springframework.web.client.RestClientException
 import org.springframework.web.client.body
 import java.time.Clock
-import java.time.Duration
 import java.time.Instant
 
 /** What Kick tells everyone about a campaign. */
@@ -32,8 +29,7 @@ data class PublicCampaign(
 /** Lets Kick miners run only while there are drops for them. */
 @Component
 class KickSchedule(
-    private val instances: InstanceRepository,
-    private val lifecycle: InstanceLifecycle,
+    private val saver: PowerSaver,
     private val logins: KickLogins,
     private val campaigns: KickCampaigns,
     private val clock: Clock,
@@ -57,20 +53,8 @@ class KickSchedule(
     fun apply(all: List<PublicCampaign>) {
         val now = clock.instant()
         val open = all.filter { it.startsAt <= now && now < it.endsAt }
-        instances.findByStatusAndWaitsForDropsTrue(InstanceStatus.STOPPED).forEach {
-            when {
-                it.expiresAt?.isBefore(now) == true -> lifecycle.expire(it)
-                !it.dropsOnly || hasDrops(it, open) -> lifecycle.resume(it.id)
-            }
-        }
-        instances.findByStatus(InstanceStatus.RUNNING)
-            .filter { it.type == BotType.KICK_DROPS && it.dropsOnly && isSettled(it, now) && !hasDrops(it, open) }
-            .forEach(lifecycle::pause)
+        saver.apply(BotType.KICK_DROPS, isSignedIn = { logins[it]?.signedIn == true }, hasWork = { hasDrops(it, open) })
     }
-
-    /** The user can still log in, and the bot had time to find out what it already has. */
-    private fun isSettled(instance: Instance, now: Instant) =
-        logins[instance]?.signedIn == true && instance.lastStartedAt?.isBefore(now - SETTLING_TIME) == true
 
     private fun hasDrops(instance: Instance, open: List<PublicCampaign>): Boolean {
         val wanted = open.filter { instance.wantsGame(it.category?.name) }
@@ -83,6 +67,5 @@ class KickSchedule(
 
     private companion object {
         const val INTERVAL = "\${app.bots.kick-interval}"
-        val SETTLING_TIME: Duration = Duration.ofMinutes(15)
     }
 }

@@ -32,6 +32,10 @@ class User(
     /** Whether others see them there. */
     var onLeaderboard: Boolean = true
 
+    /** Null without one. The coins are not here, because they change outside of this class. */
+    @Enumerated(EnumType.STRING)
+    var flair: Flair? = null
+
     /** Null for users who have not come back since it is recorded. */
     var lastSeenAt: Instant? = null
 

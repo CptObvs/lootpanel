@@ -27,6 +27,10 @@ app:
     monitor-interval: 10s
     # How often LootPanel asks Kick for drops
     kick-interval: 10m
+    # How often to look which streamers are live
+    live-interval: 2m
+    # How often to claim free games for connected Epic accounts
+    epic-interval: 15m
     subnets: ${BOT_SUBNETS:10.214.0.0/16}
     images:
       twitch-drops: ${DROPS_DOCKER_IMAGE:rangermix/twitch-drops-miner:latest}

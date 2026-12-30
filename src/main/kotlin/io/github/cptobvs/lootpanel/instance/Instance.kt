@@ -1,6 +1,7 @@
 package io.github.cptobvs.lootpanel.instance
 
 import com.fasterxml.jackson.annotation.JsonValue
+import io.github.cptobvs.lootpanel.bot.BotType
 import io.github.cptobvs.lootpanel.bot.GameStore
 import io.github.cptobvs.lootpanel.common.BadRequestException
 import io.github.cptobvs.lootpanel.common.BaseEntity
@@ -123,6 +124,14 @@ class Instance(
     /** Whether the stopped bot starts again without its owner. */
     val startsByItself: Boolean
         get() = status == InstanceStatus.STOPPED && (waitsForDrops || retryAt != null)
+
+    /** Whether the bot only runs when there is something to get. */
+    val savesPower: Boolean
+        get() = when (type) {
+            BotType.KICK_DROPS -> dropsOnly
+            BotType.TWITCH_POINTS -> pointsSettings?.liveOnly == true && streamers.isNotEmpty()
+            else -> false
+        }
 
     /** Whether the running container still uses older settings. */
     val restartRequired: Boolean

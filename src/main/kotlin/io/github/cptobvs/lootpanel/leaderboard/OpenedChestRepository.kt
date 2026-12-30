@@ -1,6 +1,5 @@
 package io.github.cptobvs.lootpanel.leaderboard
 
-import org.springframework.dao.DuplicateKeyException
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Repository
 import java.time.LocalDate
@@ -17,12 +16,6 @@ class OpenedChestRepository(private val jdbc: JdbcClient) {
 
     /** Returns false if the chest of this day is already open. */
     fun add(userId: String, chest: OpenedChest): Boolean =
-        try {
-            jdbc.sql("INSERT INTO opened_chests (user_id, day, xp) VALUES (?, ?, ?)")
-                .params(userId, chest.day, chest.xp).update()
-            true
-        } catch (_: DuplicateKeyException) {
-            // Clicked twice, or in two tabs.
-            false
-        }
+        jdbc.sql("INSERT INTO opened_chests (user_id, day, xp) VALUES (?, ?, ?) ON CONFLICT DO NOTHING")
+            .params(userId, chest.day, chest.xp).update() > 0
 }

@@ -1,0 +1,31 @@
+# epic Specification
+
+## Purpose
+Claim the free games of Epic without a browser, a container or a password.
+
+## Requirements
+
+### Requirement: Epic without a bot
+LootPanel SHALL claim the weekly free games of Epic for every user who has connected an account. It SHALL NOT ask for the password and SHALL tell the risk before.
+
+#### Scenario: A new free game
+- **WHEN** Epic gives away a game that is not in the library
+- **THEN** LootPanel claims it and notifies the user once it is there
+
+#### Scenario: Not free after all
+- **WHEN** a game costs something at the moment of claiming
+- **THEN** LootPanel does not claim it
+
+### Requirement: Captchas stay with the user
+LootPanel SHALL stop at a captcha of Epic, tell the user once and link to the checkout.
+
+#### Scenario: Claimed by hand
+- **WHEN** the user has claimed the game with the link
+- **THEN** LootPanel notices it and does not try again
+
+### Requirement: Logins are protected
+Logins SHALL be stored encrypted, used by one user only and deleted when the account is disconnected.
+
+#### Scenario: Epic ends a login
+- **WHEN** Epic no longer accepts a login
+- **THEN** LootPanel deletes it and asks the user to log in again

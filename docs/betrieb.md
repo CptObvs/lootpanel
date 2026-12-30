@@ -39,6 +39,24 @@ Gratisspiele bei Steam kann auch der Steam-Bot holen, ganz ohne Browser. Einscha
 
 Fragt ein Store beim Abholen nach einem Captcha, zeigt das Panel „Captcha lösen“ an und öffnet das Browserfenster des Bots. Epic lehnt die Lösung dort manchmal ab, vor allem bei Servern in Rechenzentren, auch wenn sie stimmt. Dann hilft „Bei Epic abholen“ auf der Seite „Bots“: Der Link öffnet die Kasse mit allen Gratisspielen im eigenen Browser. `DOCKER_TIMEZONE` muss zur Zeitzone des Internetanschlusses passen. Automatisiertes Abholen kann gegen die Nutzungsbedingungen der Stores verstoßen, das Risiko trägt der Account.
 
+## Epic ohne Bot
+
+Unter „Bots“ lässt sich mit „Automatisch abholen“ ein Epic-Konto verbinden. LootPanel holt die Gratisspiele dann selbst ab, ohne Bot und ohne Browser.
+
+1. Hinweis bestätigen, „Epic öffnen“ und im eigenen Browser einloggen.
+2. Danach erscheint eine Seite, die nicht lädt. Das ist richtig so. Ihre Adresse beginnt mit `http://127.0.0.1:34112` und gehört in das Feld darunter.
+
+- **Epic sieht das nicht vor.** LootPanel meldet sich so an wie der Launcher von Epic. Eine Sperre ist unwahrscheinlich, aber möglich.
+- **Captchas löst LootPanel nicht.** Verlangt Epic eins, kommt eine Nachricht, und „Bei Epic abholen“ öffnet die Kasse im eigenen Browser.
+- **Gekauft wird nie etwas.** Direkt vor dem Abholen prüft LootPanel, ob das Spiel 0 € kostet. DLCs holt es nicht.
+- **Kommen keine Spiele an,** kann der Games Claimer Epic weiterhin. Beides zugleich ist unnötig, die Karte bietet deshalb an, Epic dort herauszunehmen.
+
+## Coins, Casino und Shop
+
+Coins gibt es für laufende Bots, für Beute, die tägliche Truhe und das Schloss des Tages. Bots, die nur laufen, wenn es sich lohnt, bringen doppelt so viele. Kaufen oder auszahlen kann man Coins nicht.
+
+Im Shop gibt es dafür Keys und andere Belohnungen. Admins legen sie unter „Admin → Shop“ an. Auch Nutzer können übrige Keys anbieten, zu sehen sind sie erst nach einer Freigabe. Geht ein Key nicht, lässt sich der Kauf dort erstatten.
+
 ## Admin-Bereich
 
 - **Alles prüfen** testet auf einen Klick Docker, Datenbank, Speicherplatz, Arbeitsspeicher, Internet, Backups, Passwort, Bots und Updates. Das läuft auch jede Nacht.

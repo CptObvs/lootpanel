@@ -31,8 +31,15 @@ class ChatServiceImpl(
     override fun send(userId: String, message: String): ChatMessage {
         if (sent.add(userId) > MAX_IN_WINDOW) throw TooManyRequestsException("Too many messages. Wait a moment.")
         val now = clock.instant()
-        val name = users.findById(userId).orElseThrow().username
-        val added = ChatMessage(UUID.randomUUID().toString(), userId, name, message.trim(), now)
+        val author = users.findById(userId).orElseThrow()
+        val added = ChatMessage(
+            UUID.randomUUID().toString(),
+            userId,
+            author.username,
+            author.flair,
+            message.trim(),
+            now,
+        )
         messages.add(added.id, userId, added.message, now)
         events.publishEvent(ChatMessageSent(added))
         return added

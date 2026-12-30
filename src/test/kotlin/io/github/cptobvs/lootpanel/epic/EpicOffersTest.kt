@@ -9,6 +9,7 @@ import org.springframework.web.client.RestClient
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
+import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
@@ -46,6 +47,25 @@ class EpicOffersTest {
             val checkout = "https%3A%2F%2Fstore.epicgames.com%2Fpurchase%3Foffers%3D1-n1-a1%26offers%3D1-n1-b2"
             assertEquals("https://www.epicgames.com/id/login?redirectUrl=$checkout", free.claimUrl)
         }
+    }
+
+    @Test
+    fun `finds the games behind placeholders`() {
+        fun placeholder(title: String, slug: String) = offer(title, "p1", "2026-01-08T16:00:00.000Z")
+            .replaceFirst("{", """{"isCodeRedemptionOnly": true, "productSlug": "$slug", """)
+        val week = listOf(placeholder("Hidden", "hidden-1"), placeholder("Unknown", "[]")).joinToString()
+        val real = """{"title": "Hidden", "id": "real", "namespace": "n2",
+            "offerMappings": [{"pageSlug": "hidden-1"}]}"""
+        val builder = RestClient.builder()
+        val server = MockRestServiceServer.bindTo(builder).build()
+        listOf(week, real).forEach {
+            val answer = """{"data": {"Catalog": {"searchStore": {"elements": [$it]}}}}"""
+            server.expect(anything()).andRespond(withSuccess(answer, MediaType.APPLICATION_JSON))
+        }
+        val offers = EpicOffers(clock, builder)
+        assertEquals(listOf("Hidden"), offers.free().games.map(EpicGame::title))
+        assertContains(offers.free().claimUrl!!, "1-n2-real")
+        assertEquals("real", offers.claimable().single().first.id)
     }
 
     @Test

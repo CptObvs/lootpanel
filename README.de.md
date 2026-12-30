@@ -46,6 +46,8 @@
 
 - **Alles im Browser:** Bots starten und einstellen, Live-Konsole, Statistik, auf Deutsch und Englisch
 - **Für mehrere Leute:** Jeder hat eigene Bots, neue Nutzer brauchen eine Einladung oder deine Freigabe
+- **Epic ganz ohne Bot:** LootPanel holt die Gratisspiele selbst ab, wenn du dein Konto verbindest
+- **Coins:** Laufende Bots verdienen sie, sparsame doppelt. Ausgeben im Shop für Keys oder im Casino
 - **Repariert sich:** Abgestürzte und hängende Bots starten von selbst neu
 - **Gratisspiele auf einen Blick:** was alle Stores gerade verschenken, auch ohne Bot ([Quelle](https://www.gamerpower.com))
 - **Meldet sich:** auf dem Handy, am PC oder bei Discord, wenn es neue Beute gibt, ein Bot ausfällt oder ein Login fehlt
@@ -57,7 +59,7 @@
     <td width="50%" valign="top"><img src="docs/media/games.webp" alt=""><br><b>Deine Beute</b><br>Was abgeholt wurde, aus welchem Store, und Codes zum Einlösen</td>
   </tr>
   <tr>
-    <td valign="top"><img src="docs/media/community.webp" alt=""><br><b>Community</b><br>Level, Abzeichen, Rangliste, tägliche Truhe, Minispiele und Chat</td>
+    <td valign="top"><img src="docs/media/community.webp" alt=""><br><b>Community</b><br>Level, Abzeichen, Rangliste, tägliche Truhe, Casino, Shop und Chat</td>
     <td valign="top" align="center"><img src="docs/media/phone.webp" width="240" alt=""><br><b>Auch auf dem Handy</b><br>Hell und dunkel</td>
   </tr>
 </table>
