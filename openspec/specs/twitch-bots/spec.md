@@ -154,3 +154,10 @@ The panel SHALL tell the owner of a drops bot when a chosen game has open reward
 #### Scenario: Only badges and emotes
 - **WHEN** the open rewards of the campaign are badges or emotes
 - **THEN** there is no warning
+
+### Requirement: Nothing to collect
+The page of a drops bot with chosen games SHALL say when none of them has open drops, and name games that do.
+
+#### Scenario: No drops for the chosen games
+- **WHEN** no campaign of a chosen game has open drops
+- **THEN** the page says so and names up to a few other games with drops

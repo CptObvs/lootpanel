@@ -6,11 +6,13 @@ import io.github.cptobvs.lootpanel.common.EventStream
 import io.github.cptobvs.lootpanel.common.ServerSentEvent
 import io.github.cptobvs.lootpanel.game.BlackjackChanged
 import io.github.cptobvs.lootpanel.game.RouletteChanged
+import io.github.cptobvs.lootpanel.game.RouletteReaction
 import io.github.cptobvs.lootpanel.instance.InstanceChanged
 import io.github.cptobvs.lootpanel.instance.InstanceDeleted
 import io.github.cptobvs.lootpanel.instance.InstanceMapper
 import io.github.cptobvs.lootpanel.user.AccessChanged
 import io.github.cptobvs.lootpanel.user.CurrentUser
+import org.springframework.context.event.EventListener
 import org.springframework.stereotype.Service
 import org.springframework.transaction.event.TransactionalEventListener
 import tools.jackson.databind.json.JsonMapper
@@ -44,6 +46,10 @@ class LiveEventServiceImpl(private val mapper: InstanceMapper, private val json:
     @TransactionalEventListener
     fun onRoulette(event: RouletteChanged) = publish(EventType.ROULETTE, event.table)
 
+    /** Nothing is saved, so there is no transaction. */
+    @EventListener
+    fun onReaction(event: RouletteReaction) = publish(EventType.ROULETTE_REACTION, event)
+
     @TransactionalEventListener
     fun onBlackjack(event: BlackjackChanged) = publish(EventType.BLACKJACK, event.table)
 
@@ -69,6 +75,7 @@ class LiveEventServiceImpl(private val mapper: InstanceMapper, private val json:
         CHAT_MESSAGE("chat_message"),
         CHAT_MESSAGE_DELETED("chat_message_deleted"),
         ROULETTE("roulette"),
+        ROULETTE_REACTION("roulette_reaction"),
         BLACKJACK("blackjack"),
     }
 }

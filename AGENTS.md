@@ -58,7 +58,7 @@ openspec archive add-something      # when it is built, takes over the specs
 - Never bypass a captcha. The user gets the link instead.
 - A new store implements `OwnStore`, if it has a login for programs. Set `needsBrowser = false` in `GameStore` and `isDirect` in `stores.ts`.
 
-**Gold Rush (`mine`):** prices and values are in `Mine`. The browser calculates between two answers and while offline (`mine-game.ts`), but the server has the last word. A skill is a line in `MinePerk`, a reward one in `MineReward`, plus name and image in the web app.
+**Gold Rush (`mine`):** prices and values are in `Mine`. The browser calculates between two answers and while offline (`mine-game.ts`), but the server has the last word. A skill is a line in `MinePerk`, a reward one in `MineReward`, plus name and image in the web app. The worlds are only there, in `mine-look.ts`.
 
 **Something gives coins:** a value in `CoinSource` and a line in `GROUPS` in `coin-panel.ts`. Take coins only with `Coins.spend` in the same transaction.
 

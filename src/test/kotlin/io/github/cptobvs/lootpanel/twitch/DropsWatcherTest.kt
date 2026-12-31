@@ -4,6 +4,7 @@ import com.jayway.jsonpath.JsonPath
 import com.sun.net.httpserver.HttpServer
 import io.github.cptobvs.lootpanel.IntegrationTest
 import io.github.cptobvs.lootpanel.eventually
+import io.github.cptobvs.lootpanel.instance.DropsOutlooks
 import io.github.cptobvs.lootpanel.instance.Instance
 import io.github.cptobvs.lootpanel.instance.InstanceStatus
 import io.github.cptobvs.lootpanel.instance.InstanceUpdates
@@ -35,6 +36,8 @@ class DropsWatcherTest : IntegrationTest() {
     @Autowired private lateinit var drops: ClaimedDropRepository
 
     @Autowired private lateinit var unlinkedGames: UnlinkedGames
+
+    @Autowired private lateinit var outlooks: DropsOutlooks
 
     @Autowired private lateinit var told: ToldCampaignRepository
 
@@ -77,7 +80,7 @@ class DropsWatcherTest : IntegrationTest() {
         val events = ApplicationEventPublisher { news += (it as UserNotification).notification }
         val clock = Clock.fixed(time, ZoneOffset.UTC)
         val recorder = DropRecorder(drops, events, clock)
-        return DropsWatcher(miner, recorder, unlinkedGames, told, updates, events, clock)
+        return DropsWatcher(miner, recorder, unlinkedGames, outlooks, told, updates, events, clock)
     }
 
     /** With a new watcher, as after a restart of LootPanel. */
@@ -119,6 +122,31 @@ class DropsWatcherTest : IntegrationTest() {
         answers["history"] = """{"entries": [${entry("Hat", now)}]}"""
         watcher.check(bot)
         assertEquals(emptyList(), news)
+    }
+
+    @Test
+    fun `tells when there is nothing to do and what there would be`() {
+        val item = drop("DIRECT_ENTITLEMENT")
+        val others = """${campaign(
+            "c1",
+            "Fable",
+            linked = true,
+            item,
+        )}, ${campaign("c2", "Halo", linked = false, item)},
+            ${campaign("c3", "Portal", linked = false, drop("BADGE"))}"""
+        answers["settings"] = """{"games_to_watch": ["Rust", "Halo"]}"""
+        answers["campaigns"] = """{"campaigns": [$others, ${campaign("c4", "Rust", true, drop("BADGE", true))}]}"""
+        check()
+        get("/instances/${bot.id}", user).andExpect {
+            jsonPath("$.unlinked_games[0]") { value("Halo") }
+            jsonPath("$.drops_outlook.chosen.length()") { value(1) }
+            jsonPath("$.drops_outlook.chosen[0]") { value("Rust") }
+            jsonPath("$.drops_outlook.suggestions.length()") { value(2) }
+            jsonPath("$.drops_outlook.suggestions[0]") { value("Fable") }
+        }
+        answers["campaigns"] = """{"campaigns": [$others, ${campaign("c5", "RUST", true, item)}]}"""
+        check()
+        get("/instances/${bot.id}", user).andExpect { jsonPath("$.drops_outlook") { value(null) } }
     }
 
     @Test

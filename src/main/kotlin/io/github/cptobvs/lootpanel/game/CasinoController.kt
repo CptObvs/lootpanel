@@ -3,12 +3,14 @@ package io.github.cptobvs.lootpanel.game
 import io.github.cptobvs.lootpanel.user.CurrentUser
 import io.swagger.v3.oas.annotations.tags.Tag
 import jakarta.validation.Valid
+import org.springframework.http.HttpStatus
 import org.springframework.security.core.annotation.AuthenticationPrincipal
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.PutMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
+import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
 
 @Tag(name = "Casino")
@@ -18,7 +20,6 @@ class CasinoController(
     private val casino: CasinoService,
     private val blackjack: BlackjackService,
     private val roulette: RouletteService,
-    private val acidMine: AcidMineService,
 ) {
     /** The balance and where it came from. */
     @GetMapping
@@ -36,6 +37,14 @@ class CasinoController(
         @AuthenticationPrincipal user: CurrentUser,
         @Valid @RequestBody request: RouletteRequest,
     ) = roulette.bet(user.id, request)
+
+    /** Everybody at the table sees it for a moment. */
+    @PostMapping("/roulette/reactions")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    fun reactToRoulette(
+        @AuthenticationPrincipal user: CurrentUser,
+        @RequestBody request: ReactionRequest,
+    ) = roulette.react(user.id, request.reaction)
 
     /** The table that all users share, as with roulette. */
     @GetMapping("/blackjack")
@@ -62,26 +71,4 @@ class CasinoController(
     fun doubleBlackjack(
         @AuthenticationPrincipal user: CurrentUser,
     ) = blackjack.double(user.id)
-
-    /** Free coins for those who have hardly any left. */
-    @GetMapping("/acid-mine")
-    fun getAcidMine(
-        @AuthenticationPrincipal user: CurrentUser,
-    ) = acidMine.find(user.id)
-
-    @PostMapping("/acid-mine")
-    fun enterAcidMine(
-        @AuthenticationPrincipal user: CurrentUser,
-    ) = acidMine.enter(user.id)
-
-    @PostMapping("/acid-mine/turn")
-    fun turnStone(
-        @AuthenticationPrincipal user: CurrentUser,
-        @Valid @RequestBody request: AcidStoneRequest,
-    ) = acidMine.turn(user.id, request.stone)
-
-    @PostMapping("/acid-mine/leave")
-    fun leaveAcidMine(
-        @AuthenticationPrincipal user: CurrentUser,
-    ) = acidMine.leave(user.id)
 }

@@ -30,6 +30,10 @@ class LeaderboardController(
     @GetMapping("/shared-games")
     fun getSharedGames() = sharedGames.list()
 
+    /** What the bots of all users have claimed in the last days, with their names. */
+    @GetMapping("/finds")
+    fun getLatestFinds() = sharedGames.latest()
+
     /** Whether others see the user on the leaderboard. */
     @PutMapping("/visibility")
     @ResponseStatus(HttpStatus.NO_CONTENT)

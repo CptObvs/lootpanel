@@ -15,7 +15,7 @@ class SteamModes(private val covers: SteamCovers, builder: RestClient.Builder) {
 
     /** False if Steam does not know the game. Fails with a RestClientException if there is no answer. */
     fun isOnline(title: String): Boolean {
-        val appId = covers.search(title) ?: return false
+        val appId = covers.findId(title) ?: return false
         val answer = http.get().uri("/api/appdetails?filters=basic,categories&appids={id}", appId).retrieve()
             .body<JsonNode>()?.path(appId)
         // This is how Steam answers when it is asked too often.

@@ -43,14 +43,14 @@ Users SHALL be able to play roulette and blackjack for coins against the server,
 - **THEN** nothing is played and nothing is lost
 
 ### Requirement: One roulette table
-All users SHALL play roulette at one table and see the bets of the others. The first bet SHALL start one minute, after which the wheel turns by itself.
+All users SHALL play roulette at one table and see the bets of the others. The first bet SHALL start one minute, after which the numbers roll by themselves.
 
 #### Scenario: Nobody wants to wait
 - **WHEN** everybody who has bet is ready
-- **THEN** the wheel turns at once
+- **THEN** the numbers roll at once
 
 #### Scenario: Changed mind
-- **WHEN** a user takes back the bet before the wheel turns
+- **WHEN** a user takes back the bet before the numbers roll
 - **THEN** the coins are back
 
 ### Requirement: One blackjack table
@@ -96,17 +96,24 @@ Users SHALL be able to buy a badge from a fixed list that stands next to their n
 - **WHEN** 24 hours have passed
 - **THEN** the badge is gone
 
-### Requirement: Acid mine
-Users with fewer than 10 coins SHALL be able to earn some in the acid mine, once every 30 minutes. They turn stones over and leave when they like. Acid ends the visit and halves the loot. Every visit SHALL bring at least 5 coins.
+### Requirement: Keys linked to their game
+Whoever types in a key SHALL be able to search for the game at Steam and GOG and choose it. The shop SHALL then show its picture, its store and a link to its page. Any other name SHALL be possible without a link. Only pages of games at these stores can be linked.
 
-#### Scenario: Everything is lost
-- **WHEN** a user has no coins left
-- **THEN** the casino offers the acid mine
+#### Scenario: A game is chosen
+- **WHEN** a user types “warbreeds” and chooses the game at GOG
+- **THEN** the shop links the key to that page
 
-#### Scenario: Acid
-- **WHEN** a user turns over a stone with acid
-- **THEN** half of the loot remains, but at least 5 coins
+#### Scenario: Another link
+- **WHEN** a request contains any other address
+- **THEN** it is refused
 
-#### Scenario: Enough coins
-- **WHEN** a user has 10 coins or more
-- **THEN** the acid mine stays closed
+#### Scenario: A store does not answer
+- **WHEN** the search fails
+- **THEN** the key can be offered without a link
+
+### Requirement: Reactions at the roulette table
+While the numbers roll, users SHALL be able to show the others one of a few pictures. Nothing of it is saved.
+
+#### Scenario: A heart
+- **WHEN** a user sends a heart
+- **THEN** everybody at the table sees it with their name for a moment

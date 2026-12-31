@@ -85,6 +85,8 @@ data class InstanceResponse(
     val needsLogin: Boolean,
     /** Games that a Twitch drops miner should watch, but whose account is not linked to Twitch. */
     val unlinkedGames: List<String>,
+    /** Null as long as a Twitch drops miner has something to collect, and for other types of bots. */
+    val dropsOutlook: DropsOutlook?,
     val streamers: List<String>,
     /** Null for other types of bots, as are the settings, and until a running one has told it. */
     val steamState: SteamState?,

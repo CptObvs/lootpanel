@@ -885,6 +885,29 @@ class InstanceTest : IntegrationTest() {
     }
 
     @Test
+    fun `leaves out missed games and names codes for games that the user already has`() {
+        val bot = createGamesBot()
+        val now = LocalDateTime.now(ZoneOffset.UTC).toString().replace('T', ' ')
+        saveGames(
+            bot,
+            "'epic', 'me', 'Star Ferry', 'claimed', '2020-01-05 12:00:00', NULL, NULL, NULL",
+            "'prime', 'me', 'STAR FERRY', 'claimed', '2020-01-04 12:00:00', NULL, 'ABC', NULL",
+            "'prime', 'me', '星', 'claimed', '2020-01-03 12:00:00', NULL, 'DEF', NULL",
+            "'epic', 'me', '月', 'claimed', '2020-01-02 12:00:00', NULL, NULL, NULL",
+            "'epic', 'me', 'Long over', 'failed', '2020-01-01 12:00:00', NULL, NULL, NULL",
+            "'epic', 'me', 'Unknown', 'failed', '$now', NULL, NULL, NULL",
+            "'epic', 'me', 'Next try', 'failed', '$now', NULL, NULL, NULL",
+        )
+        get("/instances/${bot.id}/games", user).andExpect {
+            jsonPath("$.games.length()") { value(5) }
+            jsonPath("$.games[0].title") { value("Next try") }
+            jsonPath("$.games[1].owned_at") { value(null) }
+            jsonPath("$.games[2].owned_at") { value("epic") }
+            jsonPath("$.games[3].owned_at") { value(null) }
+        }
+    }
+
+    @Test
     fun `compares what the bots of all users have collected`() {
         createUser("bob")
         val games = "'gog', 'me', 'Old Game', 'claimed', '2020-01-01 12:00:00', NULL, NULL, NULL"

@@ -8,6 +8,22 @@ How single changes were built is in the `design.md` files in [`openspec/changes/
 
 ## Built
 
+### 1.8.0
+
+| What | Why |
+|---|---|
+| Gold Rush in six worlds with bosses, everybody starts again | Wish of the owner: always the same chests were boring. Only the owner had played so far. |
+| No story in Gold Rush | Built and removed again. The owner: nobody reads it, the game explains itself. |
+| Moving on raises the coins by the hour, with the logarithm of the stars | Wish of the owner: people bet 100 and more. Every star counts, but nobody gets rich by moving on all day. |
+| Coins for drops and bosses, with a limit for each day | Playing pays off more than waiting, but a program that clicks does not. |
+| Acid mine removed, its theme is a world of Gold Rush | A misunderstanding, the owner did not want another game. |
+| Roulette is a strip again, without a wheel | The owner likes it better, and it stays in sight on a phone. |
+| Reactions at the roulette table, three fixed pictures | Something to do while waiting, without texts that somebody has to moderate. |
+| Keys are linked to their game by a search at Steam and GOG | Sellers do not have to look for the page. The server asks, so browsers do not contact the stores. |
+| No search at Epic | Its only search is a page behind a captcha. |
+| Only pages of games can be linked in the shop | Everybody sees the links, so nobody can send others to another site. |
+| Games that failed more than two weeks ago are left out | The bot tries again as long as a game is free. Nobody can claim them any more. |
+
 ### 1.7.0
 
 | What | Why |
@@ -95,6 +111,9 @@ How single changes were built is in the `design.md` files in [`openspec/changes/
 
 | What | What is missing |
 |---|---|
+| Rescue watch streaks with the points bot that only runs while live | Check with a real account whether a short start in time is enough. |
+| Hint when Twitch itself has an outage | A source that is reliable, otherwise bots get blamed or excused wrongly. |
+| Activate Steam keys and codes for GOG with the connected account | A wrong try can block an account for a while. Try with real keys first. |
 | Kick miner 2 | Login, addresses and files differ from 1.x. Check with a real account first. |
 | Alert for drops of the own games without a bot | Twitch only shows campaigns after a login. Possible for Kick. |
 | Steam points shop: free stickers and avatars ([FreePointsShop](https://github.com/DevSplash/FreePointsShop)) | The Steam bot has to prove itself first. A plugin has to fit the version of ArchiSteamFarm. |

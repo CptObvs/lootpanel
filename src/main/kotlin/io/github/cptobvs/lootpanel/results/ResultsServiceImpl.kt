@@ -1,10 +1,12 @@
 package io.github.cptobvs.lootpanel.results
 
 import io.github.cptobvs.lootpanel.bot.BotType
+import io.github.cptobvs.lootpanel.bot.GameStore
 import io.github.cptobvs.lootpanel.common.NotFoundException
 import io.github.cptobvs.lootpanel.config.AppProperties
 import io.github.cptobvs.lootpanel.cover.CoverRequest
 import io.github.cptobvs.lootpanel.cover.CoverService
+import io.github.cptobvs.lootpanel.cover.simplified
 import io.github.cptobvs.lootpanel.instance.InstanceService
 import io.github.cptobvs.lootpanel.instance.InstanceStatus
 import io.github.cptobvs.lootpanel.instance.MissingStreamers
@@ -92,9 +94,22 @@ class ResultsServiceImpl(
     override fun freeGames(instanceId: String, user: CurrentUser): FreeGamesResponse {
         val result = readGames(instanceId, user)
         val redeemed = redeemedCodes.findAll(instanceId)
+        // A game with a code only belongs to the user once the code is redeemed.
+        val owned = result.games.filter { it.state != GameState.OPEN && (it.code == null || it.code in redeemed) }
+            .groupBy { it.title.simplified() }
         return result.copy(
-            games = result.games.map { it.copy(coverUrl = coverUrl(it), redeemed = it.code in redeemed) },
+            games = result.games.map {
+                it.copy(coverUrl = coverUrl(it), redeemed = it.code in redeemed, ownedAt = ownedAt(it, owned))
+            },
         )
+    }
+
+    /** The names of the same game differ between stores. */
+    private fun ownedAt(game: FreeGame, owned: Map<String, List<FreeGame>>): GameStore? {
+        val title = game.title.simplified()
+        // Nothing is left of titles in other scripts.
+        if (game.code == null || title.isEmpty()) return null
+        return owned[title]?.find { it.store != game.store }?.store
     }
 
     override fun markCode(instanceId: String, request: RedeemedCodeRequest, user: CurrentUser) {

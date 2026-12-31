@@ -57,5 +57,10 @@ class LiveEventTest : IntegrationTest() {
 
         post("/chat", owner, """{"message": "Hi"}""").andExpect { status { isCreated() } }
         eventually { assertContains(strangerEvents.contentAsString, "event: chat_message\ndata: {") }
+
+        fun react() = post("/casino/roulette/reactions", owner, """{"reaction": "heart"}""")
+        repeat(12) { react().andExpect { status { isNoContent() } } }
+        react().andExpect { status { isTooManyRequests() } }
+        eventually { assertContains(strangerEvents.contentAsString, "event: roulette_reaction\ndata: {") }
     }
 }

@@ -13,6 +13,9 @@ interface MineService {
 
     fun catchDrop(userId: String): MineResponse
 
+    /** All helpers join in for the next hits. */
+    fun startSteam(userId: String): MineResponse
+
     /** From the shop. Fails without helpers, because it is worth as much as their work. */
     fun buyVein(userId: String, price: Long): MineResponse
 

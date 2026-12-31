@@ -50,7 +50,7 @@ In `src/main/kotlin`, by feature:
 | `giveaway`, `cover` | List of all giveaways, images of games |
 | `leaderboard` | Leaderboard, experience, daily chest, “Play together” (`SharedGamesService`) |
 | `coin`, `shop`, `chat` | Coins (`CoinEarnings`), shop, chat |
-| `game` | Casino: rules in `Roulette`, `Blackjack` and `AcidMine`, the shared rounds in the services |
+| `game` | Casino: rules in `Roulette` and `Blackjack`, the shared rounds in the services |
 | `mine` | Gold Rush: rules in `Mine`, shared shaft in `SharedShaft` |
 | `event`, `notification` | Live updates for the web app (SSE), Web Push and Discord |
 | `backup`, `update`, `check`, `system`, `storage`, `log`, `ipguard`, `settings` | Admin area |

@@ -7,6 +7,9 @@ import io.github.cptobvs.lootpanel.common.BadRequestException
 import io.github.cptobvs.lootpanel.common.ConflictException
 import io.github.cptobvs.lootpanel.common.ForbiddenException
 import io.github.cptobvs.lootpanel.common.NotFoundException
+import io.github.cptobvs.lootpanel.cover.CoverRequest
+import io.github.cptobvs.lootpanel.cover.CoverService
+import io.github.cptobvs.lootpanel.cover.storeOfPage
 import io.github.cptobvs.lootpanel.instance.InstanceService
 import io.github.cptobvs.lootpanel.leaderboard.LootChanged
 import io.github.cptobvs.lootpanel.mine.MineService
@@ -41,6 +44,7 @@ class ShopServiceImpl(
     private val redeemedCodes: RedeemedCodeRepository,
     private val mine: MineService,
     private val chat: ChatService,
+    private val covers: CoverService,
     private val events: ApplicationEventPublisher,
     private val clock: Clock,
 ) : ShopService {
@@ -102,7 +106,7 @@ class ShopServiceImpl(
     @Transactional
     override fun offer(userId: String, request: OfferRequest): RewardResponse {
         val seller = lockSeller(userId)
-        val id = store(request.title, request.note, request.price, listOf(request.content), userId)
+        val id = store(request.title, request.note, request.price, listOf(request.content), userId, url = request.url)
         events.publishEvent(StaffNotification(Permission.MANAGE_SERVER, OfferMade(seller.username, request.title)))
         return shop.findReward(id)!!.toResponse(userId)
     }
@@ -223,7 +227,7 @@ class ShopServiceImpl(
 
     @Transactional
     override fun add(request: RewardRequest) {
-        val _ = store(request.title, request.note, request.price, request.items, sellerId = null)
+        val _ = store(request.title, request.note, request.price, request.items, sellerId = null, url = request.url)
     }
 
     @Transactional
@@ -262,7 +266,9 @@ class ShopServiceImpl(
         items: List<String>,
         sellerId: String?,
         approved: Boolean = sellerId == null,
+        url: String? = null,
     ): String {
+        if (url != null && storeOfPage(url) == null) throw BadRequestException("This is not the page of a game")
         val id = UUID.randomUUID().toString()
         shop.add(
             Reward(
@@ -274,6 +280,7 @@ class ShopServiceImpl(
                 sellerName = null,
                 approved = approved,
                 stock = items.size,
+                url = url,
                 createdAt = clock.instant(),
             ),
         )
@@ -281,16 +288,22 @@ class ShopServiceImpl(
         return id
     }
 
-    private fun Reward.toResponse(userId: String?) = RewardResponse(
-        id = id,
-        title = title,
-        note = note,
-        price = price,
-        seller = sellerName,
-        mine = userId != null && sellerId == userId,
-        approved = approved,
-        stock = stock,
-    )
+    private fun Reward.toResponse(userId: String?): RewardResponse {
+        val store = url?.let(::storeOfPage)
+        return RewardResponse(
+            id = id,
+            title = title,
+            note = note,
+            price = price,
+            seller = sellerName,
+            mine = userId != null && sellerId == userId,
+            approved = approved,
+            stock = stock,
+            url = url,
+            store = store,
+            coverUrl = store?.let { covers.pathFor(CoverRequest(it, title, url)) },
+        )
+    }
 
     private fun StoredPurchase.toResponse() = PurchaseResponse(id, title, content, price, refunded, boughtAt)
 

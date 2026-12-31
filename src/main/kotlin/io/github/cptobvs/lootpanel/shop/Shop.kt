@@ -1,6 +1,7 @@
 package io.github.cptobvs.lootpanel.shop
 
 import com.fasterxml.jackson.annotation.JsonValue
+import io.github.cptobvs.lootpanel.bot.GameStore
 import io.github.cptobvs.lootpanel.common.NamedValue
 import io.github.cptobvs.lootpanel.user.Flair
 import io.github.cptobvs.lootpanel.user.NameColor
@@ -13,6 +14,7 @@ import java.time.Instant
 
 const val MAX_TITLE = 100
 private const val MAX_NOTE = 300
+private const val MAX_URL = 300
 private const val MAX_CONTENT = 500
 private const val MAX_ITEMS = 200
 private const val MAX_PRICE = 1_000_000L
@@ -40,6 +42,7 @@ enum class ShopExtra(
  * @property sellerId the user who offers it, null for the admins
  * @property approved whether an admin has let the offer of a user into the shop
  * @property stock how many are left
+ * @property url the page of the game, if it was chosen from a search
  */
 data class Reward(
     val id: String,
@@ -50,6 +53,7 @@ data class Reward(
     val sellerName: String?,
     val approved: Boolean,
     val stock: Int,
+    val url: String?,
     val createdAt: Instant,
 )
 
@@ -65,7 +69,10 @@ data class StoredPurchase(
     val boughtAt: Instant,
 )
 
-/** @property seller null for the admins */
+/**
+ * @property seller null for the admins
+ * @property store where [url] leads
+ */
 data class RewardResponse(
     val id: String,
     val title: String,
@@ -75,6 +82,9 @@ data class RewardResponse(
     val mine: Boolean,
     val approved: Boolean,
     val stock: Int,
+    val url: String?,
+    val store: GameStore?,
+    val coverUrl: String?,
 )
 
 /** @property content the key or whatever the buyer gets */
@@ -134,6 +144,8 @@ data class RewardRequest(
         @Size(max = MAX_CONTENT)
         String,
     >,
+    /** The page of a game from the search. */
+    @field:Size(max = MAX_URL) val url: String? = null,
 )
 
 data class OfferRequest(
@@ -141,6 +153,8 @@ data class OfferRequest(
     @field:Size(max = MAX_NOTE) val note: String,
     @field:Min(0) @field:Max(MAX_PRICE) val price: Long,
     @field:NotBlank @field:Size(max = MAX_CONTENT) val content: String,
+    /** The page of a game from the search. */
+    @field:Size(max = MAX_URL) val url: String? = null,
 )
 
 data class RestockRequest(

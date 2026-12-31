@@ -34,7 +34,7 @@ class MineTest : IntegrationTest() {
     private fun put(change: MineState.() -> MineState) {
         val now = Instant.now()
         dig(0).andExpect { status { isOk() } }
-        val state = MineState(now, now, now + Duration.ofHours(1)).change()
+        val state = MineState(now, now, now + Duration.ofHours(1), now, now).change()
         mines.save(alice.id, json.writeValueAsString(state), state.depth)
     }
 
@@ -44,21 +44,21 @@ class MineTest : IntegrationTest() {
         dig(20).andExpect {
             status { isOk() }
             jsonPath("$.depth") { value(2) }
-            jsonPath("$.coins_per_hour") { value(3) }
+            jsonPath("$.coins_per_hour") { value(4) }
             jsonPath("$.combo_hits") { value(0) }
         }
         assertEquals(0, coins.balance(alice.id))
         val hourAgo = Instant.now() - Duration.ofHours(1)
         put { copy(helpers = mapOf(MineHelper.DRAGON to 50), settledAt = hourAgo, coinsAt = hourAgo) }
         dig(0).andExpect {
-            jsonPath("$.stats.chests") { exists() }
-            jsonPath("$.away.coins") { value(3) }
+            jsonPath("$.stats.bosses") { value(3) }
+            jsonPath("$.away.coins") { value(4) }
             jsonPath("$.best[0].username") { value("alice") }
         }
-        // 50 dragons also reach the rewards for chests 10 and 30.
-        assertEquals(403, coins.balance(alice.id))
+        // 50 dragons also beat bosses for 10 each and reach the rewards at 10 and 30.
+        assertEquals(434, coins.balance(alice.id))
         dig(0)
-        assertEquals(403, coins.balance(alice.id))
+        assertEquals(434, coins.balance(alice.id))
         get("/shop", alice).andExpect {
             jsonPath("$.flairs[?(@.flair == 'pickaxe')].owned") { value(true) }
             jsonPath("$.flairs[?(@.flair == 'ufo')].owned") { value(false) }
@@ -69,18 +69,16 @@ class MineTest : IntegrationTest() {
     }
 
     @Test
-    fun `pays for the depth of mines from before the skill tree`() {
-        dig(0)
-        val now = Instant.now()
-        val old = """{"settled_at": "$now", "dug_at": "$now", "drop_at": "$now", "stars": 22, "perks": {"combo": 5}}"""
-        mines.save(alice.id, old, 21)
-        repeat(2) {
-            dig(0).andExpect {
-                jsonPath("$.record") { value(20) }
-                jsonPath("$.stars") { value(3) } // for two vaults
-            }
+    fun `starts full steam once in a while`() {
+        post("/mine/steam", alice).andExpect { status { isConflict() } }
+        put { copy(helpers = mapOf(MineHelper.MOLE to 10), dugAt = Instant.now() - Duration.ofMinutes(1)) }
+        post("/mine/steam", alice).andExpect {
+            status { isOk() }
+            jsonPath("$.steam.hits") { value(50) }
+            jsonPath("$.steam.gold") { value(24.0) }
         }
-        assertEquals(100, coins.balance(alice.id))
+        post("/mine/steam", alice).andExpect { status { isConflict() } }
+        dig(20).andExpect { jsonPath("$.steam.hits") { value(30) } }
     }
 
     @Test
@@ -108,6 +106,7 @@ class MineTest : IntegrationTest() {
         put { copy(dropAt = Instant.now()) }
         val answer = post("/mine/drop", alice).andExpect { status { isOk() } }.andReturn().response.contentAsString
         assertEquals(25.0, JsonPath.read(answer, "$.gold"))
+        assertEquals(10, coins.balance(alice.id))
         assertTrue(JsonPath.read<Double>(answer, "$.drop_in_seconds") > 60)
         post("/mine/drop", alice).andExpect { status { isConflict() } }
         put { copy(dropAt = Instant.now() - Duration.ofMinutes(1)) }
@@ -145,7 +144,7 @@ class MineTest : IntegrationTest() {
             jsonPath("$.shared.finished") { value(0) }
             jsonPath("$.coins") { value(65) }
         }
-        // A chest is a metre, too.
+        // Everything that breaks is a metre, too.
         put { copy(dugAt = Instant.now() - Duration.ofMinutes(1)) }
         dig(20).andExpect { jsonPath("$.shared.metres") { value(11) } }
     }
@@ -153,7 +152,7 @@ class MineTest : IntegrationTest() {
     @Test
     fun `moves on with stars and buys perks`() {
         post("/mine/move-on", alice).andExpect { status { isConflict() } }
-        put { copy(depth = 27, record = 26) }
+        put { copy(depth = 23, record = 22) }
         post("/mine/move-on", alice).andExpect {
             jsonPath("$.depth") { value(1) }
             jsonPath("$.stars") { value(4) }
@@ -164,7 +163,7 @@ class MineTest : IntegrationTest() {
         dig(0).andExpect {
             jsonPath("$.stars") { value(1) }
             jsonPath("$.stars_earned") { value(4) }
-            jsonPath("$.best[0].depth") { value(27) }
+            jsonPath("$.best[0].depth") { value(23) }
         }
     }
 }

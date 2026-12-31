@@ -58,6 +58,14 @@ class MineServiceImpl(
     }
 
     @Transactional
+    override fun startSteam(userId: String) = change(userId) { state, _ ->
+        val now = clock.instant()
+        if (state.helpers.isEmpty()) throw ConflictException("Hire a helper in the mine first")
+        if (state.steamAt > now) throw ConflictException("There is no full steam yet")
+        state.copy(steam = Mine.steamHits(state), steamAt = now + Mine.STEAM_PAUSE)
+    }
+
+    @Transactional
     override fun buyVein(userId: String, price: Long) = change(userId) { state, bots ->
         val gold = Mine.veinGold(state, bots)
         if (gold == 0.0) throw ConflictException("Hire a helper in the mine first")
@@ -88,29 +96,34 @@ class MineServiceImpl(
         val before = json.readValue<MineState>(
             mines.findLocked(userId) {
                 val start = clock.instant()
-                json.writeValueAsString(MineState(start, start, start).let { it.copy(dropAt = nextDrop(it, start)) })
+                json.writeValueAsString(
+                    MineState(start, start, start, start, start).let {
+                        it.copy(dropAt = nextDrop(it, start))
+                    },
+                )
             },
         )
         // Only now, because another change may have been first.
         val now = clock.instant()
         val finished = shaft.collect(userId)
         coins.add(userId, CoinSource.SHARED, finished * SharedShaft.COINS)
-        // States from before 1.6.0 do not know their record.
-        val rewarded = Mine.reach(before, mines.bestDepth(userId) - 1)
-            .let { it.copy(stars = it.stars + finished * SharedShaft.STARS) }
+        val rewarded = before.copy(stars = before.stars + finished * SharedShaft.STARS)
         val (paid, newCoins) = Mine.collectCoins(rewarded, now)
         coins.add(userId, CoinSource.MINE, newCoins)
         val settled = Mine.settle(paid, now, bots).let {
-            if (now > it.dropAt + Mine.DROP_STAYS) it.copy(dropAt = nextDrop(it, now)) else it
+            if (now > it.dropAt + Mine.DROP_STAYS) missDrop(it, now, bots) else it
         }
-        val after = change(settled, bots)
+        val changed = change(settled, bots)
+        val finds = changed.stats.bosses - before.stats.bosses + changed.stats.drops - settled.stats.drops
+        val (after, foundCoins) = Mine.find(changed, finds, coins.today())
+        coins.add(userId, CoinSource.MINE_FIND, foundCoins)
         // A new mine starts at the top again.
         val opened = settled.depth - before.depth + (after.depth - settled.depth).coerceAtLeast(0)
-        MineReward.entries.filter { it.chest in before.record + 1..after.record }.forEach { give(userId, it) }
+        MineReward.entries.filter { it.depth in before.record + 1..after.record }.forEach { give(userId, it) }
         mines.save(userId, json.writeValueAsString(after), maxOf(settled.depth, after.depth))
         if (forAll > 0) coins.spend(userId, CoinSource.SHARED_HELP, forAll)
         shaft.dig(userId, opened + forAll)
-        val away = AwayResponse(settled.gold - before.gold, settled.depth - before.depth, newCoins)
+        val away = AwayResponse(settled.gold - before.gold, newCoins)
             .takeIf { Duration.between(before.settledAt, now) >= AWAY && (it.gold > 0 || it.coins > 0) }
         return response(userId, after, bots, away, now, shared(userId, finished))
     }
@@ -120,6 +133,16 @@ class MineServiceImpl(
         repeat(reward.shields) { shop.addShield(userId, most = Int.MAX_VALUE) }
         reward.flair?.let { shop.addFlair(userId, it) }
         reward.nameColor?.let { shop.addNameColor(userId, it) }
+    }
+
+    /** Somebody else may catch it, but without coins. After a long break it is still only one. */
+    private fun missDrop(state: MineState, now: Instant, bots: Int): MineState {
+        val gold = if (state.level(MinePerk.CATCHER) > 0) Mine.dropGold(state, bots) else 0.0
+        return state.copy(
+            gold = state.gold + gold,
+            dropAt = nextDrop(state, now),
+            stats = state.stats.copy(gold = state.stats.gold + gold),
+        )
     }
 
     private fun nextDrop(state: MineState, now: Instant) = now.plusSeconds(Mine.dropPause(state))
@@ -153,9 +176,9 @@ class MineServiceImpl(
             hitPower = Mine.hitPower(state, bots),
             depth = state.depth,
             progress = state.progress,
-            chests = List(CHESTS_AHEAD) {
+            targets = List(TARGETS_AHEAD) {
                 val depth = state.depth + it
-                MineChestResponse(Mine.hardness(depth), Mine.chestGold(state, depth), Mine.isVault(depth))
+                MineTargetResponse(Mine.hardness(depth), Mine.loot(depth), Mine.isBoss(depth))
             },
             critical = Mine.critical(state),
             combo = combo,
@@ -177,6 +200,14 @@ class MineServiceImpl(
             starsEarned = state.stars,
             starsNow = Mine.starsNow(state),
             exitDepth = Mine.EXIT_DEPTH,
+            starsToNextCoin = Mine.starsToNextCoin(state.stars),
+            coinsAfterMove = Mine.coinsPerHour(state.copy(stars = state.stars + Mine.starsNow(state))),
+            steam = MineSteam(
+                hits = state.steam,
+                most = Mine.steamHits(state),
+                gold = Mine.steamGold(state, bots),
+                inSeconds = Duration.between(now, state.steamAt).toMillis() / 1000.0,
+            ),
             perks = MinePerk.entries.map {
                 PerkResponse(
                     perk = it,
@@ -188,7 +219,7 @@ class MineServiceImpl(
                 )
             },
             record = state.record,
-            rewards = MineReward.entries.map { MineRewardResponse(it, it.chest, it.coins) },
+            rewards = MineReward.entries.map { MineRewardResponse(it, it.depth, it.coins) },
             stats = state.stats,
             factors = MineFactors(
                 stars = Mine.starFactor(state),
@@ -198,6 +229,13 @@ class MineServiceImpl(
             bots = bots,
             coins = coins.balance(userId),
             coinsPerHour = Mine.coinsPerHour(state),
+            coinParts = MineCoinParts(
+                base = Mine.COINS_PER_HOUR,
+                stars = Mine.coinsForStars(state.stars),
+                raise = state.level(MinePerk.RAISE),
+            ),
+            coinsWaitHours = Mine.coinsWait(state).toHours().toInt(),
+            finds = MineFinds(Mine.FIND_COINS, Mine.findsLeft(state, coins.today()), Mine.findLimit(state)),
             away = away,
             best = mines.findBest(userId, SHOWN_SCORES),
             shared = shared,
@@ -206,7 +244,7 @@ class MineServiceImpl(
 
     private companion object {
         const val SHOWN_SCORES = 5
-        const val CHESTS_AHEAD = 30
+        const val TARGETS_AHEAD = 30
 
         /** Shorter breaks are not worth a message. */
         val AWAY: Duration = Duration.ofMinutes(5)

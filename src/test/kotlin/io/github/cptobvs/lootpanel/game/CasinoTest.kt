@@ -18,6 +18,7 @@ import io.github.cptobvs.lootpanel.notification.UserNotification
 import io.github.cptobvs.lootpanel.user.User
 import io.github.cptobvs.lootpanel.user.UserRole
 import org.hamcrest.Matchers.greaterThan
+import org.hamcrest.Matchers.startsWith
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
@@ -250,7 +251,7 @@ class CasinoTest : IntegrationTest() {
         assertEquals(START, coins.balance(bob.id))
 
         val now = Instant.now()
-        val state = json.writeValueAsString(MineState(now, now, now, perks = mapOf(MinePerk.PARTNER to 2)))
+        val state = json.writeValueAsString(MineState(now, now, now, now, now, perks = mapOf(MinePerk.PARTNER to 2)))
         jdbc.sql("INSERT INTO mines (user_id, state, best_depth) VALUES (?, ?, 1)").params(alice.id, state).update()
         earnings.payHour()
         assertEquals(START + 7, coins.balance(alice.id))
@@ -347,6 +348,28 @@ class CasinoTest : IntegrationTest() {
         assertEquals(START + 120, coins.balance(alice.id))
         assertEquals(START - 120, coins.balance(bob.id))
         eventually { assertContains(discord.messages.joinToString(), "Star Ferry") }
+    }
+
+    @Test
+    fun `a key can be linked to the page of its game`() {
+        fun offer(url: String) = post(
+            "/shop/offers",
+            alice,
+            """{"title": "Star Ferry", "note": "", "price": 1, "content": "KEY", "url": "$url"}""",
+        )
+        listOf(
+            "https://evil.example/app/1",
+            "https://store.steampowered.com/app/1?next=https://evil.example",
+            "javascript:alert(1)",
+        ).forEach { offer(it).andExpect { status { isBadRequest() } } }
+        offer("https://www.gog.com/game/star_ferry").andExpect {
+            status { isCreated() }
+            jsonPath("$.store") { value("gog") }
+            jsonPath("$.url") { value("https://www.gog.com/game/star_ferry") }
+            jsonPath("$.cover_url") { value(startsWith("/covers/")) }
+        }
+        get("/games/search?text=a", alice).andExpect { status { isBadRequest() } }
+        get("/games/search?text=star", null).andExpect { status { isUnauthorized() } }
     }
 
     @Test

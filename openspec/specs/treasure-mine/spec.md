@@ -7,7 +7,7 @@
 ## Requirements
 
 ### Requirement: Dig for treasure
-Users SHALL open chests by hitting them, buy tools and helpers for gold, and dig deeper. The server SHALL count and limit the hits.
+Users SHALL break things by hitting them, buy tools and helpers for gold, and dig deeper through six worlds, which then start again and get harder. The server SHALL count and limit the hits.
 
 #### Scenario: Away
 - **WHEN** a user comes back after some hours
@@ -17,48 +17,62 @@ Users SHALL open chests by hitting them, buy tools and helpers for gold, and dig
 - **WHEN** a user has running bots
 - **THEN** the helpers are faster, for up to five bots
 
-### Requirement: Coins by the hour
-The mine SHALL bring 3 coins an hour, and 1 more for each vault that the user has ever opened. They SHALL wait for the user for up to 24 hours. The gold of the mine SHALL NOT be exchangeable for coins.
-
-#### Scenario: Two vaults
-- **WHEN** a user has opened the vaults 10 and 20
-- **THEN** the mine brings 5 coins an hour, also after moving on
-
-#### Scenario: Away for days
-- **WHEN** a user comes back after three days
-- **THEN** they get the coins of 24 hours
-
 ### Requirement: Playable without a connection
 Without a connection, users SHALL be able to go on digging. Hits and helpers SHALL count once the connection is back, within the usual limits. Buying needs a connection.
 
 #### Scenario: In a tunnel
-- **WHEN** a user hits chests without a connection and it comes back
+- **WHEN** a user digs without a connection and it comes back
 - **THEN** the server counts the hits of the last hour
 
 ### Requirement: Move on
-From chest 25 on, users SHALL be able to start over in a new mine for stars, which buy lasting improvements.
+Behind the second boss, users SHALL be able to start over in a new mine for stars, which buy lasting improvements. They SHALL see before how many stars and coins an hour it brings.
 
 #### Scenario: A new mine
 - **WHEN** a user confirms to move on
 - **THEN** gold, tools and helpers are gone, and stars and improvements stay
 
 ### Requirement: Skill tree
-Stars SHALL buy skills in four branches, each of which opens the next one. Skills SHALL stay in every later mine.
+Stars SHALL buy skills in five branches, each of which opens the next one. Skills SHALL stay in every later mine.
 
 #### Scenario: A locked skill
 - **WHEN** the skill before it is missing
 - **THEN** it cannot be bought and says what it needs
 
-### Requirement: Vaults and rewards
-Every tenth chest SHALL be a vault that brings stars the first time. Some chests SHALL give a reward outside of the game once, some of which cannot be bought.
-
-#### Scenario: The same chest again
-- **WHEN** a user reaches a rewarded chest in a later mine
-- **THEN** the reward is not given again
-
 ### Requirement: Shared shaft
-All users SHALL dig one shaft together. Every opened chest counts one metre, as does every coin given. Everybody who has helped with a finished layer SHALL get coins and a star.
+All users SHALL dig one shaft together. Everything broken counts one metre, as does every coin given. Everybody who has helped with a finished layer SHALL get coins and a star.
 
 #### Scenario: A layer is finished
 - **WHEN** a helper opens the game after the layer was finished
 - **THEN** they get their reward once
+
+### Requirement: Bosses and rewards
+Every tenth depth SHALL have a boss that brings stars the first time. Some depths SHALL give a reward outside of the game once, some of which cannot be bought.
+
+#### Scenario: The same depth again
+- **WHEN** a user reaches a rewarded depth in a later mine
+- **THEN** the reward is not given again
+
+### Requirement: Coins for finds
+Every caught drop and every boss SHALL bring 10 coins, up to 100 a day. A skill raises the limit.
+
+#### Scenario: Enough for today
+- **WHEN** the limit is reached
+- **THEN** drops and bosses still bring gold and stars, but no coins until the next day
+
+### Requirement: Full steam
+Every ten minutes, users with helpers SHALL be able to let them join in for some hits. A boss that falls makes it ready at once.
+
+#### Scenario: Full steam
+- **WHEN** a user starts it and hits
+- **THEN** each of the next 50 hits also brings what the helpers do in some seconds
+
+### Requirement: Coins that grow with the stars
+The mine SHALL bring 4 coins an hour, and 3 more each time the stars a user has ever earned have about doubled. They SHALL wait for the user for up to 24 hours. The gold of the mine SHALL NOT be exchangeable for coins.
+
+#### Scenario: Moving on
+- **WHEN** a user moves on and gets stars
+- **THEN** the mine brings more coins an hour from then on, also after the stars are spent
+
+#### Scenario: Away for days
+- **WHEN** a user comes back after three days
+- **THEN** they get the coins of 24 hours

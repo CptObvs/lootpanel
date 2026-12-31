@@ -33,23 +33,31 @@ class EpicCovers(private val offers: EpicOffers) : CoverSource {
 
 @Component
 @Order(2)
-class GogCovers(builder: RestClient.Builder) : CoverSource {
+class GogCovers(builder: RestClient.Builder) : CoverSource, SearchableStore {
     private val http = builder.baseUrl("https://catalog.gog.com").build()
 
     override fun find(game: CoverRequest): String? {
         if (game.store != GameStore.GOG) return null
-        return http.get().uri("/v1/catalog?limit=10&query=like:{title}", game.title).retrieve().body<Catalog>()
-            ?.products.orEmpty()
-            .find { it.title.isSameTitle(game.title) }
+        return products(game.title).find { it.title.isSameTitle(game.title) }
             ?.coverHorizontal
             ?.replace(FILE_EXTENSION, SMALL_FORMAT)
     }
+
+    override fun search(text: String) = products(text).mapNotNull {
+        // Without the language, GOG takes that of the visitor.
+        it.storeLink?.let { url -> StoreGame(GameStore.GOG, it.title, url.replace("/en/game/", "/game/")) }
+    }
+
+    private fun products(text: String): List<Product> =
+        http.get().uri("/v1/catalog?limit=10&query=like:{text}", text).retrieve().body<Catalog>()
+            ?.products.orEmpty()
 
     private data class Catalog(val products: List<Product>?)
 
     private data class Product(
         val title: String,
         @param:JsonProperty("coverHorizontal") val coverHorizontal: String?,
+        @param:JsonProperty("storeLink") val storeLink: String?,
     )
 
     private companion object {
@@ -62,21 +70,27 @@ class GogCovers(builder: RestClient.Builder) : CoverSource {
 /** Has nearly all games, also those that were claimed elsewhere. */
 @Component
 @Order(3)
-class SteamCovers(builder: RestClient.Builder) : CoverSource {
+class SteamCovers(builder: RestClient.Builder) : CoverSource, SearchableStore {
     private val http = builder.baseUrl("https://store.steampowered.com").build()
 
     override fun find(game: CoverRequest): String? {
-        val appId = game.url?.let(STEAM_URL::find)?.groupValues?.get(1) ?: search(game.title) ?: return null
+        val appId = game.url?.let(STEAM_URL::find)?.groupValues?.get(1) ?: findId(game.title) ?: return null
         val details = http.get().uri("/api/appdetails?filters=basic&appids={id}", appId).retrieve()
             .body<Map<String, App>>()
         return details?.get(appId)?.data?.headerImage
     }
 
     /** The id of the game with this title. Null if Steam does not have it. */
-    fun search(title: String): String? {
-        val answer = http.get().uri("/api/storesearch/?l=english&cc=US&term={title}", title.withoutEdition()).retrieve()
+    fun findId(title: String): String? = items(title.withoutEdition()).find { it.name.isSameTitle(title) }?.id
+
+    override fun search(text: String) = items(text).map {
+        StoreGame(GameStore.STEAM, it.name, "https://store.steampowered.com/app/${it.id}")
+    }
+
+    private fun items(text: String): List<Item> {
+        val answer = http.get().uri("/api/storesearch/?l=english&cc=US&term={text}", text).retrieve()
             .body<SearchResult>() ?: throw RestClientException("Steam does not answer the search")
-        return answer.items.orEmpty().find { it.name.isSameTitle(title) }?.id
+        return answer.items.orEmpty()
     }
 
     private data class SearchResult(val items: List<Item>?)

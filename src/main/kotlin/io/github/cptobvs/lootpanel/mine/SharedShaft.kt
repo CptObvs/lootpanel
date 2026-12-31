@@ -13,7 +13,7 @@ data class ShaftState(val layer: Int, val metres: Long)
 data class ShaftHelper(val username: String, val flair: Flair?, val nameColor: NameColor?, val metres: Long)
 
 /**
- * What all users dig together: a metre for each chest and each coin. Everybody who has helped with a layer is rewarded
+ * What all users dig together: a metre for everything they break and each coin. Everybody who has helped with a layer is rewarded
  * once it is done, but only when they look themselves. So nobody ever has to wait for the coins of others.
  */
 @Component

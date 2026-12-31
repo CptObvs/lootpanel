@@ -43,6 +43,12 @@ class MineController(private val mine: MineService) {
         @AuthenticationPrincipal user: CurrentUser,
     ) = mine.catchDrop(user.id)
 
+    /** All helpers join in for the next hits. */
+    @PostMapping("/steam")
+    fun startSteam(
+        @AuthenticationPrincipal user: CurrentUser,
+    ) = mine.startSteam(user.id)
+
     /** Digs in the shaft of all users, a metre for each coin. */
     @PostMapping("/shared")
     fun digShared(

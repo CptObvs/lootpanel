@@ -13,12 +13,14 @@ import java.net.URI
 import java.net.URISyntaxException
 import java.nio.file.Files
 import java.sql.ResultSet
+import java.time.Clock
+import java.time.Duration
 import kotlin.io.path.deleteIfExists
 import kotlin.io.path.writeBytes
 
 /** Reads the SQLite database of Free-Games-Claimer-Remaster. */
 @Component
-class GamesReader(private val files: BotFiles) {
+class GamesReader(private val files: BotFiles, private val clock: Clock) {
     private val logger = LoggerFactory.getLogger(javaClass)
 
     /** All games, newest first, and the accounts that the bot was logged in with. */
@@ -47,8 +49,13 @@ class GamesReader(private val files: BotFiles) {
             .list()
             .filterNotNull()
         val accounts = rows.map { (account, _) -> account }.distinct().filter { it.name != UNKNOWN_ACCOUNT }
-        return FreeGamesResponse(accounts, rows.map { (_, game) -> game })
+        val over = clock.instant() - TRIES_SHOWN
+        val games = rows.map { (_, game) -> game }.filterNot { isMissed(it) && it.time?.isBefore(over) == true }
+        return FreeGamesResponse(accounts, games)
     }
+
+    /** The bot tries again as long as a game is free, so an old failure is one that nobody can claim any more. */
+    private fun isMissed(game: FreeGame) = game.state == GameState.OPEN && game.code == null
 
     /** Null for stores that LootPanel does not offer. */
     private fun toGame(row: ResultSet): FreeGame? {
@@ -99,6 +106,8 @@ class GamesReader(private val files: BotFiles) {
         const val DATABASE = "fgc.db"
         val NOTHING = FreeGamesResponse(emptyList(), emptyList())
 
+        val TRIES_SHOWN: Duration = Duration.ofDays(14)
+
         const val UNKNOWN_ACCOUNT = "unknown"
 
         /** Part of the states "claimed and redeemed", "already redeemed" and "redeemed". */
@@ -113,7 +122,7 @@ class GamesReader(private val files: BotFiles) {
                 CASE WHEN json_valid(extra) THEN json_extract(extra, '$.redeem_url') END AS redeem_url
             FROM claimed_games
             WHERE status NOT IN ('free_to_play', 'not_steam', 'failed:missing_base', 'skipped:paid', 'skipped:ended')
-                AND title <> 'IndieGala wheel of fortune'
+                AND title <> 'IndieGala wheel of fortune' AND NOT (title = 'Unknown' AND status LIKE 'failed%')
             ORDER BY updated_at DESC LIMIT 500"""
     }
 }

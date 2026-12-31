@@ -38,6 +38,8 @@ data class FreeGame(
     val redeemUrl: String? = null,
     /** The user has ticked off the code. Like the cover only set in the response. */
     val redeemed: Boolean = false,
+    /** Another store where the user already has the game that the code is for. Also only set in the response. */
+    val ownedAt: GameStore? = null,
 )
 
 data class RedeemedCodeRequest(val code: String, val redeemed: Boolean)

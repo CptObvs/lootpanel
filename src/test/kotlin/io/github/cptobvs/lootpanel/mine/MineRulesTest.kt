@@ -3,6 +3,7 @@ package io.github.cptobvs.lootpanel.mine
 import org.junit.jupiter.api.Test
 import java.time.Duration
 import java.time.Instant
+import java.time.LocalDate
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
@@ -10,11 +11,11 @@ import kotlin.test.assertTrue
 
 class MineRulesTest {
     private val start = Instant.parse("2026-01-01T00:00:00Z")
-    private val fresh = MineState(start, start - Duration.ofMinutes(1), start)
+    private val fresh = MineState(start, start - Duration.ofMinutes(1), start, start, start)
 
     @Test
-    fun `opens chests and keeps what is left of the damage`() {
-        // 15 for the first chest, 24 for the second one.
+    fun `breaks things and keeps what is left of the damage`() {
+        // 15 for the first one, 24 for the second one.
         val state = Mine.dig(fresh, 20, start, 0)
         // Every 20th hit counts ten times.
         assertEquals(2, state.depth)
@@ -56,9 +57,9 @@ class MineRulesTest {
 
     @Test
     fun `stars stay in a new mine`() {
-        assertEquals(0, Mine.starsNow(fresh.copy(depth = 24)))
-        assertEquals(3, Mine.starsNow(fresh.copy(depth = 25)))
-        val old = fresh.copy(depth = 30, gold = 1e9, tool = MineTool.LASER, helpers = mapOf(MineHelper.MOLE to 3))
+        assertEquals(0, Mine.starsNow(fresh.copy(depth = 20)))
+        assertEquals(3, Mine.starsNow(fresh.copy(depth = 21)))
+        val old = fresh.copy(depth = 26, gold = 1e9, tool = MineTool.LASER, helpers = mapOf(MineHelper.MOLE to 3))
         val next = Mine.moveOn(old).copy(perks = mapOf(MinePerk.COMBO to 1))
         assertEquals(1 to 0.0, next.depth to next.gold)
         assertEquals(MineTool.FIST, next.tool)
@@ -71,7 +72,7 @@ class MineRulesTest {
     }
 
     @Test
-    fun `the first look into a vault brings stars`() {
+    fun `a boss brings stars the first time`() {
         assertEquals(3 * 1.6, Mine.hardness(10) / Mine.hardness(9), 1e-9)
         val busy = fresh.copy(depth = 10, helpers = mapOf(MineHelper.CART to 1))
         val opened = Mine.settle(busy, start.plusSeconds(40), 0)
@@ -80,34 +81,64 @@ class MineRulesTest {
         assertEquals(opened.stats.gold, opened.gold)
         val again = Mine.settle(busy.copy(record = 12), start.plusSeconds(40), 0)
         assertEquals(0 to 12, again.stars to again.record)
-        // Someone who was deeper before there were vaults gets the stars of all of them.
+        // Two at once bring the stars of both.
         assertEquals(3, Mine.settle(busy.copy(depth = 22), start + Duration.ofDays(1), 0).stars)
+        assertEquals(1, opened.stats.bosses)
     }
 
     @Test
     fun `skills change the numbers`() {
         fun with(perk: MinePerk, level: Int) = fresh.copy(perks = mapOf(perk to level))
         assertFalse(Mine.isOpen(fresh, MinePerk.COMBO))
-        assertTrue(Mine.isOpen(with(MinePerk.STRENGTH, 1), MinePerk.COMBO))
+        assertTrue(Mine.isOpen(with(MinePerk.STEADY, 1), MinePerk.COMBO))
         assertEquals(20, Mine.critical(with(MinePerk.FURY, 2)))
         assertEquals(MineTool.SHOVEL, Mine.moveOn(with(MinePerk.HEIRLOOM, 1)).tool)
-        assertEquals(1.5, Mine.trainingFactor(with(MinePerk.TRAINING, 5)), 1e-9)
-        assertEquals(1.4, Mine.botFactor(with(MinePerk.TEAM, 5), 2), 1e-9)
-        assertEquals(14.55, Mine.price(with(MinePerk.BARGAIN, 1), MineHelper.MOLE, 1), 1e-9)
+        assertEquals(2.0, Mine.trainingFactor(with(MinePerk.TRAINING, 5)), 1e-9)
+        assertEquals(1.6, Mine.botFactor(with(MinePerk.TEAM, 5), 2), 1e-9)
+        assertEquals(mapOf(MineHelper.MOLE to 10, MineHelper.ROBOT to 10), Mine.moveOn(with(MinePerk.CREW, 2)).helpers)
         assertTrue(Mine.dropPause(with(MinePerk.LOOKOUT, 3)) <= 132)
-        assertEquals(6, Mine.starsNow(with(MinePerk.STARGAZER, 3).copy(depth = 25)))
+        assertEquals(6, Mine.starsNow(with(MinePerk.STARGAZER, 3).copy(depth = 21)))
     }
 
     @Test
-    fun `brings coins for as long as a day, more after each vault`() {
+    fun `brings coins for as long as a day, more with every star`() {
         assertEquals(0L, Mine.collectCoins(fresh, start).second)
-        val waiting = fresh.copy(coinsAt = start)
-        val (paid, coins) = Mine.collectCoins(waiting, start + Duration.ofMinutes(50))
-        assertEquals(2L, coins)
-        // The other ten minutes are not lost.
+        val (paid, coins) = Mine.collectCoins(fresh, start + Duration.ofMinutes(50))
+        assertEquals(3L, coins)
+        // The other five minutes are not lost.
         assertEquals(1L, Mine.collectCoins(paid, start + Duration.ofHours(1)).second)
-        assertEquals(72L, Mine.collectCoins(waiting, start + Duration.ofDays(9)).second)
-        assertEquals(5 * 24L, Mine.collectCoins(waiting.copy(record = 25), start + Duration.ofDays(1)).second)
-        assertEquals(start, Mine.moveOn(waiting).coinsAt)
+        assertEquals(4 * 24L, Mine.collectCoins(fresh, start + Duration.ofDays(9)).second)
+        val patient = fresh.copy(perks = mapOf(MinePerk.PIGGY to 3))
+        assertEquals(4 * 72L, Mine.collectCoins(patient, start + Duration.ofDays(9)).second)
+
+        assertEquals(listOf(0, 3, 14, 26), listOf(0, 4, 100, 2_000).map(Mine::coinsForStars))
+        assertEquals(12, Mine.coinsPerHour(fresh.copy(stars = 12, perks = mapOf(MinePerk.RAISE to 2))))
+        val missing = Mine.starsToNextCoin(12)
+        assertEquals(Mine.coinsForStars(12), Mine.coinsForStars(11 + missing))
+        assertEquals(Mine.coinsForStars(12) + 1, Mine.coinsForStars(12 + missing))
+    }
+
+    @Test
+    fun `drops and bosses bring coins up to a limit a day, also in a new mine`() {
+        val today = LocalDate.parse("2026-01-01")
+        val (some, coins) = Mine.find(fresh, 3, today)
+        assertEquals(30L, coins)
+        val (all, rest) = Mine.find(Mine.moveOn(some), 99, today)
+        assertEquals(70L, rest)
+        assertEquals(0L, Mine.find(all, 1, today).second)
+        assertEquals(10L, Mine.find(all, 1, today.plusDays(1)).second)
+        assertEquals(50L, Mine.findsLeft(all.copy(perks = mapOf(MinePerk.BOUNTY to 1)), today))
+    }
+
+    @Test
+    fun `helpers join in while there is steam`() {
+        val steamed = fresh.copy(depth = 15, helpers = mapOf(MineHelper.ROBOT to 1), steam = 5)
+        val state = Mine.dig(steamed, 8, start, 0)
+        assertEquals(0, state.steam)
+        assertEquals(8 * Mine.hitPower(steamed, 0) + 5 * 4 * 2.2, state.gold, 1e-9)
+        // A boss leaves new steam behind.
+        val waiting = steamed.copy(depth = 10, steamAt = start.plusSeconds(500))
+        assertEquals(waiting.steamAt, Mine.dig(waiting, 8, start, 0).steamAt)
+        assertEquals(start, Mine.dig(waiting.copy(progress = Mine.hardness(10) - 1), 8, start, 0).steamAt)
     }
 }

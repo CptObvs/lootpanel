@@ -23,16 +23,17 @@ enum class CoinSource(
     LOOT("loot"),
     CHEST("chest"),
 
-    /** For those who have lost everything. */
+    /** Games that are gone. Old entries still have them. */
     ACID_MINE("acid_mine"),
-
-    /** A game that is gone. Old entries still have it. */
     PLAYING("playing"),
 
     /** What the mine brings every hour. */
     MINE("mine"),
 
-    /** For reaching a chest there for the first time. */
+    /** Drops and bosses there. */
+    MINE_FIND("mine_find"),
+
+    /** For reaching a depth there for the first time. */
     MINE_REWARD("mine_reward"),
 
     /** For a finished layer of the shaft of all users. */

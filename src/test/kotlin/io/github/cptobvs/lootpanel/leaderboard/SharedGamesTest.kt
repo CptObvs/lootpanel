@@ -1,6 +1,7 @@
 package io.github.cptobvs.lootpanel.leaderboard
 
 import io.github.cptobvs.lootpanel.IntegrationTest
+import io.github.cptobvs.lootpanel.cover.CoverService
 import io.github.cptobvs.lootpanel.cover.SteamCovers
 import io.github.cptobvs.lootpanel.results.GameState
 import io.github.cptobvs.lootpanel.steam.SteamClaim
@@ -17,6 +18,7 @@ import org.springframework.test.web.client.MockRestServiceServer
 import org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo
 import org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess
 import org.springframework.web.client.RestClient
+import java.time.Clock
 import java.time.Instant
 import kotlin.test.assertEquals
 
@@ -27,10 +29,20 @@ class SharedGamesTest : IntegrationTest() {
 
     @Autowired private lateinit var modes: GameModeRepository
 
+    @Autowired private lateinit var covers: CoverService
+
     private val builder = RestClient.builder()
     private val steam = MockRestServiceServer.bindTo(builder).build()
     private val games by lazy {
-        SharedGamesServiceImpl(users, instances, botGames, modes, SteamModes(SteamCovers(builder), builder))
+        SharedGamesServiceImpl(
+            users,
+            instances,
+            botGames,
+            modes,
+            SteamModes(SteamCovers(builder), builder),
+            covers,
+            Clock.systemUTC(),
+        )
     }
 
     @BeforeEach
@@ -84,6 +96,23 @@ class SharedGamesTest : IntegrationTest() {
         assertEquals(emptyList(), games.list())
         get("/leaderboard/shared-games", bob).andExpect { jsonPath("$.length()") { value(0) } }
         get("/leaderboard/shared-games", null).andExpect { status { isUnauthorized() } }
+    }
+
+    @Test
+    fun `lists the latest finds, only a few of each user`() {
+        val alice = createOwner("alice", *Array(4) { "Game $it" to GameState.CLAIMED })
+        val _ = createOwner("bob", "Game 3" to GameState.CLAIMED, "Mine before" to GameState.OWNED)
+        answer("null")
+        games.refresh()
+        assertEquals(
+            mapOf("Game 3" to listOf("bob", "alice"), "Game 2" to listOf("alice")),
+            games.latest().associate { it.title to it.owners },
+        )
+        put("/leaderboard/visibility", alice, """{"visible": false}""")
+        assertEquals(listOf(listOf("bob")), games.latest().map(LatestFind::owners))
+        jdbc.sql("UPDATE steam_claims SET tried_at = tried_at - INTERVAL '8' DAY").update()
+        games.refresh()
+        assertEquals(emptyList(), games.latest())
     }
 
     @Test

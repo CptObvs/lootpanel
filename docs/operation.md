@@ -23,7 +23,7 @@ The bots keep running meanwhile. The [releases](https://github.com/CptObvs/lootp
 - **`compose.yaml` changes rarely.** Getting it again never hurts, unless you have edited it: repeat the `curl` from the [installation](../README.md#install), or run `sudo git pull --ff-only` in a cloned folder.
 - **Bots:** every night at 5, LootPanel downloads new versions. A bot changes to it at its next restart, or by itself if you turn on “Update automatically” in the rules. `DOCKER_PULL_ON_START=false` keeps all versions as they are.
 - **Kick and Steam bots** stay at a fixed version that fits LootPanel. Do not change `KICK_DOCKER_IMAGE` or `STEAM_DOCKER_IMAGE`, new versions come with LootPanel.
-- **To stay at one version of LootPanel,** replace `latest` by the same number, like `1.7.0`, for `lootpanel` and `lootpanel-web` everywhere in `compose.yaml`. The page “Updates” then does not know what is installed, and you delete old images yourself.
+- **To stay at one version of LootPanel,** replace `latest` by the same number, like `1.8.0`, for `lootpanel` and `lootpanel-web` everywhere in `compose.yaml`. The page “Updates” then does not know what is installed, and you delete old images yourself.
 
 ## Backups
 
@@ -111,4 +111,5 @@ LootPanel claims at Epic and GOG itself, every 15 minutes while the bot is on. P
 Coins only exist in LootPanel. They cannot be bought or paid out. The casino shows what brings them.
 
 - **Keys that users type in** need your approval in “Admin → Shop”. Codes that a Games Claimer has collected do not.
+- **Search for the game when you type in a key.** Then the shop links its page at Steam or GOG.
 - LootPanel cannot check whether a key works. If one does not, refund the purchase there.

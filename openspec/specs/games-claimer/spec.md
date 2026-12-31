@@ -91,3 +91,10 @@ LootPanel SHALL tell the owner once when a free game at Epic or GOG ends within 
 #### Scenario: The store keeps failing
 - **WHEN** a game is still missing twelve hours before its end
 - **THEN** the owner gets one notification to claim it themselves
+
+### Requirement: Only what still matters
+The list SHALL leave out games that could not be claimed for more than two weeks. A code SHALL say if its owner already has the game in another store.
+
+#### Scenario: A code for a known game
+- **WHEN** a code is for a game that the owner has at another store
+- **THEN** the list names that store, so the code can go to somebody else

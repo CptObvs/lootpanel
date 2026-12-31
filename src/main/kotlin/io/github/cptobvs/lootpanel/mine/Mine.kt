@@ -6,6 +6,8 @@ import io.github.cptobvs.lootpanel.user.Flair
 import io.github.cptobvs.lootpanel.user.NameColor
 import java.time.Duration
 import java.time.Instant
+import java.time.LocalDate
+import kotlin.math.log2
 import kotlin.math.pow
 
 /** Work without a hand. The first of the next kind costs about ten times as much. */
@@ -48,7 +50,8 @@ enum class MineBranch(
     HAND("hand"),
     HELPERS("helpers"),
     LUCK("luck"),
-    BOTS("bots"),
+    MOVING("moving"),
+    COINS("coins"),
 }
 
 /**
@@ -66,47 +69,62 @@ enum class MinePerk(
     /** The hand gets a larger share of what the helpers do. */
     STRENGTH("strength", MineBranch.HAND, listOf(1, 2, 4, 6, 9)),
 
+    /** The hand goes on hitting while the finger stays down. Only the browser needs to know. */
+    STEADY("steady", MineBranch.HAND, listOf(2, 4, 7), STRENGTH),
+
     /** Critical hits come more often. */
-    COMBO("combo", MineBranch.HAND, listOf(1, 2, 4, 6, 9), STRENGTH),
+    COMBO("combo", MineBranch.HAND, listOf(1, 2, 4, 6, 9), STEADY),
 
     /** Critical hits count more. */
-    FURY("fury", MineBranch.HAND, listOf(5, 10, 18), COMBO),
-
-    /** A new mine starts with a better tool. */
-    HEIRLOOM("heirloom", MineBranch.HAND, listOf(5, 10, 18), FURY),
+    FURY("fury", MineBranch.HAND, listOf(5, 15, 40), COMBO),
 
     /** Helpers are faster. */
     TRAINING("training", MineBranch.HELPERS, listOf(1, 2, 4, 6, 9)),
 
+    /** Full steam lasts longer. */
+    BOILER("boiler", MineBranch.HELPERS, listOf(2, 4, 7), TRAINING),
+
     /** Helpers work longer while the user is away. */
-    NIGHT("night", MineBranch.HELPERS, listOf(1, 2, 4, 6, 9), TRAINING),
-
-    /** Helpers cost less. */
-    BARGAIN("bargain", MineBranch.HELPERS, listOf(2, 4, 7, 10, 14), NIGHT),
-
-    /** Drops contain more. */
-    MAGNET("magnet", MineBranch.LUCK, listOf(1, 2, 4, 6, 9)),
-
-    /** Drops come more often. */
-    LOOKOUT("lookout", MineBranch.LUCK, listOf(2, 4, 7), MAGNET),
-
-    /** Chests contain more. */
-    TREASURE("treasure", MineBranch.LUCK, listOf(2, 4, 7, 10), LOOKOUT),
-
-    /** Moving on brings more stars. */
-    STARGAZER("stargazer", MineBranch.LUCK, listOf(5, 10, 18), TREASURE),
+    NIGHT("night", MineBranch.HELPERS, listOf(1, 2, 4, 6, 9), BOILER),
 
     /** Real bots make the helpers even faster. */
-    TEAM("team", MineBranch.BOTS, listOf(1, 2, 4, 6, 9)),
+    TEAM("team", MineBranch.HELPERS, listOf(1, 2, 4, 6, 9), NIGHT),
+
+    /** Drops come more often. */
+    LOOKOUT("lookout", MineBranch.LUCK, listOf(1, 2, 4)),
+
+    /** Drops contain more. */
+    MAGNET("magnet", MineBranch.LUCK, listOf(1, 2, 4, 6, 9), LOOKOUT),
+
+    /** The gold of a missed drop is not lost. */
+    CATCHER("catcher", MineBranch.LUCK, listOf(5), MAGNET),
+
+    /** Some helpers come along to a new mine. */
+    CREW("crew", MineBranch.MOVING, listOf(2, 4, 7)),
+
+    /** A new mine starts with a better tool. */
+    HEIRLOOM("heirloom", MineBranch.MOVING, listOf(5, 15, 40), CREW),
+
+    /** Moving on brings more stars. */
+    STARGAZER("stargazer", MineBranch.MOVING, listOf(5, 15, 40), HEIRLOOM),
+
+    /** More coins every hour. */
+    RAISE("raise", MineBranch.COINS, listOf(1, 3, 8, 20, 40)),
+
+    /** Coins wait longer for the user. */
+    PIGGY("piggy", MineBranch.COINS, listOf(2, 4, 7), RAISE),
+
+    /** More coins a day from drops and bosses. */
+    BOUNTY("bounty", MineBranch.COINS, listOf(3, 6, 10), PIGGY),
 
     /** The pinned bot earns more coins. */
-    PARTNER("partner", MineBranch.BOTS, listOf(5, 10, 18), TEAM),
+    PARTNER("partner", MineBranch.COINS, listOf(5, 15, 40), BOUNTY),
 }
 
-/** What the user gets once, outside of the mine, for opening the chest [chest]. */
+/** What the user gets once, outside of the mine, for reaching [depth]. */
 enum class MineReward(
     @get:JsonValue override val value: String,
-    val chest: Int,
+    val depth: Int,
     val coins: Long = 0,
     val shields: Int = 0,
     val flair: Flair? = null,
@@ -118,33 +136,44 @@ enum class MineReward(
     EMBER("ember", 25, nameColor = NameColor.EMBER),
     SACK("sack", 30, coins = 300),
     LASER("laser", 40, flair = Flair.LASER),
+    CRATE("crate", 45, coins = 500),
     AURORA("aurora", 50, nameColor = NameColor.AURORA),
     UFO("ufo", 60, flair = Flair.UFO),
+    SAFE("safe", 70, coins = 1_000),
+    HOARD("hoard", 85, coins = 2_000),
+    MINT("mint", 100, coins = 5_000),
 }
 
-/** Of all mines together, just to look at. */
+/** Of all mines together, mostly just to look at. */
 data class MineStats(
     val gold: Double = 0.0,
     val hits: Long = 0,
     val criticals: Long = 0,
     val drops: Int = 0,
-    val chests: Int = 0,
+    val opened: Int = 0,
+    val bosses: Int = 0,
     val mines: Int = 1,
 )
 
 /**
- * @property progress damage to the current chest
+ * @property depth the thing to break now, every tenth is a boss
+ * @property progress damage to it
  * @property stars all that were ever earned, also those already spent
- * @property record the last chest of the deepest mine that is open
+ * @property record how far the user came in the deepest mine
  * @property settledAt until when the work of the helpers is counted
  * @property dugAt until when the time of the hand is used up by its hits
  * @property dropAt when the next drop comes down
- * @property coinsAt until when its coins are paid, null in states from before 1.7.0
+ * @property coinsAt until when its coins are paid
+ * @property steam how many more hits the helpers join in
+ * @property steamAt when there is full steam again
+ * @property found coins from drops and bosses on the day [foundOn]
  */
 data class MineState(
     val settledAt: Instant,
     val dugAt: Instant,
     val dropAt: Instant,
+    val coinsAt: Instant,
+    val steamAt: Instant,
     val gold: Double = 0.0,
     val depth: Int = 1,
     val progress: Double = 0.0,
@@ -155,7 +184,9 @@ data class MineState(
     val perks: Map<MinePerk, Int> = emptyMap(),
     val record: Int = 0,
     val stats: MineStats = MineStats(),
-    val coinsAt: Instant? = null,
+    val steam: Int = 0,
+    val found: Long = 0,
+    val foundOn: LocalDate? = null,
 ) {
     fun count(helper: MineHelper) = helpers[helper] ?: 0
 
@@ -165,45 +196,60 @@ data class MineState(
 /**
  * The rules of the mine. Chance only decides when a drop comes.
  *
- * Gold is not coins: it only counts in the mine and grows without a limit. What lasts is how many coins the mine brings.
+ * Gold is not coins: it only counts in the mine and grows without a limit. What lasts are the stars, and each of them helps to bring more coins.
  */
 object Mine {
     const val MAX_BOTS = 5
 
-    /** From this chest on, the user can move on to a new mine. */
-    const val EXIT_DEPTH = 25
+    /** Behind the second boss, the user can move on to a new mine. */
+    const val EXIT_DEPTH = 21
 
     /** A drop stays a little longer here than on the screen, because its answer needs time. */
     val DROP_STAYS: Duration = Duration.ofSeconds(20)
     private val DROP_PAUSE = 90L..240L
 
-    private const val FIRST_CHEST = 15.0
-    private const val CHEST_GROWTH = 1.6
+    private const val FIRST_HARDNESS = 15.0
+    private const val GROWTH = 1.6
 
     /** Behind the exit it gets harder, so that there is always something left to reach. */
-    private const val DEEP_GROWTH = 2.0
-    private const val CHEST_GOLD = 0.5
-    private const val TREASURE_BONUS = 0.15
+    private const val DEEP_GROWTH = 1.7
+    private const val LOOT_GOLD = 0.5
 
-    /** Every tenth chest is a vault: harder, with more gold, and with stars the first time. */
-    const val VAULT_EVERY = 10
-    private const val VAULT_HARDNESS = 3
-    private const val VAULT_GOLD = 1.0
+    /** A boss is harder, has more gold, and brings stars the first time. */
+    const val BOSS_EVERY = 10
+    private const val BOSS_HARDNESS = 3
+    private const val BOSS_GOLD = 1.0
 
-    /** Every hour, and one more for each vault that was ever open. */
-    private const val COINS_PER_HOUR = 3
+    /**
+     * Every hour, and [COINS_FOR_STARS] more each time the stars have about doubled. So every star counts, but nobody
+     * gets rich by moving on all day.
+     */
+    const val COINS_PER_HOUR = 4
+    private const val COINS_FOR_STARS = 3
+    private const val FIRST_STARS = 4.0
 
     /** For so long, coins wait for the user. */
-    private val COINS_WAIT: Duration = Duration.ofDays(1)
+    private val COINS_WAIT = listOf(24L, 36L, 48L, 72L).map(Duration::ofHours)
+
+    /** For each caught drop and each boss, up to [FOUND_A_DAY]. */
+    const val FIND_COINS = 10L
+    private const val FOUND_A_DAY = 100L
+    private const val BOUNTY = 50L
+
+    /** While there is full steam, every hit is also worth some seconds of all helpers. */
+    private const val STEAM_HITS = 50
+    private const val BOILER_HITS = 25
+    private const val STEAM_SECONDS = 4
+    val STEAM_PAUSE: Duration = Duration.ofMinutes(10)
+    private const val CREW_SIZE = 10
     private const val PRICE_GROWTH = 1.15
     private val MILESTONES = listOf(10, 25, 50, 100, 150, 200)
     private const val STAR_BONUS = 0.05
     private const val BOT_BONUS = 0.1
-    private const val TEAM_BONUS = 0.02
-    private const val TRAINING_BONUS = 0.1
-    private const val BARGAIN = 0.97
+    private const val TEAM_BONUS = 0.04
+    private const val TRAINING_BONUS = 0.2
     private const val EXIT_STARS = 3
-    private const val CHESTS_PER_STAR = 2
+    private const val DEPTH_PER_STAR = 2
 
     private const val TOOL_SHARE = 0.01
     private const val STRENGTH_SHARE = 0.02
@@ -226,20 +272,19 @@ object Mine {
     /** Hits are reported together, and late when the phone was offline. */
     private val HAND_WAITS: Duration = Duration.ofHours(1)
 
-    fun isVault(depth: Int) = depth % VAULT_EVERY == 0
+    fun isBoss(depth: Int) = depth % BOSS_EVERY == 0
 
     fun hardness(depth: Int): Double {
-        val usual = FIRST_CHEST * CHEST_GROWTH.pow(minOf(depth, EXIT_DEPTH) - 1) *
+        val usual = FIRST_HARDNESS * GROWTH.pow(minOf(depth, EXIT_DEPTH) - 1) *
             DEEP_GROWTH.pow(maxOf(depth - EXIT_DEPTH, 0))
-        return if (isVault(depth)) usual * VAULT_HARDNESS else usual
+        return if (isBoss(depth)) usual * BOSS_HARDNESS else usual
     }
 
-    /** What an open chest contains on top of the gold of the hits. */
-    fun chestGold(state: MineState, depth: Int) = hardness(depth) *
-        ((if (isVault(depth)) VAULT_GOLD else CHEST_GOLD) + TREASURE_BONUS * state.level(MinePerk.TREASURE))
+    /** What is inside, on top of the gold of the hits. */
+    fun loot(depth: Int) = hardness(depth) * if (isBoss(depth)) BOSS_GOLD else LOOT_GOLD
 
-    /** For opening all vaults up to this chest for the first time. The first one brings a star, the next one two. */
-    private fun vaultStars(chest: Int) = (chest / VAULT_EVERY).let { it * (it + 1) / 2 }
+    /** For all bosses up to this depth. The first one brings a star, the next one two. */
+    private fun bossStars(depth: Int) = (depth / BOSS_EVERY).let { it * (it + 1) / 2 }
 
     /** @param bots how many real bots of the user are on, they cheer up the helpers */
     fun perSecond(state: MineState, helper: MineHelper, bots: Int): Double {
@@ -271,8 +316,7 @@ object Mine {
     fun nextMilestone(count: Int) = MILESTONES.find { it > count }
 
     fun price(state: MineState, helper: MineHelper, count: Int): Double =
-        helper.price * BARGAIN.pow(state.level(MinePerk.BARGAIN)) *
-            PRICE_GROWTH.pow(state.count(helper)) * (PRICE_GROWTH.pow(count) - 1) / (PRICE_GROWTH - 1)
+        helper.price * PRICE_GROWTH.pow(state.count(helper)) * (PRICE_GROWTH.pow(count) - 1) / (PRICE_GROWTH - 1)
 
     fun perkPrice(state: MineState, perk: MinePerk): Int? = perk.prices.getOrNull(state.level(perk))
 
@@ -285,7 +329,7 @@ object Mine {
     fun starsNow(state: MineState) = if (state.depth < EXIT_DEPTH) {
         0
     } else {
-        EXIT_STARS + (state.depth - EXIT_DEPTH) / CHESTS_PER_STAR + state.level(MinePerk.STARGAZER)
+        EXIT_STARS + (state.depth - EXIT_DEPTH) / DEPTH_PER_STAR + state.level(MinePerk.STARGAZER)
     }
 
     /** How long to wait for the next drop, in seconds. */
@@ -299,11 +343,35 @@ object Mine {
             .copy(settledAt = maxOf(state.settledAt, now))
     }
 
-    fun coinsPerHour(state: MineState) = COINS_PER_HOUR + state.record / VAULT_EVERY
+    /** The part that comes from [stars], no matter whether they are spent. */
+    fun coinsForStars(stars: Int) = (COINS_FOR_STARS * log2(1 + stars / FIRST_STARS)).toInt()
+
+    fun coinsPerHour(state: MineState) = COINS_PER_HOUR + coinsForStars(state.stars) + state.level(MinePerk.RAISE)
+
+    /** How many more stars it takes for the next coin an hour. */
+    fun starsToNextCoin(stars: Int) =
+        generateSequence(1) { it + 1 }.first { coinsForStars(stars + it) > coinsForStars(stars) }
+
+    /** How many coins drops and bosses can bring in a day. */
+    fun findLimit(state: MineState) = FOUND_A_DAY + BOUNTY * state.level(MinePerk.BOUNTY)
+
+    /** How many of them are left [today]. */
+    fun findsLeft(state: MineState, today: LocalDate) =
+        findLimit(state) - if (state.foundOn == today) state.found else 0
+
+    /** Pays for [count] drops and bosses. */
+    fun find(state: MineState, count: Int, today: LocalDate): Pair<MineState, Long> {
+        val coins = (count * FIND_COINS).coerceAtMost(findsLeft(state, today))
+        if (coins <= 0) return state to 0
+        val before = if (state.foundOn == today) state.found else 0
+        return state.copy(found = before + coins, foundOn = today) to coins
+    }
+
+    fun coinsWait(state: MineState): Duration = COINS_WAIT[state.level(MinePerk.PIGGY)]
 
     /** How many coins the mine has brought until [now]. What is left of the hour counts for the next one. */
     fun collectCoins(state: MineState, now: Instant): Pair<MineState, Long> {
-        val from = maxOf(state.coinsAt ?: now, now - COINS_WAIT)
+        val from = maxOf(state.coinsAt, now - coinsWait(state))
         val takes = Duration.ofHours(1).dividedBy(coinsPerHour(state).toLong())
         val coins = Duration.between(from, now).dividedBy(takes).coerceAtLeast(0)
         return state.copy(coinsAt = from + takes.multipliedBy(coins)) to coins
@@ -318,14 +386,23 @@ object Mine {
         val real = Duration.between(from, now).dividedBy(HIT_TAKES).toInt().coerceIn(0, hits)
         val combo = combo(state)
         val critical = (state.hits + real) / combo - state.hits / combo
-        val damage = (real + critical * (critical(state) - 1)) * hitPower(state, bots)
+        val steamed = minOf(real, state.steam)
+        val damage =
+            (real + critical * (critical(state) - 1)) * hitPower(state, bots) + steamed * steamGold(state, bots)
         val worked = work(state, damage)
         return worked.copy(
             hits = state.hits + real,
+            steam = state.steam - steamed,
             dugAt = from + HIT_TAKES.multipliedBy(real.toLong()),
             stats = worked.stats.copy(hits = state.stats.hits + real, criticals = state.stats.criticals + critical),
         )
     }
+
+    /** How many hits full steam lasts. */
+    fun steamHits(state: MineState) = STEAM_HITS + BOILER_HITS * state.level(MinePerk.BOILER)
+
+    /** What the helpers add to each of them. */
+    fun steamGold(state: MineState, bots: Int) = STEAM_SECONDS * perSecond(state, bots)
 
     /** Work of the helpers for some hours, at once. */
     fun veinGold(state: MineState, bots: Int) = perSecond(state, bots) * VEIN.toSeconds()
@@ -333,43 +410,50 @@ object Mine {
     fun dropGold(state: MineState, bots: Int) = (1 + MAGNET_BONUS * state.level(MinePerk.MAGNET)) *
         (DROP_SECONDS * perSecond(state, bots) + DROP_HITS * hitPower(state, bots))
 
-    /** All damage is gold, and an open chest contains some more. */
+    /** All damage is gold, and there is some more inside. A boss also leaves full steam behind. */
     private fun work(state: MineState, damage: Double): MineState {
         var gold = state.gold + damage
         var progress = state.progress + damage
         var depth = state.depth
         while (progress >= hardness(depth)) {
             progress -= hardness(depth)
-            gold += chestGold(state, depth)
+            gold += loot(depth)
             depth++
         }
+        val bosses = (depth - 1) / BOSS_EVERY - (state.depth - 1) / BOSS_EVERY
         return reach(state, depth - 1).copy(
             gold = gold,
             progress = progress,
             depth = depth,
+            steamAt = if (bosses > 0) state.settledAt else state.steamAt,
             stats = state.stats.copy(
                 gold = state.stats.gold + gold - state.gold,
-                chests = state.stats.chests + depth - state.depth,
+                opened = state.stats.opened + depth - state.depth,
+                bosses = state.stats.bosses + bosses,
             ),
         )
     }
 
-    /** Pays the stars for vaults that are open for the first time. */
-    fun reach(state: MineState, chest: Int): MineState {
-        val record = maxOf(state.record, chest)
-        return state.copy(record = record, stars = state.stars + vaultStars(record) - vaultStars(state.record))
+    /** Pays the stars for bosses that fall for the first time. */
+    private fun reach(state: MineState, depth: Int): MineState {
+        val record = maxOf(state.record, depth)
+        return state.copy(record = record, stars = state.stars + bossStars(record) - bossStars(state.record))
     }
 
-    /** A new mine. Stars and perks stay. */
+    /** A new mine. Stars and perks stay, also how much was found today. */
     fun moveOn(state: MineState) = MineState(
         settledAt = state.settledAt,
         dugAt = state.dugAt,
         dropAt = state.dropAt,
+        coinsAt = state.coinsAt,
+        steamAt = state.steamAt,
+        helpers = MineHelper.entries.take(state.level(MinePerk.CREW)).associateWith { CREW_SIZE },
         tool = MineTool.entries[state.level(MinePerk.HEIRLOOM)],
         stars = state.stars + starsNow(state),
         perks = state.perks,
         record = state.record,
-        coinsAt = state.coinsAt,
+        found = state.found,
+        foundOn = state.foundOn,
         stats = state.stats.copy(mines = state.stats.mines + 1),
     )
 }

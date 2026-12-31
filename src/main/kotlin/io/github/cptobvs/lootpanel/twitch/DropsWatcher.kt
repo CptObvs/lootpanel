@@ -2,6 +2,8 @@ package io.github.cptobvs.lootpanel.twitch
 
 import io.github.cptobvs.lootpanel.bot.BotType
 import io.github.cptobvs.lootpanel.bot.text
+import io.github.cptobvs.lootpanel.instance.DropsOutlook
+import io.github.cptobvs.lootpanel.instance.DropsOutlooks
 import io.github.cptobvs.lootpanel.instance.Instance
 import io.github.cptobvs.lootpanel.instance.InstanceUpdates
 import io.github.cptobvs.lootpanel.instance.InstanceWatcher
@@ -20,7 +22,7 @@ import java.time.Duration
 import java.time.Instant
 
 /**
- * Reports what a drops miner has claimed, and chosen games that bring nothing because their account is not linked.
+ * Reports what a drops miner has claimed, chosen games whose account is not linked, and when there is nothing to do.
  * The list of drops in the web app still comes from the file of the miner, which also exists while it is stopped.
  */
 @Component
@@ -28,6 +30,7 @@ class DropsWatcher(
     private val miner: DropsMinerClient,
     private val recorder: DropRecorder,
     private val unlinkedGames: UnlinkedGames,
+    private val outlooks: DropsOutlooks,
     private val told: ToldCampaignRepository,
     private val updates: InstanceUpdates,
     private val events: ApplicationEventPublisher,
@@ -37,7 +40,8 @@ class DropsWatcher(
 
     private val nextCheck = PerRun<Instant>()
 
-    private data class Campaign(val id: String, val game: String)
+    /** @property isOpen whether the miner can still get something there */
+    private data class Campaign(val id: String, val game: String, val isUnlinked: Boolean, val isOpen: Boolean)
 
     override fun check(instance: Instance) {
         val now = clock.instant()
@@ -47,39 +51,59 @@ class DropsWatcher(
         miner.get(instance, "history?limit=$MAX_DROPS", SMALL)?.let {
             recorder.record(instance, it.claimedDrops().take(MAX_DROPS))
         }
-        findUnlinked(instance)?.let { report(instance, it) }
+        // The other settings are none of LootPanel's business.
+        val chosen = miner.get(instance, "settings", SMALL)?.path("games_to_watch")
+            ?.mapNotNull { it.stringValue("").ifBlank { null } } ?: return
+        // Without chosen games, nobody knows what the user wants.
+        val campaigns = if (chosen.isEmpty()) emptyList() else findCampaigns(instance) ?: return
+        val wanted = chosen.map(String::lowercase).toSet()
+        val unlinked = campaigns.filter { it.isUnlinked && it.game.lowercase() in wanted }
+            .distinctBy(Campaign::game).take(MAX_GAMES)
+        report(instance, unlinked, outlook(chosen, wanted, unlinked, campaigns))
     }
 
     /** Null if the miner does not tell. */
-    private fun findUnlinked(instance: Instance): List<Campaign>? {
-        // The other settings are none of LootPanel's business.
-        val chosen = miner.get(instance, "settings", SMALL)?.path("games_to_watch")
-            ?.mapNotNull { it.stringValueOpt().orElse(null)?.lowercase() }?.toSet() ?: return null
-        if (chosen.isEmpty()) return emptyList()
-        return miner.get(instance, "campaigns", LARGE)?.path("campaigns")
-            ?.filter { it.text("game_name")?.lowercase() in chosen && bringsNothing(it) }
-            ?.mapNotNull(::toCampaign)?.distinctBy(Campaign::game)?.take(MAX_GAMES)
-    }
-
-    /** Twitch gives badges and emotes to everyone. */
-    private fun bringsNothing(campaign: JsonNode) = campaign.path("active").asBoolean(false) &&
-        !campaign.path("linked").asBoolean(true) &&
-        campaign.path("drops").any { drop ->
-            !drop.path("is_claimed").asBoolean(false) &&
-                !drop.path("is_ignored").asBoolean(false) &&
-                drop.path("benefits").any { it.text("type") !in FOR_EVERYONE }
-        }
+    private fun findCampaigns(instance: Instance): List<Campaign>? =
+        miner.get(instance, "campaigns", LARGE)?.path("campaigns")
+            ?.filter { it.path("active").asBoolean(false) }?.mapNotNull(::toCampaign)
 
     private fun toCampaign(entry: JsonNode): Campaign? {
         val id = entry.text("id")?.takeIf(CAMPAIGN_ID::matches) ?: return null
-        val game = entry.text("game_name")?.replace("\u0000", "")?.take(MAX_LENGTH) ?: return null
-        return Campaign(id, game)
+        val game = entry.text("game_name")?.let(::clean) ?: return null
+        val isLinked = entry.path("linked").asBoolean(true)
+        val benefits = entry.path("drops")
+            .filterNot { it.path("is_claimed").asBoolean(false) || it.path("is_ignored").asBoolean(false) }
+            .flatMap { drop -> drop.path("benefits").mapNotNull { it.text("type").orEmpty() } }
+        // Twitch gives badges and emotes to everyone.
+        val (free, linkedOnly) = benefits.partition { it in FOR_EVERYONE }
+        return Campaign(
+            id,
+            game,
+            isUnlinked = !isLinked && linkedOnly.isNotEmpty(),
+            isOpen = free.isNotEmpty() || (isLinked && linkedOnly.isNotEmpty()),
+        )
     }
 
-    private fun report(instance: Instance, campaigns: List<Campaign>) {
-        val changed = unlinkedGames.update(instance, campaigns.map(Campaign::game).takeIf { it.isNotEmpty() })
-        if (changed && !updates.publish(instance)) return
-        val news = campaigns.filter { told.add(instance.id, it.id) }
+    private fun clean(name: String) = name.replace("\u0000", "").take(MAX_LENGTH)
+
+    /** Null as long as there is something to do. Games that are not linked have their own hint. */
+    private fun outlook(
+        chosen: List<String>,
+        wanted: Set<String>,
+        unlinked: List<Campaign>,
+        campaigns: List<Campaign>,
+    ): DropsOutlook? {
+        val open = campaigns.filter { it.isOpen }.map(Campaign::game).distinct()
+        val waiting = chosen.filter { game -> unlinked.none { it.game.equals(game, ignoreCase = true) } }
+        if (waiting.isEmpty() || open.any { it.lowercase() in wanted }) return null
+        return DropsOutlook(waiting.map(::clean).take(MAX_GAMES), open.take(MAX_GAMES))
+    }
+
+    private fun report(instance: Instance, unlinked: List<Campaign>, outlook: DropsOutlook?) {
+        val hasNewGames = unlinkedGames.update(instance, unlinked.map(Campaign::game).takeIf { it.isNotEmpty() })
+        val hasNewOutlook = outlooks.update(instance, outlook)
+        if ((hasNewGames || hasNewOutlook) && !updates.publish(instance)) return
+        val news = unlinked.filter { told.add(instance.id, it.id) }
         if (news.isNotEmpty()) {
             val notification = GamesNotLinked(news.map(Campaign::game))
             events.publishEvent(UserNotification(instance.userId, notification, instance.id))

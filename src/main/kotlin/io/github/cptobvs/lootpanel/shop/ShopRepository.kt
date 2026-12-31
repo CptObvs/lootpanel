@@ -32,8 +32,8 @@ class ShopRepository(private val jdbc: JdbcClient) {
     fun add(reward: Reward) {
         jdbc.sql(
             """
-            INSERT INTO shop_rewards (id, title, note, price, seller_id, approved, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO shop_rewards (id, title, note, price, seller_id, approved, url, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
             """,
         ).params(
             listOf(
@@ -43,6 +43,7 @@ class ShopRepository(private val jdbc: JdbcClient) {
                 reward.price,
                 reward.sellerId,
                 reward.approved,
+                reward.url,
                 reward.createdAt.atOffset(ZoneOffset.UTC),
             ),
         ).update()
@@ -156,6 +157,7 @@ class ShopRepository(private val jdbc: JdbcClient) {
         sellerName = row.getString("username"),
         approved = row.getBoolean("approved"),
         stock = row.getInt("stock"),
+        url = row.getString("url"),
         createdAt = row.getObject("created_at", OffsetDateTime::class.java).toInstant(),
     )
 
