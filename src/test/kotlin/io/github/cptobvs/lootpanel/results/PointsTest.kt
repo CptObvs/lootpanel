@@ -2,6 +2,7 @@ package io.github.cptobvs.lootpanel.results
 
 import io.github.cptobvs.lootpanel.IntegrationTest
 import io.github.cptobvs.lootpanel.bot.Bots
+import io.github.cptobvs.lootpanel.bot.TwitchPointsBot
 import io.github.cptobvs.lootpanel.eventually
 import io.github.cptobvs.lootpanel.instance.IdleBots
 import io.github.cptobvs.lootpanel.instance.Instance
@@ -14,10 +15,12 @@ import io.github.cptobvs.lootpanel.notification.Notification
 import io.github.cptobvs.lootpanel.notification.PointsGoalReached
 import io.github.cptobvs.lootpanel.notification.UserNotification
 import io.github.cptobvs.lootpanel.user.User
+import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.context.ApplicationEventPublisher
+import java.io.IOException
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
@@ -25,6 +28,7 @@ import java.time.ZoneId
 import java.time.ZoneOffset
 import kotlin.io.path.createDirectories
 import kotlin.io.path.writeText
+import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
@@ -46,6 +50,8 @@ class PointsTest : IntegrationTest() {
     @Autowired private lateinit var goals: PointsGoalRepository
 
     @Autowired private lateinit var missing: MissingStreamers
+
+    @Autowired private lateinit var pointsBot: TwitchPointsBot
 
     private lateinit var user: User
     private lateinit var bot: Instance
@@ -92,7 +98,9 @@ class PointsTest : IntegrationTest() {
         jdbc.sql("UPDATE channel_points SET day = day - 1").update()
         report(1200)
         watcher.check(bot)
+        get("/instances/${bot.id}", user).andExpect { jsonPath("$.restart_required") { value(false) } }
         put(goal, user, """{"title": "Song", "cost": 1500}""").andExpect { status { isNoContent() } }
+        get("/instances/${bot.id}", user).andExpect { jsonPath("$.restart_required") { value(true) } }
         watcher.check(bot)
         get("/instances/${bot.id}/points", user).andExpect {
             jsonPath("$.streamers[0].goal.title") { value("Song") }
@@ -125,6 +133,37 @@ class PointsTest : IntegrationTest() {
         put(goal.replace("mira", "other"), user, """{"title": null, "cost": 5}""")
             .andExpect { status { isNotFound() } }
         put(goal, createUser("bob"), """{"title": null, "cost": 5}""").andExpect { status { isNotFound() } }
+    }
+
+    /** Runs that part of the script with made-up streamers, where Python is installed. The CI has it. */
+    @Test
+    fun `leaves streamers with enough points while others need some`() {
+        goals.save(bot.id, "mira", PointsGoal(null, 1500, reached = false))
+        val script = pointsBot.renderScript(bot)
+        assertContains(script, """goals = {"mira":1500}""")
+        val function = script.substringAfter("def leave_saved_up").substringBefore("\ndef ")
+        val check = """
+            |from types import SimpleNamespace as New
+            |goals = {"mira": 1500}
+            |def leave_saved_up$function
+            |def limit(points, *others):
+            |    mira = New(username="mira", is_online=True, channel_points=points, settings=New(points_limit=False))
+            |    others = [New(username="fee", is_online=o, channel_points=p, settings=New()) for o, p in others]
+            |    leave_saved_up([mira, *others])
+            |    return mira.settings.points_limit
+            |assert limit(1500, (True, 10)) == 1499
+            |assert limit(100, (False, 10)) == 1499
+            |assert limit(1500, (False, 10)) is False
+            |assert limit(1500, (True, 0)) is False
+            |assert limit(1500) is False
+        """.trimMargin()
+        val python = try {
+            ProcessBuilder("python3", "-c", check).redirectErrorStream(true).start()
+        } catch (_: IOException) {
+            return assumeTrue(false, "Python is not installed")
+        }
+        assertEquals("", python.inputReader().readText())
+        assertEquals(0, python.waitFor())
     }
 
     @Test

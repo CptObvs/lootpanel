@@ -53,6 +53,21 @@ All users SHALL play roulette at one table and see the bets of the others. The f
 - **WHEN** a user takes back the bet before the wheel turns
 - **THEN** the coins are back
 
+### Requirement: One blackjack table
+All users SHALL play blackjack at one table against the same dealer, up to six at a time. Whoever does not move for 30 seconds stands. A bet during a round SHALL count for the next one.
+
+#### Scenario: Playing alone
+- **WHEN** a user bets and nobody else plays or has just played
+- **THEN** the cards are dealt at once
+
+#### Scenario: The next round
+- **WHEN** a user bets and others from the last round have not bet yet
+- **THEN** they have twelve seconds to join
+
+#### Scenario: Full table
+- **WHEN** a seventh user bets
+- **THEN** the bet is refused and nothing is lost
+
 ### Requirement: Perks
 The shop SHALL offer perks for coins that change only things of the buyer or are just for show. Bots, invitations and experience SHALL NOT be for sale.
 

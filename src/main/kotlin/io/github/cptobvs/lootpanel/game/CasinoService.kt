@@ -4,14 +4,6 @@ package io.github.cptobvs.lootpanel.game
 interface CasinoService {
     fun overview(userId: String): CasinoResponse
 
-    fun deal(userId: String, bet: Long): BlackjackResponse
-
-    fun hit(userId: String): BlackjackResponse
-
-    fun stand(userId: String): BlackjackResponse
-
-    fun double(userId: String): BlackjackResponse
-
     /** Deletes wins after 30 days. */
     fun deleteOld()
 }

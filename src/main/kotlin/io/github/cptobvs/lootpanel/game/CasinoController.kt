@@ -16,10 +16,11 @@ import org.springframework.web.bind.annotation.RestController
 @RequestMapping("/casino")
 class CasinoController(
     private val casino: CasinoService,
+    private val blackjack: BlackjackService,
     private val roulette: RouletteService,
     private val acidMine: AcidMineService,
 ) {
-    /** The balance, where it came from and the round of blackjack. */
+    /** The balance and where it came from. */
     @GetMapping
     fun getCasino(
         @AuthenticationPrincipal user: CurrentUser,
@@ -36,26 +37,31 @@ class CasinoController(
         @Valid @RequestBody request: RouletteRequest,
     ) = roulette.bet(user.id, request)
 
+    /** The table that all users share, as with roulette. */
+    @GetMapping("/blackjack")
+    fun getBlackjack() = blackjack.table()
+
+    /** Takes a seat for the next round. It starts at once, unless others who have just played may want to join. */
     @PostMapping("/blackjack")
-    fun dealBlackjack(
+    fun betBlackjack(
         @AuthenticationPrincipal user: CurrentUser,
         @Valid @RequestBody request: BlackjackRequest,
-    ) = casino.deal(user.id, request.bet)
+    ) = blackjack.bet(user.id, request.bet)
 
     @PostMapping("/blackjack/hit")
     fun hitBlackjack(
         @AuthenticationPrincipal user: CurrentUser,
-    ) = casino.hit(user.id)
+    ) = blackjack.hit(user.id)
 
     @PostMapping("/blackjack/stand")
     fun standBlackjack(
         @AuthenticationPrincipal user: CurrentUser,
-    ) = casino.stand(user.id)
+    ) = blackjack.stand(user.id)
 
     @PostMapping("/blackjack/double")
     fun doubleBlackjack(
         @AuthenticationPrincipal user: CurrentUser,
-    ) = casino.double(user.id)
+    ) = blackjack.double(user.id)
 
     /** Free coins for those who have hardly any left. */
     @GetMapping("/acid-mine")

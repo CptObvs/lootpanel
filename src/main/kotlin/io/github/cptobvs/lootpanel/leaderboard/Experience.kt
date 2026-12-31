@@ -15,7 +15,7 @@ object Experience {
     private const val POINTS_FOR_ONE = 100
     private const val POINTS_XP_PER_DAY = 30L
 
-    /** For the lock and for being there. */
+    /** For being there, and once for games that are gone. */
     private const val PLAYED_XP_PER_DAY = 40
 
     /** @param gameDays null for games of which only the bot knows the day */

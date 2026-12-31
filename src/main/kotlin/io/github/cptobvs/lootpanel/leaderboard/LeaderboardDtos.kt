@@ -16,7 +16,6 @@ data class Level(val number: Int, val startsAt: Int, val endsAt: Int)
 /**
  * @property stores how many stores the games are from
  * @property longestStreak most days in a row with an opened chest
- * @property locks how many locks of the day the user has opened
  * @property visits on how many days the user was there
  * @property coins the balance right now
  * @property depth the deepest chest in the mine, 0 before the first visit
@@ -32,7 +31,6 @@ data class LeaderboardEntry(
     val lastThirtyDays: Loot,
     val stores: Int,
     val longestStreak: Int,
-    val locks: Int,
     val visits: Int,
     val depth: Int,
     val coins: Long = 0,

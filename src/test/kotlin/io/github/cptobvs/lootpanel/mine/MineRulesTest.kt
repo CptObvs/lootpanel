@@ -97,4 +97,17 @@ class MineRulesTest {
         assertTrue(Mine.dropPause(with(MinePerk.LOOKOUT, 3)) <= 132)
         assertEquals(6, Mine.starsNow(with(MinePerk.STARGAZER, 3).copy(depth = 25)))
     }
+
+    @Test
+    fun `brings coins for as long as a day, more after each vault`() {
+        assertEquals(0L, Mine.collectCoins(fresh, start).second)
+        val waiting = fresh.copy(coinsAt = start)
+        val (paid, coins) = Mine.collectCoins(waiting, start + Duration.ofMinutes(50))
+        assertEquals(2L, coins)
+        // The other ten minutes are not lost.
+        assertEquals(1L, Mine.collectCoins(paid, start + Duration.ofHours(1)).second)
+        assertEquals(72L, Mine.collectCoins(waiting, start + Duration.ofDays(9)).second)
+        assertEquals(5 * 24L, Mine.collectCoins(waiting.copy(record = 25), start + Duration.ofDays(1)).second)
+        assertEquals(start, Mine.moveOn(waiting).coinsAt)
+    }
 }

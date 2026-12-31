@@ -8,12 +8,14 @@ import io.github.cptobvs.lootpanel.instance.BetStrategy
 import io.github.cptobvs.lootpanel.instance.Instance
 import io.github.cptobvs.lootpanel.instance.PointsSettings
 import io.github.cptobvs.lootpanel.instance.StreamerPriority
+import io.github.cptobvs.lootpanel.results.PointsGoalRepository
 import org.springframework.stereotype.Component
 import tools.jackson.databind.json.JsonMapper
 
 @Component
 class TwitchPointsBot(
     private val json: JsonMapper,
+    private val goals: PointsGoalRepository,
     properties: AppProperties,
 ) : Bot {
     override val type = BotType.TWITCH_POINTS
@@ -36,6 +38,7 @@ class TwitchPointsBot(
         val values = mapOf(
             "USERNAME" to json.writeValueAsString(instance.twitchUsername.orEmpty()),
             "STREAMERS" to json.writeValueAsString(instance.streamers),
+            "GOALS" to json.writeValueAsString(goals.findAll(instance.id).mapValues { it.value.cost }),
             "PRIORITY" to chosen.priority.toPython(),
             "SUBSCRIBED" to if (chosen.subscribedFirst) "\"SUBSCRIBED\", " else "",
             "CLAIM_DROPS" to chosen.claimDrops.toPython(),

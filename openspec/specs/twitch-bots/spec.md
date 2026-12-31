@@ -47,7 +47,7 @@ The points bot SHALL also claim drops while it watches, unless its owner turns t
 
 #### Scenario: Create a Twitch bot
 - **WHEN** a user creates a bot for Twitch
-- **THEN** they choose between "Points + drops" from their streamers and "Drops only" for their games
+- **THEN** they choose between a bot for streamers they pick and one that finds streamers for their games
 
 #### Scenario: The other bot exists
 - **WHEN** a user with one kind of Twitch bot is about to create the other
@@ -96,6 +96,14 @@ Owners of a points bot SHALL be able to save for one reward per streamer, chosen
 - **WHEN** the points of a streamer reach the goal
 - **THEN** the owner gets one notification
 
+#### Scenario: Others still need points
+- **WHEN** a goal is reached and another streamer without a goal, or below it, is live and brings points
+- **THEN** the bot prefers the other one. Only watch streaks and drops still come first
+
+#### Scenario: The goal changes while the bot runs
+- **WHEN** the owner sets or removes a goal
+- **THEN** the bot follows it after the next start, and the panel says that a restart is needed
+
 #### Scenario: Points were spent
 - **WHEN** the points fall below a goal that was reached
 - **THEN** the goal starts again
@@ -128,3 +136,21 @@ The panel SHALL show when a running drops bot has been waiting for its Twitch lo
 #### Scenario: The login is lost
 - **WHEN** a drops bot waits for a login for three minutes
 - **THEN** the owner gets one notification, and the bot shows a button that opens the miner
+
+### Requirement: Claimed drops are reported
+The owner of a Twitch bot SHALL get one notification about new drops, whichever of the two bots claimed them. Drops older than a day SHALL NOT be reported.
+
+#### Scenario: The drops bot claims something
+- **WHEN** the drops bot has claimed a drop
+- **THEN** the owner gets a notification within a few minutes
+
+### Requirement: Unlinked games are noticed
+The panel SHALL tell the owner of a drops bot when a chosen game has open rewards that Twitch only gives to a linked game account. It SHALL notify once per campaign and only link to Twitch itself.
+
+#### Scenario: A chosen game is not linked
+- **WHEN** an active campaign of a chosen game is not linked
+- **THEN** the page of the bot names the game with a link to Twitch, and the owner gets one notification
+
+#### Scenario: Only badges and emotes
+- **WHEN** the open rewards of the campaign are badges or emotes
+- **THEN** there is no warning

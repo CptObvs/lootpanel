@@ -6,6 +6,7 @@ import io.github.cptobvs.lootpanel.epic.EpicOffers
 import org.springframework.core.annotation.Order
 import org.springframework.stereotype.Component
 import org.springframework.web.client.RestClient
+import org.springframework.web.client.RestClientException
 import org.springframework.web.client.body
 
 /** Knows where a store has its pictures. */
@@ -71,12 +72,12 @@ class SteamCovers(builder: RestClient.Builder) : CoverSource {
         return details?.get(appId)?.data?.headerImage
     }
 
-    private fun search(title: String): String? =
-        http.get().uri("/api/storesearch/?l=english&cc=US&term={title}", title.withoutEdition()).retrieve()
-            .body<SearchResult>()
-            ?.items.orEmpty()
-            .find { it.name.isSameTitle(title) }
-            ?.id
+    /** The id of the game with this title. Null if Steam does not have it. */
+    fun search(title: String): String? {
+        val answer = http.get().uri("/api/storesearch/?l=english&cc=US&term={title}", title.withoutEdition()).retrieve()
+            .body<SearchResult>() ?: throw RestClientException("Steam does not answer the search")
+        return answer.items.orEmpty().find { it.name.isSameTitle(title) }?.id
+    }
 
     private data class SearchResult(val items: List<Item>?)
 
@@ -102,4 +103,5 @@ private fun String.withoutEdition() = replace(EDITION, "").trim()
 /** A wrong picture is worse than none, so only spelling details may differ. */
 fun String.isSameTitle(other: String) = simplified() == other.simplified()
 
-private fun String.simplified() = withoutEdition().lowercase().replace(NOT_A_LETTER, "")
+/** Without everything in which stores spell the same title differently. */
+fun String.simplified() = withoutEdition().lowercase().replace(NOT_A_LETTER, "")

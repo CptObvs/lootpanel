@@ -83,6 +83,8 @@ data class InstanceResponse(
     val kickLogin: KickLogin?,
     /** A Twitch drops miner has no login. The user logs it in on its own web interface. */
     val needsLogin: Boolean,
+    /** Games that a Twitch drops miner should watch, but whose account is not linked to Twitch. */
+    val unlinkedGames: List<String>,
     val streamers: List<String>,
     /** Null for other types of bots, as are the settings, and until a running one has told it. */
     val steamState: SteamState?,

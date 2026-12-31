@@ -2,7 +2,7 @@
 
 ## Purpose
 
-A small incremental game that runs along with the bots and pays a few coins.
+“Gold Rush”, a small incremental game that runs along with the bots and brings a few coins.
 
 ## Requirements
 
@@ -17,12 +17,23 @@ Users SHALL open chests by hitting them, buy tools and helpers for gold, and dig
 - **WHEN** a user has running bots
 - **THEN** the helpers are faster, for up to five bots
 
-### Requirement: Coins from chests
-Each opened chest SHALL pay one coin, up to 20 a day. The gold of the mine SHALL NOT be exchangeable for coins.
+### Requirement: Coins by the hour
+The mine SHALL bring 3 coins an hour, and 1 more for each vault that the user has ever opened. They SHALL wait for the user for up to 24 hours. The gold of the mine SHALL NOT be exchangeable for coins.
 
-#### Scenario: More than 20 chests
-- **WHEN** a user opens the 21st chest of a day
-- **THEN** it brings gold but no coin
+#### Scenario: Two vaults
+- **WHEN** a user has opened the vaults 10 and 20
+- **THEN** the mine brings 5 coins an hour, also after moving on
+
+#### Scenario: Away for days
+- **WHEN** a user comes back after three days
+- **THEN** they get the coins of 24 hours
+
+### Requirement: Playable without a connection
+Without a connection, users SHALL be able to go on digging. Hits and helpers SHALL count once the connection is back, within the usual limits. Buying needs a connection.
+
+#### Scenario: In a tunnel
+- **WHEN** a user hits chests without a connection and it comes back
+- **THEN** the server counts the hits of the last hour
 
 ### Requirement: Move on
 From chest 25 on, users SHALL be able to start over in a new mine for stars, which buy lasting improvements.

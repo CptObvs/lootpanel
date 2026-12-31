@@ -34,7 +34,7 @@ Folders without a bot in the database, for example after a restore, SHALL only b
 - **THEN** the bot gets its folder back
 
 ### Requirement: Notifications
-Users SHALL choose whether they are told about failed bots, missing logins, new games and new drops, on their devices or by Discord. Drops of the bot that only collects drops are not reported.
+Users SHALL choose whether they are told about failed bots, missing logins, new games and new drops, on their devices or by Discord.
 
 #### Scenario: A bot fails for good
 - **WHEN** the last restart of a bot failed

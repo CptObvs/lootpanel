@@ -6,8 +6,6 @@ import java.time.LocalDate
 
 data class GameReward(val day: LocalDate, val source: String, val xp: Int) {
     companion object {
-        const val LOCK = "lock"
-
         /** Followed by the time, see [LeaderboardService.visit]. */
         const val VISIT = "visit-"
     }

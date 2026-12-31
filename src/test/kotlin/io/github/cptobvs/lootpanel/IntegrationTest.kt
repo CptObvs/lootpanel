@@ -192,6 +192,7 @@ abstract class IntegrationTest {
             registry.add("app.bots.kick-interval") { "1h" }
             registry.add("app.bots.live-interval") { "1h" }
             registry.add("app.bots.store-interval") { "1h" }
+            registry.add("app.bots.shared-games-interval") { "1h" }
             registry.add("app.bot-ui.port") { UI_PORT }
         }
     }

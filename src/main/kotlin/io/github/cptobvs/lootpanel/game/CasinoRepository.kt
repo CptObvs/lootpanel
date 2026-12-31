@@ -10,23 +10,6 @@ import java.util.UUID
 
 @Repository
 class CasinoRepository(private val jdbc: JdbcClient) {
-    /** The round as JSON. Waits for other moves of this user. */
-    fun findLockedRound(userId: String): String? =
-        jdbc.sql("SELECT state FROM blackjack_rounds WHERE user_id = ? FOR UPDATE").param(userId)
-            .query(String::class.java).optional().orElse(null)
-
-    fun findRound(userId: String): String? =
-        jdbc.sql("SELECT state FROM blackjack_rounds WHERE user_id = ?").param(userId)
-            .query(String::class.java).optional().orElse(null)
-
-    fun saveRound(userId: String, state: String) {
-        val isNew = jdbc.sql("UPDATE blackjack_rounds SET state = ? WHERE user_id = ?").params(state, userId)
-            .update() == 0
-        if (isNew) {
-            jdbc.sql("INSERT INTO blackjack_rounds (user_id, state) VALUES (?, ?)").params(userId, state).update()
-        }
-    }
-
     /** Only remembers a [gain] that others want to hear about. */
     fun addBigWin(userId: String, game: CasinoGame, gain: Long, time: Instant) {
         if (gain < BIG_WIN) return

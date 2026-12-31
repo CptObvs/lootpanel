@@ -5,7 +5,7 @@ import io.github.cptobvs.lootpanel.user.NameColor
 import jakarta.validation.constraints.Max
 import jakarta.validation.constraints.Min
 
-private const val MAX_HITS = 1_000L
+private const val MAX_HITS = 10_000L
 private const val MAX_AT_ONCE = 10L
 private const val MAX_COINS = 1_000L
 
@@ -25,8 +25,8 @@ data class SharedDigRequest(
 data class PerkRequest(val perk: MinePerk)
 
 /**
- * @property hardness how much damage opens the chest
- * @property vault whether the chest is harder and contains more
+ * @property progress damage to the current chest
+ * @property chests the current one and those behind it, so that the game goes on without a connection
  * @property critical how many times a critical hit counts
  * @property hitPower damage and gold of one hit
  * @property combo every how many hits one is critical
@@ -38,6 +38,7 @@ data class PerkRequest(val perk: MinePerk)
  * @property factors what makes the helpers faster
  * @property bots how many bots of the user make the helpers faster
  * @property coins the balance
+ * @property coinsPerHour what the mine adds to it, also while the user is away
  * @property away what the helpers did since the last visit, null after a short time
  */
 data class MineResponse(
@@ -46,8 +47,7 @@ data class MineResponse(
     val hitPower: Double,
     val depth: Int,
     val progress: Double,
-    val hardness: Double,
-    val vault: Boolean,
+    val chests: List<MineChestResponse>,
     val critical: Int,
     val combo: Int,
     val comboHits: Int,
@@ -66,8 +66,7 @@ data class MineResponse(
     val factors: MineFactors,
     val bots: Int,
     val coins: Long,
-    val coinsToday: Long,
-    val coinsPerDay: Long,
+    val coinsPerHour: Int,
     val away: AwayResponse?,
     val best: List<MineScore>,
     val shared: SharedShaftResponse,
@@ -91,6 +90,13 @@ data class SharedShaftResponse(
     val stars: Int,
     val finished: Int,
 )
+
+/**
+ * @property hardness how much damage opens it
+ * @property gold what it contains, on top of the gold of the hits
+ * @property vault whether it is harder and contains more
+ */
+data class MineChestResponse(val hardness: Double, val gold: Double, val vault: Boolean)
 
 data class NextTool(val tool: MineTool, val price: Double)
 
@@ -123,7 +129,7 @@ data class MineRewardResponse(val reward: MineReward, val chest: Int, val coins:
 /** @property stars also counts for hits */
 data class MineFactors(val stars: Double, val bots: Double, val training: Double)
 
-data class AwayResponse(val gold: Double, val chests: Int)
+data class AwayResponse(val gold: Double, val chests: Int, val coins: Long)
 
 /** The deepest mine of a user. */
 data class MineScore(val username: String, val flair: Flair?, val nameColor: NameColor?, val depth: Int)

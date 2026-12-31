@@ -71,6 +71,13 @@ The bot SHALL NOT send messages itself. LootPanel reports logins, captchas and n
 - **WHEN** a store waits for a login
 - **THEN** the owner gets one message, not two
 
+### Requirement: Games first
+The page of the bot SHALL show the newest games first and keep statistics and console closed. Codes and games that were not claimed SHALL be one click away.
+
+#### Scenario: Codes to redeem
+- **WHEN** the bot has codes
+- **THEN** a filter shows only them, with their number
+
 ### Requirement: Stores to choose from
 The panel SHALL offer Epic, Prime Gaming, GOG and Steam. A store that was chosen earlier stays.
 

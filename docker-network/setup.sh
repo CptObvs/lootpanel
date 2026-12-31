@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Gives Docker a network of its own, with a web server in front of LootPanel.
-# See docs/installation.md, "Eigenes Netz für Docker".
+# See docs/installation.md, "Separate network for Docker".
 #
 #   sudo ./docker-network/setup.sh           sets it up, takes effect after a restart of the server
 #   sudo ./docker-network/setup.sh --undo    removes it again

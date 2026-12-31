@@ -3,7 +3,6 @@ package io.github.cptobvs.lootpanel.game
 import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
-import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class CasinoRulesTest {
@@ -34,37 +33,31 @@ class CasinoRulesTest {
         assertEquals(17, Blackjack.total(listOf("6S", "AH")))
     }
 
-    /** The first four cards go to player, dealer, player, dealer. */
-    private fun deal(vararg cards: String) = Blackjack.deal(10, cards.toList())
+    private fun hand(cards: String) = cards.split(' ')
+
+    private fun result(player: String, dealer: String) = Blackjack.result(hand(player), hand(dealer))
 
     @Test
-    fun `pays blackjack at once`() {
-        val round = deal("AS", "9H", "KS", "KH")
-        assertEquals(BlackjackResult.BLACKJACK, round.result)
-        assertEquals(25, round.payout)
-        assertEquals(BlackjackResult.DRAW, deal("AS", "AH", "KS", "KH").result)
+    fun `compares the cards with those of the dealer`() {
+        assertEquals(BlackjackResult.BLACKJACK, result("AS KS", "9H KH 2S"))
+        assertEquals(BlackjackResult.DRAW, result("AS KS", "AH KH"))
+        // 21 with three cards loses against a blackjack.
+        assertEquals(BlackjackResult.LOST, result("5S 6S 10D", "AH KH"))
+        assertEquals(BlackjackResult.WON, result("5S 6S 10D", "10H 6H 9C"))
+        assertEquals(BlackjackResult.LOST, result("10S 6S KD", "10H 6H 9C"))
+        assertEquals(BlackjackResult.DRAW, result("10S 8S", "9H 9D"))
+        assertEquals(BlackjackResult.LOST, result("10S 7S", "9H 9D"))
+        assertEquals(25, Blackjack.payout(BlackjackResult.BLACKJACK, 10))
+        assertEquals(0, Blackjack.payout(BlackjackResult.LOST, 10))
     }
 
     @Test
-    fun `plays a round to the end`() {
-        val start = deal("5S", "10H", "6S", "6H", "10D", "9C", "2C")
-        assertNull(start.result)
-        // 21 needs no further decision: the dealer takes 9 on 16 and is out.
-        val won = Blackjack.hit(start)
-        assertEquals(BlackjackResult.WON, won.result)
-        assertEquals(3, won.dealer.size)
-        assertEquals(20, won.payout)
-
-        val doubled = Blackjack.double(start)
-        assertEquals(40, doubled.payout)
-        assertFalse(Blackjack.canDouble(doubled))
-
-        assertEquals(BlackjackResult.LOST, Blackjack.hit(deal("10S", "9H", "6S", "9D", "KD")).result)
-        assertEquals(BlackjackResult.DRAW, Blackjack.stand(deal("10S", "9H", "8S", "9D")).result)
-        assertEquals(BlackjackResult.LOST, Blackjack.stand(deal("10S", "AH", "8S", "KD")).result)
+    fun `the dealer draws until 17`() {
+        assertEquals(0, Blackjack.dealerDraws(hand("10H 7H"), hand("2S 3S")))
+        assertEquals(2, Blackjack.dealerDraws(hand("2H 3H"), hand("9S 10S 4C")))
+        assertEquals(52, Blackjack.newDeck().toSet().size)
+        assertTrue(Blackjack.canDouble(hand("5S 6S")))
+        assertFalse(Blackjack.canDouble(hand("5S 6S 2S")))
+        assertTrue(Blackjack.isOver(hand("AS KS")))
     }
-
-    @Test
-    fun `21 with three cards loses against a blackjack`() =
-        assertEquals(BlackjackResult.LOST, Blackjack.hit(deal("5S", "AH", "6S", "KH", "10D")).result)
 }

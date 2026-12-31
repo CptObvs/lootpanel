@@ -107,7 +107,6 @@ class CommunityTest : IntegrationTest() {
         assertEquals(visits + 12, jdbc.sql("SELECT count(*) FROM game_rewards").query(Int::class.java).single())
         get("/leaderboard", alice).andExpect {
             jsonPath("$[0].visits") { value(1) }
-            jsonPath("$[0].locks") { value(0) }
         }
         get("/shop", alice).andExpect { jsonPath("$.coins") { value(0) } }
     }

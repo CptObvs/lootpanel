@@ -98,29 +98,21 @@ class MineServiceImpl(
         // States from before 1.6.0 do not know their record.
         val rewarded = Mine.reach(before, mines.bestDepth(userId) - 1)
             .let { it.copy(stars = it.stars + finished * SharedShaft.STARS) }
-        val settled = Mine.settle(rewarded, now, bots).let {
+        val (paid, newCoins) = Mine.collectCoins(rewarded, now)
+        coins.add(userId, CoinSource.MINE, newCoins)
+        val settled = Mine.settle(paid, now, bots).let {
             if (now > it.dropAt + Mine.DROP_STAYS) it.copy(dropAt = nextDrop(it, now)) else it
         }
         val after = change(settled, bots)
         // A new mine starts at the top again.
         val opened = settled.depth - before.depth + (after.depth - settled.depth).coerceAtLeast(0)
         MineReward.entries.filter { it.chest in before.record + 1..after.record }.forEach { give(userId, it) }
-        val today = payCoins(userId, opened)
         mines.save(userId, json.writeValueAsString(after), maxOf(settled.depth, after.depth))
         if (forAll > 0) coins.spend(userId, CoinSource.SHARED_HELP, forAll)
         shaft.dig(userId, opened + forAll)
-        val away = AwayResponse(settled.gold - before.gold, settled.depth - before.depth)
-            .takeIf { Duration.between(before.settledAt, now) >= AWAY && it.gold > 0 }
-        return response(userId, after, bots, today, away, now, shared(userId, finished))
-    }
-
-    /** A coin for each chest, up to a limit, because the first ones of a new mine open quickly. */
-    private fun payCoins(userId: String, chests: Int): Long {
-        val day = coins.today()
-        val before = coins.changesSince(userId, day).filter { it.source == CoinSource.MINE }.sumOf { it.amount }
-        val paid = chests.toLong().coerceAtMost(COINS_PER_DAY - before)
-        coins.add(userId, CoinSource.MINE, paid)
-        return before + paid
+        val away = AwayResponse(settled.gold - before.gold, settled.depth - before.depth, newCoins)
+            .takeIf { Duration.between(before.settledAt, now) >= AWAY && (it.gold > 0 || it.coins > 0) }
+        return response(userId, after, bots, away, now, shared(userId, finished))
     }
 
     private fun give(userId: String, reward: MineReward) {
@@ -150,7 +142,6 @@ class MineServiceImpl(
         userId: String,
         state: MineState,
         bots: Int,
-        coinsToday: Long,
         away: AwayResponse?,
         now: Instant,
         shared: SharedShaftResponse,
@@ -162,8 +153,10 @@ class MineServiceImpl(
             hitPower = Mine.hitPower(state, bots),
             depth = state.depth,
             progress = state.progress,
-            hardness = Mine.hardness(state.depth),
-            vault = Mine.isVault(state.depth),
+            chests = List(CHESTS_AHEAD) {
+                val depth = state.depth + it
+                MineChestResponse(Mine.hardness(depth), Mine.chestGold(state, depth), Mine.isVault(depth))
+            },
             critical = Mine.critical(state),
             combo = combo,
             comboHits = (state.hits % combo).toInt(),
@@ -204,8 +197,7 @@ class MineServiceImpl(
             ),
             bots = bots,
             coins = coins.balance(userId),
-            coinsToday = coinsToday,
-            coinsPerDay = COINS_PER_DAY,
+            coinsPerHour = Mine.coinsPerHour(state),
             away = away,
             best = mines.findBest(userId, SHOWN_SCORES),
             shared = shared,
@@ -213,8 +205,8 @@ class MineServiceImpl(
     }
 
     private companion object {
-        const val COINS_PER_DAY = 20L
         const val SHOWN_SCORES = 5
+        const val CHESTS_AHEAD = 30
 
         /** Shorter breaks are not worth a message. */
         val AWAY: Duration = Duration.ofMinutes(5)

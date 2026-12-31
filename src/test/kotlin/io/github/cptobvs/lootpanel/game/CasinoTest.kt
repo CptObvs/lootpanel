@@ -13,6 +13,8 @@ import io.github.cptobvs.lootpanel.instance.TwitchActivation
 import io.github.cptobvs.lootpanel.instance.TwitchActivations
 import io.github.cptobvs.lootpanel.mine.MinePerk
 import io.github.cptobvs.lootpanel.mine.MineState
+import io.github.cptobvs.lootpanel.notification.DropsClaimed
+import io.github.cptobvs.lootpanel.notification.UserNotification
 import io.github.cptobvs.lootpanel.user.User
 import io.github.cptobvs.lootpanel.user.UserRole
 import org.hamcrest.Matchers.greaterThan
@@ -24,6 +26,7 @@ import org.springframework.test.web.servlet.ResultActionsDsl
 import tools.jackson.databind.json.JsonMapper
 import java.time.Duration
 import java.time.Instant
+import java.time.ZoneOffset
 import java.time.temporal.ChronoUnit
 import java.util.concurrent.Executors
 import kotlin.io.path.createDirectories
@@ -55,6 +58,7 @@ class CasinoTest : IntegrationTest() {
         admin = createUser("chief", UserRole.ADMIN)
         jdbc.sql("DELETE FROM shop_rewards").update()
         jdbc.sql("DELETE FROM roulette_spins").update()
+        jdbc.sql("DELETE FROM blackjack_round").update()
         jdbc.sql("UPDATE users SET coins = $START").update()
     }
 
@@ -142,38 +146,90 @@ class CasinoTest : IntegrationTest() {
     private fun players(): List<Any> =
         JsonPath.read(get("/casino/roulette", bob).andReturn().response.contentAsString, "$.players")
 
-    @Test
-    fun `nobody can spend the same coins twice`() {
-        val pool = Executors.newFixedThreadPool(8)
-        val answers = pool.use { threads ->
-            (1..8).map { threads.submit<MockHttpServletResponse> { deal(150).andReturn().response } }.map { it.get() }
+    private fun deal(user: User, bet: Long) = post("/casino/blackjack", user, """{"bet": $bet}""")
+
+    private fun move(user: User, move: String) = post("/casino/blackjack/$move", user)
+
+    /** Blackjack with known cards. The next ones are a two and a three. */
+    private fun seat(dealer: String, vararg hands: Pair<User, String>) {
+        jdbc.sql("DELETE FROM blackjack_seats").update()
+        jdbc.sql("DELETE FROM blackjack_round").update()
+        val now = Instant.now().atOffset(ZoneOffset.UTC)
+        hands.forEachIndexed { place, (user, cards) ->
+            jdbc.sql("INSERT INTO blackjack_seats (user_id, bet, cards, done, placed_at) VALUES (?, 10, ?, FALSE, ?)")
+                .params(user.id, cards, now.plusNanos(place * 1_000_000L)).update()
         }
-        // A blackjack ends the round at once and pays for another one.
-        val won = answers.filter { it.status == 200 }.map { JsonPath.read<Int>(it.contentAsString, "$.won") }
-        assertTrue(won.isNotEmpty())
-        assertEquals(START - 150 * won.size + won.sum(), coins.balance(alice.id))
+        jdbc.sql("INSERT INTO blackjack_round (deck, dealer, moved_at) VALUES ('2C 3C', ?, ?)")
+            .params(dealer, now).update()
     }
 
-    private fun deal(bet: Long) = post("/casino/blackjack", alice, """{"bet": $bet}""")
+    @Test
+    fun `nobody can spend the same coins twice`() {
+        val answers = Executors.newFixedThreadPool(8).use { threads ->
+            (1..8).map { threads.submit<MockHttpServletResponse> { deal(alice, 150).andReturn().response } }
+                .map { it.get() }
+        }
+        // A blackjack ends the round at once and pays for another one.
+        val rounds = answers.filter { it.status == 200 }
+        val ended = rounds.map { it.contentAsString }.filter { JsonPath.read<List<Any>>(it, "$.players").isEmpty() }
+        assertTrue(rounds.isNotEmpty())
+        val won = ended.sumOf { JsonPath.read<Int>(it, "$.last_round.players[0].won") }
+        assertEquals(START - 150 * rounds.size + won, coins.balance(alice.id))
+    }
 
     @Test
-    fun `hides the cards of the dealer and the deck`() {
-        rich(alice)
-        get("/casino", alice).andExpect { jsonPath("$.round") { value(null) } }
-        post("/casino/blackjack/hit", alice).andExpect { status { isNotFound() } }
-        // Some rounds are over at once.
-        var answer = ""
-        do {
-            answer = deal(10).andExpect { status { isOk() } }.andReturn().response.contentAsString
-        } while (JsonPath.read<String?>(answer, "$.result") != null)
-        assertEquals(1, JsonPath.read<List<String>>(answer, "$.dealer").size)
-        assertFalse("deck" in answer)
-        deal(10).andExpect { status { isConflict() } }
-        val before = coins.balance(alice.id)
-        val end = post("/casino/blackjack/stand", alice).andReturn().response.contentAsString
-        assertTrue(JsonPath.read<List<String>>(end, "$.dealer").size >= 2)
-        assertEquals(before + JsonPath.read<Int>(end, "$.won"), coins.balance(alice.id))
-        post("/casino/blackjack/double", alice).andExpect { status { isConflict() } }
+    fun `plays one round of blackjack together`() {
+        seat("KH 9H", alice to "KS QS", bob to "5S 6S")
+        get("/casino/blackjack", admin).andExpect {
+            jsonPath("$.dealer.length()") { value(1) }
+            jsonPath("$.dealer[0]") { value("KH") }
+            jsonPath("$.players.length()") { value(2) }
+            jsonPath("$.ends_in_ms") { value(greaterThan(20_000)) }
+        }
+        // Too late for this round, but in time for the next one.
+        val answer = deal(admin, 10).andExpect {
+            jsonPath("$.players[2].cards.length()") { value(0) }
+        }.andReturn().response.contentAsString
+        assertFalse("2C" in answer || "9H" in answer)
+        move(admin, "hit").andExpect { status { isNotFound() } }
+        deal(alice, 10).andExpect { status { isConflict() } }
+
+        move(alice, "stand").andExpect { jsonPath("$.players[0].done") { value(true) } }
+        move(alice, "hit").andExpect { status { isConflict() } }
+        // 13 is not enough, and doubling allows no other card.
+        move(bob, "double").andExpect {
+            jsonPath("$.last_round.dealer_total") { value(19) }
+            jsonPath("$.last_round.players[0].result") { value("won") }
+            jsonPath("$.last_round.players[1].bet") { value(20) }
+            jsonPath("$.last_round.players[1].result") { value("lost") }
+            jsonPath("$.players[0].username") { value("chief") }
+            jsonPath("$.starts_in_ms") { value(greaterThan(5_000)) }
+        }
+        assertEquals(START + 20, coins.balance(alice.id))
+        assertEquals(START - 10, coins.balance(bob.id))
+        // Everybody who has played is back, so nobody waits any longer.
+        deal(alice, 10)
+        deal(bob, 10).andExpect { jsonPath("$.starts_in_ms") { value(null) } }
+        assertEquals(START - 10, coins.balance(admin.id) - payouts(admin))
+    }
+
+    /** Some rounds are over at once. */
+    private fun payouts(user: User): Int = JsonPath.read<List<Int>>(
+        get("/casino/blackjack", user).andReturn().response.contentAsString,
+        "$.last_round.players[?(@.username == '${user.username}')].won",
+    ).sum()
+
+    @Test
+    fun `goes on without those who do not answer`() {
+        seat("KH 9H", alice to "KS QS")
+        move(alice, "nothing").andExpect { status { is4xxClientError() } }
+        jdbc.sql("UPDATE blackjack_round SET moved_at = moved_at - INTERVAL '31' SECOND").update()
+        // Any change wakes up the table.
+        deal(bob, 10)
+        eventually { assertEquals(START + 20, coins.balance(alice.id)) }
+        move(alice, "stand").andExpect { status { isNotFound() } }
+        post("/casino/blackjack", null, """{"bet": 5}""").andExpect { status { isUnauthorized() } }
+        deal(alice, 0).andExpect { status { isBadRequest() } }
     }
 
     @Test
@@ -224,6 +280,11 @@ class CasinoTest : IntegrationTest() {
         file.writeText("""{"entries": [$entries]}""")
         earnings.payHour()
         assertEquals(START + 1 + 20, coins.balance(alice.id))
+        // The same drop, told by the watcher of the bot.
+        earnings.onLoot(UserNotification(alice.id, DropsClaimed(listOf("Hat")), drops.id))
+        assertEquals(START + 1 + 20, coins.balance(alice.id))
+        earnings.onLoot(UserNotification(alice.id, DropsClaimed(listOf("Hat")), bot("KickDropsMiner").id))
+        assertEquals(START + 1 + 40, coins.balance(alice.id))
     }
 
     private fun addReward(price: Int, vararg keys: String) = post(

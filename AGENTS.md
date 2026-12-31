@@ -1,132 +1,148 @@
-# LootPanel – Backend
+# LootPanel – backend
 
-Für Menschen und Agents, die hier weiterarbeiten. Was das Programm kann und wie es installiert wird, steht in der [README](README.de.md).
+For people and agents who work on this code. What LootPanel does and how to install it is in the [README](README.md).
 
-Das Projekt besteht aus zwei Repos, die nur in derselben Version zusammenpassen: diesem Backend und der Weboberfläche [lootpanel-web](https://github.com/CptObvs/lootpanel-web).
+There are two repositories, which only fit together in the same version: this backend and the web app [lootpanel-web](https://github.com/CptObvs/lootpanel-web).
 
-## Befehle
+## Commands
 
 ```bash
-./gradlew check                    # Tests und Codestil, braucht JDK 25 und laufendes Docker
+./gradlew check                    # tests and code style, needs JDK 25 and a running Docker
 ./gradlew test --tests '*InstanceTest'
-./gradlew ktlintFormat             # Codestil korrigieren
-./gradlew bootRun --args=--spring.profiles.active=local   # http://127.0.0.1:8000/api, Login admin/admin, ohne Datenbank
+./gradlew ktlintFormat             # fixes the code style
+./gradlew bootRun --args=--spring.profiles.active=local   # http://127.0.0.1:8000/api, login admin/admin, no database
 ```
 
-Vor jedem Commit muss `./gradlew check` durchlaufen. Warnungen des Compilers sind Fehler.
+`./gradlew check` has to pass before every commit. Compiler warnings are errors.
 
-Commits auf Englisch nach [Conventional Commits](https://www.conventionalcommits.org), zum Beispiel `feat: add store filter`.
+Commits and docs are written in English. Commits follow [Conventional Commits](https://www.conventionalcommits.org), for example `feat: add store filter`.
 
-## Aufbau
+## Structure
 
-- Pakete nach Funktion, darin Controller → Service (Interface) → ServiceImpl → Repository. Die Liste der Pakete steht in [docs/entwicklung.md](docs/entwicklung.md).
-- Was warum eingebaut ist oder nicht, steht in [docs/entscheidungen.md](docs/entscheidungen.md). Vor neuen Ideen lesen, neue Entscheidungen eintragen.
-- `docs/media` enthält die Bilder der README. Gezeigt werden nur erfundene Streamer und Spiele.
-- Anfragen und Antworten sind eigene Datenklassen, keine Entities. Ausnahme: `PointsSettings`, `ClaimSettings`, `SteamSettings` und `SettingsDto` sind beides.
-- Die API spricht snake_case. Enums mit API-Namen implementieren `NamedValue`.
-- Was sich zur Laufzeit ändern lässt, gehört in `settings` (Admin → Regeln). In die `.env` gehört nur, was vor dem Start feststehen muss.
-- Nach Änderungen an einem Bot `InstanceChanged` veröffentlichen, sonst aktualisiert sich die Oberfläche nicht. Beobachter eines laufenden Bots nehmen dafür `InstanceUpdates`, weil ihr Stand schon alt sein kann.
-- Fehlertexte sind Englisch. Übersetzt werden sie in der Oberfläche unter `server` in `i18n/de.ts`.
+- Packages by feature ([list](docs/development.md#packages)), in each one controller → service (interface) → ServiceImpl → repository.
+- **Read [docs/decisions.md](docs/decisions.md) before you propose something,** and add new decisions there.
+- Requests and responses are data classes of their own, not entities. Exceptions: `PointsSettings`, `ClaimSettings`, `SteamSettings`, `KickSettings` and `SettingsDto` are both.
+- The API speaks snake_case. Enums with names in the API implement `NamedValue`.
+- What can change at runtime belongs into `settings` (Admin → Rules). `.env` is only for what has to be known before the start.
+- Publish `InstanceChanged` after changing a bot, otherwise the web app does not update. Watchers of a running bot use `InstanceUpdates` instead, because their copy may be outdated.
+- Error texts are English. The web app translates them under `server` in `i18n/de.ts`.
+- Images in `docs/media` only show invented streamers and games.
 
 ## OpenSpec
 
-`openspec/specs` beschreibt kurz und auf Englisch, was LootPanel tut, für beide Repos. Bei Änderungen, die Nutzer bemerken, dort mitziehen:
+`openspec/specs` says in short what LootPanel does, for both repositories. Update it with every change that users notice:
 
 ```bash
 npm install -g @fission-ai/openspec
-openspec new change add-something   # proposal, design, tasks und die geänderten Specs schreiben
+openspec new change add-something   # write proposal, design, tasks and the changed specs
 openspec validate --all
-openspec archive add-something      # nach dem Umsetzen, übernimmt die Specs
+openspec archive add-something      # when it is built, takes over the specs
 ```
 
-## Häufige Aufgaben
+## Common tasks
 
-**Datenbank ändern:** eine neue Datei mit der nächsten Nummer in `src/main/resources/db/migration` anlegen. Vorhandene nie ändern: Flyway startet sonst bei niemandem mehr. SQL muss auch mit H2 laufen (`LocalProfileTest`).
+**Change the database:** add a file with the next number to `src/main/resources/db/migration`. Never change an existing one, otherwise Flyway does not start anywhere. The SQL also has to work with H2 (`LocalProfileTest`).
 
-**Einstellung für einen Bot:** Feld in `PointsSettings` oder `ClaimSettings`, Spalte per Migration, Verwendung in der `prepare`-Kette des Bots (`bot/`), danach das Formular in der Oberfläche.
+**Change the API:** copy `/api/openapi.json` into the web app and run `npm run gen-api` there.
 
-**Neue Art Bot:** Konstante in `BotType` und eine Klasse in `bot/`, die `Bot` oder `BrowserBot` implementiert, dazu das Image in `AppProperties` und `application.yml`. In der Oberfläche kommt ein Eintrag in `miner-types.ts` und `i18n` dazu.
+**Setting for a bot:** a field in `PointsSettings`, `ClaimSettings`, `KickSettings` or `SteamSettings`, its column in a migration, its use in the `prepare` chain of the bot (`bot/`), then the form in the web app.
 
-**Kick-Miner aktualisieren:** Das Image ist auf eine Version festgelegt, weil `KickClient` dessen API und `KickDropsWatcher` dessen Ausgabe liest. Lurkloot 2.0 ändert beides. Vor einer neuen Version Login, Spieleliste und abgeholte Drops prüfen.
+**New kind of bot:** a constant in `BotType`, a class in `bot/` that implements `Bot` or `BrowserBot`, and its image in `AppProperties` and `application.yml`. In the web app, `miner-types.ts` and `i18n`.
 
-**Steam-Bot aktualisieren:** Auch hier ist die Version fest, `SteamClient` nutzt die API von ArchiSteamFarm. Vor einer neuen Version Login, Pause, das Auslassen von Spielen und schnelles Stoppen prüfen. Letztes hängt an einem Eintrag in `ASF.json`, den `SteamBot` erklärt.
+**Read something from a running bot:** implement `InstanceWatcher`. Read files of bots only with `BotFiles.readJson`.
 
-**Anderer Punkte-Miner:** `POINTS_DOCKER_IMAGE` ändern. `twitch-points.py` muss mit dem Original und seinen Forks laufen, also nur nutzen, was alle kennen. Es hängt sich an `claim_drop`, um Drops zu notieren. Nach einem Update prüfen, ob neue Drops noch in der Liste erscheinen.
+**New store for the Games Claimer:** a constant in `GameStore` with the name from `STORES` of the bot, the one from its output, the login page and the browser profile. `StoreLogins` reads from the output which store waits for a login. In the web app, `stores.ts`.
 
-**Neuer Store für den Games Claimer:** Konstante in `GameStore` mit dem Namen, den der Bot in `STORES` erwartet, dem aus seiner Ausgabe, der Login-Seite und dem Browserprofil. `StoreLogins` liest aus der Ausgabe, welcher Store auf den Login wartet. In der Oberfläche ein Eintrag in `stores.ts`.
+**Claiming without a browser:** `BrowserStores` says which stores need the container, `StoreClaimer` does the others while the bot is on.
+- `EpicClient` and `GogClient` speak like the launchers, nothing of that is documented. If one fails, look at the answer first. Only status and reasons are logged, never contents.
+- Never bypass a captcha. The user gets the link instead.
+- A new store implements `OwnStore`, if it has a login for programs. Set `needsBrowser = false` in `GameStore` and `isDirect` in `stores.ts`.
 
-**Startseite für Fremde:** Zwei HTML-Dateien in `public/landing` der Weboberfläche, ausgeliefert vom `Caddyfile`, wenn `PUBLIC_URL` gesetzt ist. Platzhalter stehen in `[[ ]]`. Änderungen in beiden Sprachen nachziehen.
+**Gold Rush (`mine`):** prices and values are in `Mine`. The browser calculates between two answers and while offline (`mine-game.ts`), but the server has the last word. A skill is a line in `MinePerk`, a reward one in `MineReward`, plus name and image in the web app.
 
-**Eigener Abholer:** Er gehört zum Games Claimer. `BrowserStores` entscheidet, welche Stores dessen Container braucht, alle anderen übernimmt `StoreClaimer`, solange der Bot an ist. `EpicClient` und `GogClient` sprechen wie die Launcher der Stores, nichts davon ist dokumentiert. Schlägt einer fehl, erst die Antwort ansehen (geloggt werden nur Status und Gründe, nie Inhalte). Den Login bei Epic beginnt `requestCode`. Gibt Epic keinen Code heraus, bleibt der Weg über die Adresse. Captchas nie umgehen: Dann bekommt der Nutzer den Link. Ein neuer Store ist eine Klasse, die `OwnStore` umsetzt, sofern er einen Login für Programme hat, dazu `needsBrowser = false` in `GameStore` und `isDirect` in `stores.ts`.
+**Something gives coins:** a value in `CoinSource` and a line in `GROUPS` in `coin-panel.ts`. Take coins only with `Coins.spend` in the same transaction.
 
-**Goldrausch (`mine`):** Preise und Werte stehen in `Mine`. Der Browser rechnet zwischen zwei Antworten mit (`mine-game.ts`), das letzte Wort hat der Server. Ein neuer Skill ist eine Zeile in `MinePerk`, eine Belohnung eine in `MineReward`, dazu Name und Bild in der Oberfläche.
+**New role:** a line in `UserRole` with its permissions. In the web app, its name under `roles` in `i18n` and a choice in the user list, which only switches between admin and user so far. Code always asks for permissions (`user.can(…)`), never for roles.
 
-**Etwas gibt Coins:** Wert in `CoinSource`, in der Oberfläche eine Zeile in `GROUPS` in `coin-panel.ts`. Abziehen nur mit `Coins.spend` in derselben Transaktion.
+**Landing page:** two HTML files in `public/landing` of the web app, served by its `Caddyfile` if `PUBLIC_URL` is set. Placeholders are in `[[ ]]`. Change both languages.
 
-**Neue Rolle (z. B. Support):** Zeile in `UserRole` mit ihren Rechten aus `Permission`. In der Oberfläche ihr Name unter `roles` in `i18n` und eine Auswahl in der Nutzerliste, die bisher nur zwischen Admin und Nutzer umschaltet. Der Code fragt immer nach Rechten (`user.can(…)`), nie nach Rollen.
+## Upgrading the bots
 
-**Etwas aus einem laufenden Bot auswerten:** `InstanceWatcher` implementieren. Dateien der Bots nur über `BotFiles.readJson` lesen.
+| Bot | Before a new version |
+|---|---|
+| Kick (fixed version) | `KickClient` uses its API, `KickDropsWatcher` reads its output, and Lurkloot 2.0 changes both. Check login, list of games and claimed drops. |
+| Steam (fixed version) | `SteamClient` uses the API of ArchiSteamFarm. Check login, pause, skipping games and a quick stop, which depends on an entry in `ASF.json` that `SteamBot` explains. |
+| Twitch points (`latest`) | `twitch-points.py` has to work with the original and its forks, so only use what all of them know. It hooks into `claim_drop` to note drops. Check that new drops appear in the list. |
+| Twitch drops (`latest`) | `DropsMinerClient` uses its API. Check that drops are reported and unlinked games are named. |
 
-**API geändert:** `/api/openapi.json` in die Weboberfläche übernehmen und dort `npm run gen-api` ausführen.
+## Security
 
-## Sicherheit
+- Only the guard (`GuardServer`, container `guard`) has the Docker socket. `DockerRules` says what it allows, `DockerRunArguments` what is fixed. **Never loosen them to make a feature easier.** A new Docker call needs a `GuardOperation` with a check of its own.
+- Bots and backend run as user 10001. The one exception is the Twitch drops miner, root with five capabilities, because its login browser does not start otherwise. `DockerRules.userOf` decides that by the image, the backend cannot ask for it.
+- Only the guard writes to the folders of the bots (`BotFolders`), and only it reads the folder of a drops miner.
+- Every bot has its own network (`BotNetworks`). Never put two into the same one, `enable_icc=false` does not work on every server.
+- The web UIs of the bots are only on `BOT_UI_PORT`, never at the address of the panel (`BotUiAccess`, `Caddyfile`). Their scripts could read the login from `localStorage` otherwise.
+- Only the owner may open the web UI of a bot, not even an admin.
+- Folders of bots that no longer exist are only set aside (`setFolderAside`), never deleted at once.
+- Everything from a bot is untrusted: files, output, web UI, addresses. Follow no links in its folders and limit sizes.
+- Put input of users into `twitch-points.py` only as JSON.
+- Never log or commit credentials. `.env` and `data` are in `.gitignore`.
 
-- Nur der Wächter (`GuardServer`, Container `guard`) hat den Docker-Socket. Was er erlaubt, steht in `DockerRules`, was fest ist, in `DockerRunArguments`. Beides nie lockern, um eine Funktion einfacher zu machen. Neue Docker-Aufrufe brauchen eine `GuardOperation` mit eigener Prüfung.
-- Bots und Backend laufen als Nutzer 10001. Die eine Ausnahme ist der Twitch-Drops-Miner: root mit fünf Capabilities, weil sein Login-Browser sonst nicht startet. Das entscheidet `DockerRules.userOf` am Image, das Backend kann es nicht verlangen.
-- In die Ordner der Bots schreibt nur der Wächter (`BotFolders`). Den Ordner der Drops-Miner liest auch nur er.
-- Jeder Bot hat ein eigenes Netz (`BotNetworks`). Nie zwei Bots in ein gemeinsames legen: `enable_icc=false` wirkt nicht auf jedem Server.
-- Die Oberflächen der Bots gibt es nur auf `BOT_UI_PORT`, nie unter der Adresse des Panels (`BotUiAccess`, `Caddyfile`). Ihre Scripts könnten sonst den Login aus dem `localStorage` lesen.
-- Ordner von Bots, die es nicht mehr gibt, nur beiseitelegen (`setFolderAside`), nie sofort löschen.
-- Alles, was aus einem Bot kommt (Dateien, Ausgabe, Weboberfläche), ist nicht vertrauenswürdig. Keinen Links in seinen Ordnern folgen, Größen begrenzen.
-- Eingaben der Nutzer nur als JSON in `twitch-points.py` einsetzen.
-- Die Weboberfläche eines Bots darf nur sein Besitzer öffnen, auch kein Admin.
-- Keine Zugangsdaten loggen oder committen. `.env` und `data` sind in `.gitignore`.
+## Release a version
 
-## Version veröffentlichen
+1. Set the same number in both repositories: `build.gradle.kts` here, `package.json`, its lockfile and `openapi.json` in the web app.
+2. Push and wait until both CI runs are green.
+3. In both, run `git tag -a v1.2.3 -F notes.md --cleanup=verbatim` and push the tag. CI builds the images `1.2.3` and creates the release with this text.
 
-1. In beiden Repos dieselbe Nummer eintragen: `build.gradle.kts` hier, `package.json` samt Lockfile und `openapi.json` in der Weboberfläche.
-2. Pushen und warten, bis beide CI-Läufe grün sind.
-3. In beiden Repos `git tag -a v1.2.3 -F notizen.md --cleanup=verbatim` setzen und den Tag pushen. Die CI baut die Images `1.2.3` und legt den Release mit diesem Text an.
+## On a server
 
-## Auf dem Server
-
-- Installationen liegen meist in `/opt/lootpanel` und nutzen fertige Images. Jeder Push auf `main` baut neue und veröffentlicht sie (`.github/workflows/ci.yml`). Zum Entwickeln beide Repos in einen anderen Ordner klonen.
-- Vor Eingriffen ein Backup machen (Admin → Server). `data` und das Volume `postgres-data` nie löschen.
-- Die Historie von `main` nicht umschreiben: Updates laufen mit `--ff-only`.
+- Installations are usually in `/opt/lootpanel` and use finished images. **Every push to `main` builds and publishes new ones** (`.github/workflows/ci.yml`). Clone both repositories elsewhere for development.
+- Make a backup before you change anything (Admin → Server). Never delete `data` or the volume `postgres-data`.
+- Never rewrite the history of `main`, updates use `--ff-only`.
 
 ```bash
 cd /opt/lootpanel
 sudo docker compose ps
 sudo docker compose logs -f api
-sudo docker compose exec db psql -U lootpanel    # Datenbank
-sudo docker ps --filter name=miner-              # die Bots
-sudo docker compose logs guard                   # was der Wächter abgelehnt hat
-sudo docker compose pull && sudo docker compose up -d   # Update
+sudo docker compose logs guard                   # what the guard refused
+sudo docker compose exec db psql -U lootpanel    # database
+sudo docker ps --filter name=miner-              # the bots
+sudo docker compose pull && sudo docker compose up -d   # update
 ```
 
-## Noch nicht mit echten Konten getestet
+## Not yet tested with real accounts
 
-Beim ersten Einsatz auf dem Server prüfen:
+Checked so far: Steam login with a QR code and a collected card, and Epic connected, a game claimed, login still valid after some hours.
 
-- [ ] Twitch-Login des Punkte-Miners, danach Punkte und „Live“ auf der Detailseite
-- [ ] Ein Drop, den der Punkte-Miner abholt, in der Liste des Bots
-- [ ] Login im Drops-Miner und ein abgeholter Drop in der Liste
-- [ ] Kick-Login mit der Handy-App und mit Token, danach die Vorschläge bei den Spielen und ein abgeholter Drop
-- [x] Steam-Login mit QR-Code und eine abgeholte Karte
-- [ ] Pausieren des Steam-Bots
-- [ ] Ein Gratisspiel, das der Steam-Bot holt
-- [ ] Ein Sparziel, das erreicht wird, und die Meldung, wenn ein Punkte-Bot nichts bekommt
-- [ ] „Abos zuerst“ beim Punkte-Miner und die neuen Einstellungen des Kick-Miners
-- [ ] Logins bei den Stores des Games Claimers und ein abgeholtes Spiel
-- [x] Epic-Konto verbinden, ein Spiel abholen, Login nach einigen Stunden noch gültig
-- [ ] Epic-Login mit Bestätigen: danach ein Spiel abholen und Login nach einigen Stunden noch gültig
-- [ ] GOG-Konto verbinden: Nimmt GOG den Login von Galaxy beim Abholen an? Sonst steht „GOG answers“ oder „GOG refuses“ im Log
-- [ ] Handyspiele und 100-%-Rabatte bei Epic
-- [ ] Games Claimer nur mit Epic und GOG: Sein Container wartet dann nur
-- [ ] Punkte-Bot, der nur läuft, wenn jemand live ist
-- [ ] DLCs und Handyspiele im Games Claimer
-- [ ] Discord-Nachricht
-- [ ] Benachrichtigung auf einem Android-Handy und einem iPhone
-- [ ] HTTPS-Zertifikat mit eigener Domain
-- [ ] Zweiter Port für die Bot-Oberflächen hinter Apache
-- [ ] Eigenes Netz mit `docker-network/setup.sh`, Webserver davor
+Twitch:
+
+- [ ] Login of the points miner, then points and “Live” on its page
+- [ ] A drop that the points miner claims, in the list of the bot
+- [ ] Points bot that only runs while somebody is live
+- [ ] A savings goal that is reached: the message, and the bot moves on to other streamers
+- [ ] The message when a points bot earns nothing
+- [ ] “Subscriptions first”
+- [ ] Login in the drops miner, a claimed drop in the list and as a message
+- [ ] Hint for a chosen game that is not linked. Also the size of `/api/campaigns`: above 8 MB there is no hint, only a warning in the log
+
+Kick and Steam:
+
+- [ ] Kick login with the app and with a token, then the suggested games, a claimed drop and the settings
+- [ ] Pausing the Steam bot, and a free game that it adds
+
+Games Claimer:
+
+- [ ] Logins to the stores and a claimed game, also DLCs and games for phones
+- [ ] Epic login by confirming, then a claimed game, login still valid after some hours
+- [ ] Games for phones and 100% discounts at Epic
+- [ ] GOG: does it accept the login of Galaxy when claiming? If not, the log says “GOG answers” or “GOG refuses”
+- [ ] Only Epic and GOG chosen: the container just waits
+
+Server and devices:
+
+- [ ] Message at Discord, notification on an Android phone and an iPhone
+- [ ] The installed app on both: icon, start screen, shortcuts, start without a connection
+- [ ] HTTPS certificate with an own domain
+- [ ] Second port for the web UIs of the bots behind Apache
+- [ ] Separate network with `docker-network/setup.sh` and a web server in front
+- [ ] Shared blackjack table with several real players

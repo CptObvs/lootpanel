@@ -64,7 +64,7 @@ The page of a bot SHALL link the open source project that it runs.
 
 #### Scenario: A running bot
 - **WHEN** a user opens the page of a bot
-- **THEN** its project is linked below its name
+- **THEN** its project is linked at the top, without opening anything
 
 ### Requirement: Notifications within reach
 Every page SHALL link to the settings of the notifications and show whether this browser gets them. The page with the bots offers to turn them on until the user does so or closes the offer.
@@ -104,6 +104,21 @@ With the public address set, the panel SHALL introduce itself to visitors in Eng
 #### Scenario: Somebody with an account
 - **WHEN** a user with a login on this device opens the address
 - **THEN** they get to their start page at once
+
+### Requirement: Installable app
+Phones and desktops SHALL be able to install LootPanel as an app. It SHALL also start without a connection and then offer Gold Rush. This needs HTTPS.
+
+#### Scenario: Start without a connection
+- **WHEN** a user who is logged in opens the app offline
+- **THEN** Gold Rush opens and a sign says that they are offline
+
+#### Scenario: Another page
+- **WHEN** a user opens another page offline
+- **THEN** it says that it needs a connection, and opens by itself once there is one
+
+#### Scenario: A new version
+- **WHEN** the app starts with a connection after an update
+- **THEN** it shows the new version
 
 ### Requirement: One pinned bot
 Users SHALL be able to pin one bot, which is listed first.

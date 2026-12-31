@@ -1,0 +1,135 @@
+[← LootPanel](../README.md)
+
+# Decisions
+
+Why something is in LootPanel, or not. New decisions go to the top of their list, one short line each. Before you propose something, look for it in [later, maybe](#later-maybe) and [rejected](#rejected): the reason often still holds.
+
+How single changes were built is in the `design.md` files in [`openspec/changes/archive`](../openspec/changes/archive).
+
+## Built
+
+### 1.7.0
+
+| What | Why |
+|---|---|
+| Docs in English, one README per repository | Wish of the owner: shorter, and each fact in one place only. |
+| Gold Rush brings coins by the hour, 3 and 1 more for each vault ever opened | Wish of the owner: a lasting source of coins for the casino. Coins wait for 24 hours at most. |
+| Daily Code removed | Wish of the owner: nobody needs it beside Gold Rush, the casino and the daily chest. Experience from it stays. |
+| Helpers of Gold Rush visibly work, the whole scene can be clicked | They stood around, and nobody saw what they were for. |
+| Gold, coins and channel points have their own pictures | They looked the same and got mixed up. |
+| One blackjack table for everyone, six seats, one dealer | Like roulette, everyone sees the others play. Alone, the cards still come at once. |
+| Blackjack: 30 seconds to think after each move, 12 seconds between rounds with others | Nobody can block the table, and the others can join again. |
+| Roulette and blackjack share `SharedRound` in the web app | Version check, reconnect and deadline are the same. |
+| The balance updates after the last card or the spin | Otherwise it gives the result away. |
+| The app starts without a connection, only Gold Rush is playable then | Hits can wait to be counted. Buying needs the server, so nobody can cheat. |
+| Own service worker (`push.js`) instead of `@angular/service-worker` | It existed for notifications already. It asks the server first, so an update never gets stuck. |
+| Offline is what failed requests say, not only `navigator.onLine` | A phone with bad reception still claims to be online. |
+| The saved Gold Rush game outlives an expired session, but not a logout | Hits that were not sent yet would be lost. |
+| Points bot leaves a streamer whose savings goal is reached, but only while another one still brings points | The miner looks up its limit at every choice, so no restart is needed, and the bot never idles. |
+| Drops of the Twitch Drops bot are reported | The miner gives its history over HTTP now, so the guard did not have to change. |
+| Hint when a chosen game is not linked, only for the Twitch Drops bot | Without chosen games, nobody knows what the user wants. The link goes to Twitch itself, never to an address from the bot. |
+| “Play together” only lists exact titles that Steam knows as online co-op or PvP | A wrong match is worse than none. |
+| An empty answer of Steam counts as no answer | Steam does that when it is asked too often. Stored as “not found”, it would stay wrong forever. |
+| Games Claimer page: games first, statistics and console folded | It finds something about once a week. Codes and missed games are the only cases where the user has to act. |
+| Link to the bot's project next to “Back” | Inside the console, nobody saw it. |
+
+### 1.6
+
+| What | Why |
+|---|---|
+| Words that players use in English stay English in the German texts | Literal translations sounded wrong. |
+| Savings goals never redeem anything | That is up to the user. The rewards come from Twitch without a login. |
+| Warning when a points bot earns nothing for three hours | The most common silent failure. It is about the whole bot, because Twitch only counts two streams. |
+| Renamed streamers are marked after two answers in a row | A single answer can have gaps. |
+| Landing page only with `PUBLIC_URL`, as two static HTML pages | Prerendering the app would be much more work for nothing: everything else is behind the login. |
+| The bot is called “Games Claimer” everywhere | “Free games” sounded as if LootPanel offered games. |
+| Daily limits for experience: 3 games, 2 drops, 3,000 points | A new bot claims the games of months on its first day and decided the leaderboard. |
+| Experience but no coins for having the page open | Ad networks forbid rewards for visits, and ads should stay possible. |
+| Shared shaft pays helpers when they open the game | So two users never lock each other in the database. |
+| Badges for a day only from a fixed list | Somebody would have to check free text. |
+| Icons and colours of Gold Rush are not for sale | They show how deep somebody was. |
+| The leaderboard sorts by experience, not coins | Otherwise every purchase would cost places. |
+| Acid mine for everyone below 10 coins, every 30 minutes | Whoever lost everything can always come back. |
+| Points miner asks for a new code after 30 minutes and checks its login every hour | It would wait forever, or run on with a revoked login. Only a clear no from Twitch deletes the login. |
+| Lost login of the Twitch Drops bot is reported after three minutes | It needs that long to restore its login after a start. An unclear answer never counts as lost. |
+| Links to redeem codes only for GOG and Legacy Games | Addresses from a bot are untrusted. One is built by LootPanel, the other has to lead to legacygames.com. |
+| Last call twelve hours before a missed game ends | Not earlier, because some offers only last a day. |
+| Epic wants a confirmation in the account: LootPanel only says so | Only the user may agree to terms. |
+
+### 1.5
+
+| What | Why |
+|---|---|
+| Everybody at the roulette table is visible, also those hidden from the leaderboard | Whoever plays sits there for all to see. |
+| Bots, invitations and experience are not for sale | They burden the server, bypass the admin or make the leaderboard worthless. |
+| Codes from the own loot go to the shop without approval | They provably come from the bot. Keys typed in by users need an admin. |
+| Epic never in the browser of the bot | Nearly all captchas came from there. |
+| Only Epic, Prime Gaming, GOG and Steam can be chosen | They work reliably. Whoever chose another one earlier keeps it. |
+| Epic login by confirming a code, started with the client id of Fortnite on the Switch | The launcher may not use this login. Without a code, the user pastes the address instead. |
+| GOG login by pasting an address | GOG has no login with a code. Catching the address would need a browser extension. |
+| One bot for all stores, Epic and GOG included | Whoever turns the bot on expects it to claim everything. |
+| The container also runs when no store needs its browser | It hardly needs memory, and all bots start, stop and expire the same way. |
+| 100% discounts at Epic only on request | Mostly small games that not everybody wants. |
+| Gold Rush has its own gold | A clicker would make the coins and the shop worthless. |
+
+### 1.4 and older
+
+| What | Why |
+|---|---|
+| LootPanel claims at Epic itself, like its launcher | No browser, container or password. Epic does not provide for it, so users confirm the risk. |
+| The same is not possible for Twitch and Kick | Both check for a real browser. It would need disguise. |
+| Coins cannot be bought or paid out, bets up to 500 | Otherwise the casino would be gambling. |
+| Coins for at most five bots, twice as many for those that wait | Nobody should run useless bots, and saving memory should pay off. |
+| New accounts start without coins | Otherwise it pays off to invite yourself. |
+| Steam bot adds free games with `addlicense`, off by default | No browser and no captcha, but it changes the library. |
+| The Games Claimer sends no messages itself | LootPanel already does, so they came twice. |
+| Login browser with `--ignore-gpu-blocklist` | Without a graphics card there was no WebGL. It does not pretend to be another device. |
+| One switch per kind of notification, for push and Discord together | Otherwise there would be twice as many. |
+| Steam cards with [ArchiSteamFarm](https://github.com/JustArchiNET/ArchiSteamFarm), login only by QR code | Needs about 75 MB, and LootPanel never sees a password. |
+| Drops of the points bot are noted by a hook in `claim_drop` | The output names neither campaign nor game. |
+| List of giveaways from [GamerPower](https://www.gamerpower.com/api-read) | Free and without a key. It requires a visible link. No images, so that it does not see visitors. |
+| Points miner of [mpforce1](https://github.com/mpforce1/Twitch-Channel-Points-Miner) | The original finds no drops since July 2026. |
+| Kick bots only run while there are drops | Saves memory. |
+
+## Later, maybe
+
+| What | What is missing |
+|---|---|
+| Kick miner 2 | Login, addresses and files differ from 1.x. Check with a real account first. |
+| Alert for drops of the own games without a bot | Twitch only shows campaigns after a login. Possible for Kick. |
+| Steam points shop: free stickers and avatars ([FreePointsShop](https://github.com/DevSplash/FreePointsShop)) | The Steam bot has to prove itself first. A plugin has to fit the version of ArchiSteamFarm. |
+| Give coins to others | Second accounts could get around the limit of paid bots. |
+| Alert when the whole server is down ([Healthchecks](https://healthchecks.io)) | Needs an account at another service. |
+| Kick campaigns with rewards and end | The API is undocumented, the unit of the required time unconfirmed. |
+| Weekly summary by push or Discord | Nothing, `LeaderboardServiceImpl.loot` has the numbers. |
+| Value of the claimed games | Needs slow requests in the background, and Steam does not have every game. |
+| SHiFT codes for Borderlands ([AutoSHiFt](https://github.com/zarmstrong/autoshift)) | LootPanel would have to store a password. |
+| Message about new games at Epic | Only with a switch of its own, otherwise twice for users of the Games Claimer. |
+| Run the Games Claimer only while it looks for games | Saves about 1 GB per bot. Check with real logins whether they survive the restart. |
+| Seasons for the leaderboard | First see whether the games are used. |
+
+## Rejected
+
+| What | Why |
+|---|---|
+| Duels between users (existed in 1.3) | Removed on request. Roulette, blackjack and Gold Rush are enough. |
+| Rewriting the other bots | Their value is that somebody adapts them to changed websites almost every week. LootPanel only does what works without a browser. |
+| A fork of the Games Claimer | 18 versions in five months, we could not keep up. Better report bugs there. |
+| [Blood](https://github.com/anomalyco/blood) as a language | Public since December 2026, its encryption is unaudited and everything can change before 1.0. The bots need a browser and safe HTTPS. |
+| Claiming at Prime Gaming ourselves | Needs the cookies of an Amazon account, which also has purchases. The Games Claimer can do it. |
+| Claiming at Steam ourselves | The Steam bot already does, without a browser. |
+| Claiming at itch.io, IndieGala, Ubisoft and Microsoft ourselves | No login for programs. It would need passwords, copied cookies or disguise. |
+| [ItchClaim](https://github.com/Smart123s/ItchClaim) as a bot | Needs the password and bypasses Cloudflare. |
+| Free assets at Fab | Epic's checkout with a captcha, and everyone has to accept the licence first. |
+| Accepting terms of stores automatically | That is a contract, which only the user can agree to. |
+| Services that solve captchas, or hiding from bot detection | Endangers the accounts of the users. |
+| Plugins for free packages at Steam ([FreePackages](https://github.com/Citrinate/FreePackages), [ASFFreeGames](https://github.com/maxisoft/ASFFreeGames)) | One floods the library, the other has had no release since March 2025. The built-in command is enough. |
+| Trading, market and levelling up at Steam | Moves things of value, and mistakes cannot be undone. |
+| Discord Quests | Discord forbids automated accounts and banned some for it in 2026. |
+| Microsoft Rewards, and the stores of PlayStation and Xbox | Bots are forbidden, or the account holds payment data. |
+| Drops at YouTube, Rumble, Trovo and Bilibili | No maintained bot, a Google account on the server, a platform that has announced its end, or only for Chinese accounts. |
+| [GrubDrops](https://github.com/grubdrops/grubdrops) | Nothing new, and it wants access to Docker. |
+| Check-in at HoYoLAB | For few games, and the cookie gives access to the game account. |
+| Drops calendar of ttv-alerts.com | Its terms forbid passing the list on. |
+| Deals of CheapShark | Would turn a panel for loot into a shopping site. |
+| Discord bot for free games | The Games Claimer and the list of GamerPower cover it. |

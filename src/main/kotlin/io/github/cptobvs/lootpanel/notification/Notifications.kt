@@ -66,6 +66,14 @@ data class DropsClaimed(val rewards: List<String>) : Notification {
     override val german get() = "🪂 Neue Drops: ${rewards.joinToString()}"
 }
 
+/** A drops miner should watch them, but Twitch hands out nothing before the user has linked an account. */
+data class GamesNotLinked(val games: List<String>) : Notification {
+    override val kind get() = NotificationKind.DROPS
+    override val text get() = "🔗 No drops yet for ${games.joinToString()}. Link your game account on Twitch first."
+    override val german
+        get() = "🔗 Noch keine Drops für ${games.joinToString()}. Verknüpfe erst deinen Spiel-Account bei Twitch."
+}
+
 data class BotCrashed(val bot: String, val reason: String) : Notification {
     override val kind get() = NotificationKind.BOTS
     override val text get() = "⚠️ $bot is no longer running. $reason"

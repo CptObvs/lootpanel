@@ -14,10 +14,7 @@ import io.github.cptobvs.lootpanel.results.DailyPoints
 import io.github.cptobvs.lootpanel.results.DropsReader
 import io.github.cptobvs.lootpanel.results.FreeGame
 import io.github.cptobvs.lootpanel.results.GameState
-import io.github.cptobvs.lootpanel.results.GamesReader
 import io.github.cptobvs.lootpanel.results.PointsHistoryRepository
-import io.github.cptobvs.lootpanel.steam.SteamClaimRepository
-import io.github.cptobvs.lootpanel.store.StoreRepository
 import io.github.cptobvs.lootpanel.user.User
 import io.github.cptobvs.lootpanel.user.UserRepository
 import org.springframework.stereotype.Service
@@ -33,7 +30,7 @@ import java.time.LocalDate
 class LeaderboardServiceImpl(
     private val users: UserRepository,
     private val instances: InstanceRepository,
-    private val gamesReader: GamesReader,
+    private val botGames: BotGames,
     private val dropsReader: DropsReader,
     private val claimedDrops: ClaimedDropRepository,
     private val pointsHistory: PointsHistoryRepository,
@@ -41,8 +38,6 @@ class LeaderboardServiceImpl(
     private val gameRewards: GameRewardRepository,
     private val mines: MineRepository,
     private val coins: Coins,
-    private val steamClaims: SteamClaimRepository,
-    private val storeAccounts: StoreRepository,
     private val properties: AppProperties,
     private val clock: Clock,
 ) : LeaderboardService {
@@ -100,10 +95,7 @@ class LeaderboardServiceImpl(
     private fun entry(user: User, bots: List<Instance>, points: List<DailyPoints>, now: Instant): LeaderboardEntry {
         val start = now - PERIOD
         // Two bots with the same account find the same games.
-        val games = bots.filter { it.type == BotType.GAMES }
-            .flatMap { gamesReader.read(it.id).games + storeAccounts.findGames(it.id) }
-            .plus(bots.filter { it.type == BotType.STEAM }.flatMap { steamClaims.findAll(it.id) })
-            .filter { it.state == GameState.CLAIMED }
+        val games = botGames.of(bots).filter { it.state == GameState.CLAIMED }
             .distinctBy { it.store to it.title }
         val drops = bots.flatMap(::drops)
         val opened = chests.findAll(user.id)
@@ -127,7 +119,6 @@ class LeaderboardServiceImpl(
             ),
             stores = games.distinctBy(FreeGame::store).size,
             longestStreak = longestStreak(opened.map(OpenedChest::day).toSet()),
-            locks = played.count { it.source == GameReward.LOCK },
             visits = played.filter { it.source.startsWith(GameReward.VISIT) }.distinctBy(GameReward::day).size,
             depth = mines.bestDepth(user.id),
         )

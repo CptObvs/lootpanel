@@ -26,10 +26,10 @@ enum class CoinSource(
     /** For those who have lost everything. */
     ACID_MINE("acid_mine"),
 
-    /** The lock of the day. */
+    /** A game that is gone. Old entries still have it. */
     PLAYING("playing"),
 
-    /** Chests of the mine. */
+    /** What the mine brings every hour. */
     MINE("mine"),
 
     /** For reaching a chest there for the first time. */

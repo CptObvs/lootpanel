@@ -15,12 +15,20 @@ import org.springframework.web.bind.annotation.RestController
 @Tag(name = "Community")
 @RestController
 @RequestMapping("/leaderboard")
-class LeaderboardController(private val leaderboard: LeaderboardService, private val chests: ChestService) {
+class LeaderboardController(
+    private val leaderboard: LeaderboardService,
+    private val chests: ChestService,
+    private val sharedGames: SharedGamesService,
+) {
     /** What the bots of all users have collected. Everyone sees the names, but not the bots or accounts. */
     @GetMapping
     fun getLeaderboard(
         @AuthenticationPrincipal user: CurrentUser,
     ) = leaderboard.entries(user.id)
+
+    /** Free games that several users own and can play together online, with their names. */
+    @GetMapping("/shared-games")
+    fun getSharedGames() = sharedGames.list()
 
     /** Whether others see the user on the leaderboard. */
     @PutMapping("/visibility")

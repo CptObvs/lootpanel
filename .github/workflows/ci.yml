@@ -3,7 +3,7 @@ name: CI
 on:
   push:
     branches: [main]
-    # A new version, see "Version veröffentlichen" in AGENTS.md of lootpanel.
+    # A new version, see "Release a version" in AGENTS.md of lootpanel.
     tags: ['v*']
   pull_request:
 

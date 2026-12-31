@@ -1,7 +1,7 @@
 # Settings for users have short names in .env, see .env.example.
 app:
   data-dir: ${DATA_DIR:data}
-  # User whose password is reset at startup, see docs/betrieb.md
+  # User whose password is reset at startup, see docs/operation.md
   reset-password-for: ${RESET_PASSWORD_FOR:}
   # Where the guard listens, which uses Docker on behalf of the backend. Empty: use Docker directly.
   guard-socket: ${GUARD_SOCKET:}
@@ -31,6 +31,8 @@ app:
     live-interval: 2m
     # How often to claim free games for connected accounts of stores
     store-interval: 15m
+    # How often to look for games that several users own
+    shared-games-interval: 10m
     subnets: ${BOT_SUBNETS:10.214.0.0/16}
     images:
       twitch-drops: ${DROPS_DOCKER_IMAGE:rangermix/twitch-drops-miner:latest}

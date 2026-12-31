@@ -33,6 +33,9 @@ priority = [getattr(Priority, name) for name in (
 
 bet_max_users = @BET_MAX_USERS@
 
+# How many points the owner is saving for, by streamer.
+goals = @GOALS@
+
 twitch_miner = TwitchChannelPointsMiner(
     **options,
     username=@USERNAME@,
@@ -78,12 +81,27 @@ twitch_miner = TwitchChannelPointsMiner(
 )
 
 
+def leave_saved_up(streamers):
+    """Skip streamers with enough points while another one still brings some. Twitch only counts two at once."""
+    def is_needed(streamer):
+        # Whoever has no points has not turned them on.
+        points = streamer.channel_points
+        return streamer.is_online and 0 < points < goals.get(streamer.username, float("inf"))
+
+    skip = any(is_needed(streamer) for streamer in streamers)
+    for streamer in streamers:
+        # Not all forks know the limit. A streamer who is exactly at it is still watched.
+        if streamer.username in goals and hasattr(streamer.settings, "points_limit"):
+            streamer.settings.points_limit = goals[streamer.username] - 1 if skip else False
+
+
 def write_points():
     """Keep data/points.json up to date, which LootPanel reads."""
     while True:
         time.sleep(15)
         if not twitch_miner.original_streamers:
             continue  # The points are still being loaded.
+        leave_saved_up(twitch_miner.streamers)
         earned = {}
         for streamer in twitch_miner.streamers:
             for reason, entry in dict(streamer.history).items():

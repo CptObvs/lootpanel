@@ -13,14 +13,12 @@ import io.github.cptobvs.lootpanel.instance.InstanceUpdates
 import io.github.cptobvs.lootpanel.notification.Notification
 import io.github.cptobvs.lootpanel.notification.StoreNeedsUser
 import io.github.cptobvs.lootpanel.notification.UserNotification
-import io.github.cptobvs.lootpanel.proxy.BotUiClient
 import io.github.cptobvs.lootpanel.user.User
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.context.ApplicationEventPublisher
-import tools.jackson.databind.json.JsonMapper
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.time.Clock
@@ -32,9 +30,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertIs
 
 class DropsLoginTest : IntegrationTest() {
-    @Autowired private lateinit var http: BotUiClient
-
-    @Autowired private lateinit var json: JsonMapper
+    @Autowired private lateinit var miner: DropsMinerClient
 
     @Autowired private lateinit var logins: DropsLogins
 
@@ -84,7 +80,7 @@ class DropsLoginTest : IntegrationTest() {
             start()
         }
         val events = ApplicationEventPublisher { news += (it as UserNotification).notification }
-        watcher = DropsLoginWatcher(http, json, logins, bots, updates, events, clock)
+        watcher = DropsLoginWatcher(miner, logins, bots, updates, events, clock)
     }
 
     @AfterEach

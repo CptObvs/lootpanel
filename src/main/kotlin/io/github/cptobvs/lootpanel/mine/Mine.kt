@@ -139,6 +139,7 @@ data class MineStats(
  * @property settledAt until when the work of the helpers is counted
  * @property dugAt until when the time of the hand is used up by its hits
  * @property dropAt when the next drop comes down
+ * @property coinsAt until when its coins are paid, null in states from before 1.7.0
  */
 data class MineState(
     val settledAt: Instant,
@@ -154,6 +155,7 @@ data class MineState(
     val perks: Map<MinePerk, Int> = emptyMap(),
     val record: Int = 0,
     val stats: MineStats = MineStats(),
+    val coinsAt: Instant? = null,
 ) {
     fun count(helper: MineHelper) = helpers[helper] ?: 0
 
@@ -163,7 +165,7 @@ data class MineState(
 /**
  * The rules of the mine. Chance only decides when a drop comes.
  *
- * Gold is not coins: it only counts in the mine and grows without a limit.
+ * Gold is not coins: it only counts in the mine and grows without a limit. What lasts is how many coins the mine brings.
  */
 object Mine {
     const val MAX_BOTS = 5
@@ -187,6 +189,12 @@ object Mine {
     const val VAULT_EVERY = 10
     private const val VAULT_HARDNESS = 3
     private const val VAULT_GOLD = 1.0
+
+    /** Every hour, and one more for each vault that was ever open. */
+    private const val COINS_PER_HOUR = 3
+
+    /** For so long, coins wait for the user. */
+    private val COINS_WAIT: Duration = Duration.ofDays(1)
     private const val PRICE_GROWTH = 1.15
     private val MILESTONES = listOf(10, 25, 50, 100, 150, 200)
     private const val STAR_BONUS = 0.05
@@ -215,8 +223,8 @@ object Mine {
     /** Shorter than fingers need, but longer than most programs that click. */
     private val HIT_TAKES: Duration = Duration.ofMillis(60)
 
-    /** Hits are reported together, sometimes late. */
-    private val HAND_WAITS: Duration = Duration.ofMinutes(1)
+    /** Hits are reported together, and late when the phone was offline. */
+    private val HAND_WAITS: Duration = Duration.ofHours(1)
 
     fun isVault(depth: Int) = depth % VAULT_EVERY == 0
 
@@ -227,7 +235,7 @@ object Mine {
     }
 
     /** What an open chest contains on top of the gold of the hits. */
-    private fun chestGold(state: MineState, depth: Int) = hardness(depth) *
+    fun chestGold(state: MineState, depth: Int) = hardness(depth) *
         ((if (isVault(depth)) VAULT_GOLD else CHEST_GOLD) + TREASURE_BONUS * state.level(MinePerk.TREASURE))
 
     /** For opening all vaults up to this chest for the first time. The first one brings a star, the next one two. */
@@ -291,6 +299,16 @@ object Mine {
             .copy(settledAt = maxOf(state.settledAt, now))
     }
 
+    fun coinsPerHour(state: MineState) = COINS_PER_HOUR + state.record / VAULT_EVERY
+
+    /** How many coins the mine has brought until [now]. What is left of the hour counts for the next one. */
+    fun collectCoins(state: MineState, now: Instant): Pair<MineState, Long> {
+        val from = maxOf(state.coinsAt ?: now, now - COINS_WAIT)
+        val takes = Duration.ofHours(1).dividedBy(coinsPerHour(state).toLong())
+        val coins = Duration.between(from, now).dividedBy(takes).coerceAtLeast(0)
+        return state.copy(coinsAt = from + takes.multipliedBy(coins)) to coins
+    }
+
     /** How long the helpers work on their own. */
     fun away(state: MineState): Duration = AWAY.multipliedBy(1L + state.level(MinePerk.NIGHT))
 
@@ -351,6 +369,7 @@ object Mine {
         stars = state.stars + starsNow(state),
         perks = state.perks,
         record = state.record,
+        coinsAt = state.coinsAt,
         stats = state.stats.copy(mines = state.stats.mines + 1),
     )
 }

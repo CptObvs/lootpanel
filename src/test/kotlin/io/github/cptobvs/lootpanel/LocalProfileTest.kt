@@ -4,6 +4,7 @@ import io.github.cptobvs.lootpanel.bot.GameStore
 import io.github.cptobvs.lootpanel.instance.ClaimSettings
 import io.github.cptobvs.lootpanel.instance.Instance
 import io.github.cptobvs.lootpanel.instance.InstanceRepository
+import io.github.cptobvs.lootpanel.leaderboard.GameModeRepository
 import io.github.cptobvs.lootpanel.results.ClaimedGameRepository
 import io.github.cptobvs.lootpanel.results.DailyPoints
 import io.github.cptobvs.lootpanel.results.PointsHistoryRepository
@@ -11,6 +12,7 @@ import io.github.cptobvs.lootpanel.results.RedeemedCodeRepository
 import io.github.cptobvs.lootpanel.security.AuthService
 import io.github.cptobvs.lootpanel.store.StoreAccount
 import io.github.cptobvs.lootpanel.store.StoreRepository
+import io.github.cptobvs.lootpanel.twitch.ToldCampaignRepository
 import io.github.cptobvs.lootpanel.user.Permission
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
@@ -33,6 +35,8 @@ class LocalProfileTest(
     @Autowired private val games: ClaimedGameRepository,
     @Autowired private val codes: RedeemedCodeRepository,
     @Autowired private val accounts: StoreRepository,
+    @Autowired private val campaigns: ToldCampaignRepository,
+    @Autowired private val modes: GameModeRepository,
 ) {
     @Test
     fun `runs without a database server`() {
@@ -59,5 +63,9 @@ class LocalProfileTest(
         val account = accounts.find(bot.id, GameStore.EPIC)!!
         assertTrue(accounts.addToldOffer(account, "o1"))
         assertFalse(accounts.addToldOffer(account, "o1"))
+        assertTrue(campaigns.add(bot.id, "c1"))
+        assertFalse(campaigns.add(bot.id, "c1"))
+        repeat(2) { modes.add("game", isOnline = true) }
+        assertEquals(mapOf("game" to true), modes.findAll())
     }
 }

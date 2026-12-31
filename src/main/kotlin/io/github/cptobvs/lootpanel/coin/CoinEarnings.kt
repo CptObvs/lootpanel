@@ -13,6 +13,7 @@ import io.github.cptobvs.lootpanel.notification.GamesClaimed
 import io.github.cptobvs.lootpanel.notification.UserNotification
 import io.github.cptobvs.lootpanel.results.DropsReader
 import org.springframework.context.event.EventListener
+import org.springframework.data.repository.findByIdOrNull
 import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Component
 import java.time.Clock
@@ -44,7 +45,7 @@ class CoinEarnings(
         active.filter { it.pinned && !needsLogin(it) }.forEach {
             coins.add(it.userId, CoinSource.BOTS, mine.partnerCoins(it.userId))
         }
-        // Nobody else watches what these bots claim.
+        // From their file, because a bot with a password on its page tells nobody else.
         active.filter { it.type == BotType.TWITCH_DROPS }.forEach {
             coins.add(it.userId, CoinSource.LOOT, claimedLastHour(it) * DROP)
         }
@@ -67,11 +68,14 @@ class CoinEarnings(
     fun onLoot(event: UserNotification) {
         val amount = when (val news = event.notification) {
             is GamesClaimed -> news.titles.size * GAME
-            is DropsClaimed -> news.rewards.size * DROP
+            is DropsClaimed -> if (isPaidByHour(event.instanceId)) return else news.rewards.size * DROP
             else -> return
         }
         coins.add(event.userId, CoinSource.LOOT, amount)
     }
+
+    private fun isPaidByHour(instanceId: String?) =
+        instanceId?.let(instances::findByIdOrNull)?.type == BotType.TWITCH_DROPS
 
     private companion object {
         const val MAX_BOTS = 5

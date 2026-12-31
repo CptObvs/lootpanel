@@ -9,16 +9,9 @@ import io.github.cptobvs.lootpanel.instance.InstanceWatcher
 import io.github.cptobvs.lootpanel.instance.PerRun
 import io.github.cptobvs.lootpanel.notification.StoreNeedsUser
 import io.github.cptobvs.lootpanel.notification.UserNotification
-import io.github.cptobvs.lootpanel.proxy.BotUiClient
 import org.springframework.context.ApplicationEventPublisher
-import org.springframework.http.HttpHeaders
-import org.springframework.http.HttpMethod
-import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Component
-import tools.jackson.core.JacksonException
-import tools.jackson.databind.json.JsonMapper
-import java.net.URI
-import java.net.http.HttpRequest.BodyPublishers
+import org.springframework.util.unit.DataSize
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
@@ -26,8 +19,7 @@ import java.time.Instant
 /** Notices when a drops miner has lost its Twitch login. It keeps running then, but does nothing. */
 @Component
 class DropsLoginWatcher(
-    private val http: BotUiClient,
-    private val json: JsonMapper,
+    private val miner: DropsMinerClient,
     private val logins: DropsLogins,
     private val bots: Bots,
     private val updates: InstanceUpdates,
@@ -58,18 +50,9 @@ class DropsLoginWatcher(
         }
     }
 
-    /** Null if the miner does not tell, for example because its owner has set a password for its page. */
+    /** Null if the miner does not tell. */
     private fun isSignedIn(instance: Instance): Boolean? {
-        val port = instance.port ?: return null
-        val uri = URI("http://127.0.0.1:$port/api/status")
-        val method = HttpMethod.GET.name()
-        val response = http.fetch(uri, method, HttpHeaders(), BodyPublishers.noBody(), TIMEOUT, MAX_BYTES)
-        if (response.statusCode() != HttpStatus.OK.value()) return null
-        val login = try {
-            json.readTree(response.body()).path("login")
-        } catch (_: JacksonException) {
-            return null
-        }
+        val login = miner.get(instance, "status", MAX_SIZE)?.path("login") ?: return null
         return when {
             // Only there while the miner waits for the user.
             login.path("import_pending").asBoolean(false) -> false
@@ -81,10 +64,7 @@ class DropsLoginWatcher(
     }
 
     private companion object {
-        const val MAX_BYTES = 64L * 1024
-
-        /** Short, because the bots are checked one after the other. */
-        val TIMEOUT: Duration = Duration.ofSeconds(5)
+        val MAX_SIZE: DataSize = DataSize.ofKilobytes(64)
 
         /** After a start, the miner first restores its last login. */
         val PATIENCE: Duration = Duration.ofMinutes(3)

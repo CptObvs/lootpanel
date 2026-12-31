@@ -39,26 +39,26 @@ class MineTest : IntegrationTest() {
     }
 
     @Test
-    fun `pays a coin for each chest up to a daily limit`() {
+    fun `brings coins every hour and rewards for depth`() {
         put { copy(dugAt = Instant.now() - Duration.ofMinutes(1)) }
         dig(20).andExpect {
             status { isOk() }
             jsonPath("$.depth") { value(2) }
-            jsonPath("$.coins_today") { value(1) }
+            jsonPath("$.coins_per_hour") { value(3) }
             jsonPath("$.combo_hits") { value(0) }
         }
-        assertEquals(1, coins.balance(alice.id))
-        put { copy(helpers = mapOf(MineHelper.DRAGON to 50), settledAt = Instant.now() - Duration.ofHours(1)) }
+        assertEquals(0, coins.balance(alice.id))
+        val hourAgo = Instant.now() - Duration.ofHours(1)
+        put { copy(helpers = mapOf(MineHelper.DRAGON to 50), settledAt = hourAgo, coinsAt = hourAgo) }
         dig(0).andExpect {
-            jsonPath("$.coins_today") { value(20) }
             jsonPath("$.stats.chests") { exists() }
-            jsonPath("$.away.chests") { exists() }
+            jsonPath("$.away.coins") { value(3) }
             jsonPath("$.best[0].username") { value("alice") }
         }
         // 50 dragons also reach the rewards for chests 10 and 30.
-        assertEquals(420, coins.balance(alice.id))
+        assertEquals(403, coins.balance(alice.id))
         dig(0)
-        assertEquals(420, coins.balance(alice.id))
+        assertEquals(403, coins.balance(alice.id))
         get("/shop", alice).andExpect {
             jsonPath("$.flairs[?(@.flair == 'pickaxe')].owned") { value(true) }
             jsonPath("$.flairs[?(@.flair == 'ufo')].owned") { value(false) }

@@ -6,7 +6,7 @@ Make collecting fun for a group of friends who share one server.
 ## Requirements
 
 ### Requirement: Levels that cannot be farmed
-Games, drops, points, the daily chest, the lock and being there SHALL give experience. All of them SHALL only count up to a daily limit.
+Games, drops, points, the daily chest and being there SHALL give experience, the casino and Gold Rush none. All of them SHALL only count up to a daily limit.
 
 #### Scenario: Many streamers
 - **WHEN** a user earns far more points in a day than others
@@ -29,20 +29,6 @@ All users SHALL share one chat. Messages are deleted after 30 days.
 #### Scenario: A new message
 - **WHEN** someone writes a message
 - **THEN** everyone with the page open sees it at once
-
-### Requirement: Daily Code
-Every day SHALL have one code of symbols, the same for everyone, and seven tries. The code and the results of the others are only shown afterwards.
-
-#### Scenario: Still guessing
-- **WHEN** a user has tries left
-- **THEN** the API does not contain the code
-
-### Requirement: Experience from games
-The Daily Code SHALL give 20 experience, once a day.
-
-#### Scenario: Playing all evening
-- **WHEN** a user cracks the code and plays in the casino afterwards
-- **THEN** only the code gives experience
 
 ### Requirement: Hidden users
 Users SHALL be able to hide from the leaderboard. They still see themselves.
@@ -71,3 +57,14 @@ The leaderboard SHALL show the coins of everybody and be sortable by them. Exper
 #### Scenario: Who is the richest
 - **WHEN** a user sorts by coins
 - **THEN** places and crown follow the coins
+
+### Requirement: Play together
+The community page SHALL list up to five free games that at least two users own and that Steam lists with online co-op or online PvP, with the names of the owners. Users who are hidden or blocked SHALL NOT count. Bots and accounts are not named.
+
+#### Scenario: Two users have the same game
+- **WHEN** two visible users own a game that can be played together online
+- **THEN** the card names the game and both users
+
+#### Scenario: Nothing in common
+- **WHEN** there is no such game
+- **THEN** the card is not shown

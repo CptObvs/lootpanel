@@ -15,31 +15,12 @@ enum class BlackjackResult(
 }
 
 /**
- * Cards are a rank and a suit, such as "10H" or "AS".
+ * The rules. Cards are a rank and a suit, such as "10H" or "AS".
  *
- * @property deck what is left, the next card first
- * @property result null while the player may draw
+ * One fresh deck each round, which is enough for a full table. The dealer draws until 17.
  */
-data class BlackjackRound(
-    val deck: List<String>,
-    val player: List<String>,
-    val dealer: List<String>,
-    val bet: Long,
-    val result: BlackjackResult? = null,
-) {
-    /** What the player gets back, with the bet. */
-    val payout: Long
-        get() = when (result) {
-            BlackjackResult.BLACKJACK -> bet * 5 / 2
-            BlackjackResult.WON -> bet * 2
-            BlackjackResult.DRAW -> bet
-            BlackjackResult.LOST, null -> 0
-        }
-}
-
-/** One fresh deck each round. The dealer draws until 17. */
 object Blackjack {
-    private const val GOAL = 21
+    const val GOAL = 21
     private const val DEALER_STANDS = 17
     private const val ACE = "A"
     private const val ACE_EXTRA = 10
@@ -47,53 +28,39 @@ object Blackjack {
     private val DECK = "SHDC".flatMap { suit -> RANKS.map { "$it$suit" } }
     private val random = SecureRandom()
 
-    fun deal(bet: Long, deck: List<String> = DECK.shuffled(random)): BlackjackRound {
-        val round = BlackjackRound(deck.drop(4), listOf(deck[0], deck[2]), listOf(deck[1], deck[3]), bet)
+    fun newDeck() = DECK.shuffled(random)
+
+    /** Nothing is left to decide. */
+    fun isOver(cards: List<String>) = total(cards) >= GOAL
+
+    fun canDouble(cards: List<String>) = cards.size == 2 && !isOver(cards)
+
+    /** How many cards of the [deck] the dealer takes. */
+    fun dealerDraws(dealer: List<String>, deck: List<String>): Int =
+        deck.indices.first { total(dealer + deck.take(it)) >= DEALER_STANDS }
+
+    fun result(player: List<String>, dealer: List<String>): BlackjackResult {
+        val own = total(player)
+        val other = total(dealer)
         return when {
-            total(round.player) < GOAL -> round
-            total(round.dealer) == GOAL -> round.copy(result = BlackjackResult.DRAW)
-            else -> round.copy(result = BlackjackResult.BLACKJACK)
+            isBlackjack(player) -> if (isBlackjack(dealer)) BlackjackResult.DRAW else BlackjackResult.BLACKJACK
+            own > GOAL || isBlackjack(dealer) -> BlackjackResult.LOST
+            other > GOAL || own > other -> BlackjackResult.WON
+            own == other -> BlackjackResult.DRAW
+            else -> BlackjackResult.LOST
         }
     }
 
-    fun hit(round: BlackjackRound): BlackjackRound {
-        val next = round.copy(deck = round.deck.drop(1), player = round.player + round.deck.first())
-        val total = total(next.player)
-        return when {
-            total > GOAL -> next.copy(result = BlackjackResult.LOST)
-            total == GOAL -> stand(next)
-            else -> next
-        }
+    /** What the player gets back, with the bet. */
+    fun payout(result: BlackjackResult, bet: Long): Long = when (result) {
+        BlackjackResult.BLACKJACK -> bet * 5 / 2
+        BlackjackResult.WON -> bet * 2
+        BlackjackResult.DRAW -> bet
+        BlackjackResult.LOST -> 0
     }
 
-    fun stand(round: BlackjackRound): BlackjackRound {
-        var end = round
-        while (total(end.dealer) < DEALER_STANDS) {
-            end = end.copy(deck = end.deck.drop(1), dealer = end.dealer + end.deck.first())
-        }
-        val player = total(end.player)
-        val dealer = total(end.dealer)
-        return end.copy(
-            result = when {
-                // Only the dealer can have one here, and it beats every other 21.
-                dealer == GOAL && end.dealer.size == 2 -> BlackjackResult.LOST
-
-                dealer > GOAL || player > dealer -> BlackjackResult.WON
-
-                player == dealer -> BlackjackResult.DRAW
-
-                else -> BlackjackResult.LOST
-            },
-        )
-    }
-
-    /** One more card for twice the bet. */
-    fun double(round: BlackjackRound): BlackjackRound {
-        val next = hit(round.copy(bet = round.bet * 2))
-        return if (next.result == null) stand(next) else next
-    }
-
-    fun canDouble(round: BlackjackRound) = round.result == null && round.player.size == 2
+    /** Beats every other 21. */
+    fun isBlackjack(cards: List<String>) = cards.size == 2 && total(cards) == GOAL
 
     /** An ace counts 11 as long as that is not too much. */
     fun total(cards: List<String>): Int {

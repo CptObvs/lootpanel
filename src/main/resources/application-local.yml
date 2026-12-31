@@ -1,4 +1,4 @@
-# Only for development, see docs/entwicklung.md: a database in memory and a fixed login.
+# Only for development, see docs/development.md: a database in memory and a fixed login.
 # H2 is not part of app.jar, so this profile cannot run on a server.
 app:
   data-dir: build/local
