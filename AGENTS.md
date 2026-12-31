@@ -59,7 +59,7 @@ openspec archive add-something      # nach dem Umsetzen, übernimmt die Specs
 
 **Eigener Abholer:** Er gehört zum Games Claimer. `BrowserStores` entscheidet, welche Stores dessen Container braucht, alle anderen übernimmt `StoreClaimer`, solange der Bot an ist. `EpicClient` und `GogClient` sprechen wie die Launcher der Stores, nichts davon ist dokumentiert. Schlägt einer fehl, erst die Antwort ansehen (geloggt werden nur Status und Gründe, nie Inhalte). Den Login bei Epic beginnt `requestCode`. Gibt Epic keinen Code heraus, bleibt der Weg über die Adresse. Captchas nie umgehen: Dann bekommt der Nutzer den Link. Ein neuer Store ist eine Klasse, die `OwnStore` umsetzt, sofern er einen Login für Programme hat, dazu `needsBrowser = false` in `GameStore` und `isDirect` in `stores.ts`.
 
-**Tiefenrausch (`mine`):** Preise und Werte stehen in `Mine`. Der Browser rechnet zwischen zwei Antworten mit (`mine-game.ts`), das letzte Wort hat der Server. Ein neuer Skill ist eine Zeile in `MinePerk`, eine Belohnung eine in `MineReward`, dazu Name und Bild in der Oberfläche.
+**Goldrausch (`mine`):** Preise und Werte stehen in `Mine`. Der Browser rechnet zwischen zwei Antworten mit (`mine-game.ts`), das letzte Wort hat der Server. Ein neuer Skill ist eine Zeile in `MinePerk`, eine Belohnung eine in `MineReward`, dazu Name und Bild in der Oberfläche.
 
 **Etwas gibt Coins:** Wert in `CoinSource`, in der Oberfläche eine Zeile in `GROUPS` in `coin-panel.ts`. Abziehen nur mit `Coins.spend` in derselben Transaktion.
 

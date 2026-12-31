@@ -17,11 +17,11 @@
 
 <table>
   <tr>
-    <td align="center" width="20%"><img src="docs/media/coin.webp" height="72" alt=""><br><b>Twitch Punkte + Drops</b></td>
+    <td align="center" width="20%"><img src="docs/media/coin.webp" height="72" alt=""><br><b>Twitch-Punkte + Drops</b></td>
     <td align="center" width="20%"><img src="docs/media/parachute.webp" height="72" alt=""><br><b>Twitch nur Drops</b></td>
-    <td align="center" width="20%"><img src="docs/media/kick-parachute.webp" height="72" alt=""><br><b>Kick Drops</b></td>
+    <td align="center" width="20%"><img src="docs/media/kick-parachute.webp" height="72" alt=""><br><b>Kick-Drops</b></td>
     <td align="center" width="20%"><img src="docs/media/handheld.webp" height="72" alt=""><br><b>Games Claimer</b></td>
-    <td align="center" width="20%"><img src="docs/media/cards.webp" height="72" alt=""><br><b>Steam Karten</b></td>
+    <td align="center" width="20%"><img src="docs/media/cards.webp" height="72" alt=""><br><b>Steam-Karten</b></td>
   </tr>
   <tr>
     <td valign="top">Schaut deinen Streamern zu und holt ihre Drops gleich mit ab. Ein Bot macht beides.</td>

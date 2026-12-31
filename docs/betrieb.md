@@ -10,8 +10,8 @@ Alle Befehle laufen in `/opt/lootpanel`.
 - [Backups und Umzug](#backups-und-umzug)
 - [Passwort vergessen](#passwort-vergessen)
 - [Punkte-Miner austauschen](#punkte-miner-austauschen)
-- [Kick Drops](#kick-drops)
-- [Steam Karten](#steam-karten)
+- [Kick-Drops](#kick-drops)
+- [Steam-Karten](#steam-karten)
 
 ## Games Claimer
 
@@ -68,7 +68,7 @@ Gut zu wissen:
 
 ## Coins, Casino und Shop
 
-Coins gibt es für laufende Bots, für Beute, die tägliche Truhe, das Tagesschloss und die ersten 20 Truhen am Tag in „Tiefenrausch“. Bots, die nur laufen, wenn es sich lohnt, bringen doppelt so viele. Kaufen oder auszahlen kann man Coins nicht.
+Coins sind die Währung von LootPanel, keine Kanalpunkte. Es gibt sie für laufende Bots, für Beute, die tägliche Truhe, den Daily Code und die ersten 20 Truhen am Tag in „Goldrausch“. Bots, die nur laufen, wenn es sich lohnt, bringen doppelt so viele. Kaufen oder auszahlen kann man Coins nicht.
 
 **Alles verspielt?** Mit weniger als 10 Coins öffnet im Casino die Säuremine: Steine umdrehen, Coins einstecken und rechtzeitig gehen. Säure frisst die halbe Beute, 5 Coins bleiben immer. Danach ist eine halbe Stunde Pause.
 
@@ -78,15 +78,15 @@ Admins können Coins schenken: „Admin → Nutzer“, im Menü des Nutzers.
 
 **Im Shop** gibt es:
 
-- **Vorteile:** Das Streak-Schild rettet die Serie bei der Truhe, die Goldader bringt Gold in „Tiefenrausch“, das Megafon lässt eine Nachricht eine Stunde lang oben auf jeder Seite durchlaufen, das Abzeichen steht einen Tag neben dem Namen.
-- **Zeichen und Farben** für den eigenen Namen.
-- **Keys und andere Belohnungen:** Admins legen sie unter „Admin → Shop“ an. Codes aus der eigenen Beute gibt man in der Liste des Games Claimers mit „An andere geben“ weiter, auch kostenlos. Andere Keys sind erst nach einer Freigabe zu sehen. Geht ein Key nicht, lässt sich der Kauf dort erstatten.
+- **Extras:** Das Streak-Schild rettet die Serie bei der Truhe, die Goldader bringt Gold in „Goldrausch“, das Megafon lässt eine Nachricht eine Stunde lang oben auf jeder Seite durchlaufen, das Abzeichen steht einen Tag neben dem Namen.
+- **Icons und Farben** für den eigenen Namen.
+- **Keys und andere Belohnungen:** Admins legen sie unter „Admin → Shop“ an. Codes aus der eigenen Beute gibt man in der Liste des Games Claimers mit „Weitergeben“ weiter, auch kostenlos. Andere Keys sind erst nach einer Freigabe zu sehen. Geht ein Key nicht, lässt sich der Kauf dort erstatten.
 
-## Tiefenrausch
+## Goldrausch
 
-Ein Spiel zum Nebenherlaufen unter „Community“: Truhen aufschlagen, vom Gold Werkzeug und Helfer kaufen, immer tiefer graben. Das Gold gilt nur dort. Helfer arbeiten ohne dich vier Stunden weiter, und laufende Bots machen sie schneller. Ab Truhe 25 kann man in eine neue Grube ziehen und bekommt Sterne für den Skilltree, der bleibt. Jede zehnte Truhe ist ein Tresor und bringt beim ersten Mal Sterne. Tiefe Truhen schalten einmalig Coins, Zeichen und Farben frei.
+Ein Spiel zum Nebenherlaufen unter „Community“: Truhen aufschlagen, vom Gold Werkzeug und Helfer kaufen, immer tiefer graben. Das Gold gilt nur dort. Helfer arbeiten ohne dich vier Stunden weiter, und laufende Bots machen sie schneller. Ab Truhe 25 kann man in eine neue Grube ziehen und bekommt Sterne für den Skilltree, der bleibt. Jede zehnte Truhe ist ein Tresor und bringt beim ersten Mal Sterne. Tiefe Truhen schalten einmalig Coins, Icons und Farben frei.
 
-**Zusammen** graben alle am gemeinsamen Schacht: Jede Truhe zählt einen Meter, Coins machen es schneller. Ist eine Schicht geschafft, bekommen alle Helfer 25 Coins und einen Stern.
+**Zusammen** graben alle am gemeinsamen Schacht: Jede Truhe zählt einen Meter, Coins machen es schneller. Ist eine Ebene geschafft, bekommen alle Helfer 25 Coins und einen Stern.
 
 ## Admin-Bereich
 
@@ -150,7 +150,7 @@ LootPanel nutzt den Fork von mpforce1, weil das [Original](https://github.com/rd
 1. In `.env` die Zeile `POINTS_DOCKER_IMAGE` ändern, zum Beispiel auf `rdavidoff/twitch-channel-points-miner-v2:latest` (Original) oder `ghcr.io/armi1014/twitch-channel-points-miner-v2:latest`.
 2. `sudo docker compose up -d` ausführen und die Bots neu starten.
 
-## Kick Drops
+## Kick-Drops
 
 Der Login geht mit der Kick-App auf dem Handy oder mit einem Token. Mit der App: Bot starten, „Code anzeigen“ anklicken, den QR-Code scannen und den Code bestätigen. Er gilt fünf Minuten. Manche Drops gibt es nur mit einem verknüpften Spielkonto, das musst du einmalig selbst verknüpfen. Dreht sich die App nach dem Scannen im Kreis, hilft der Login mit Token.
 
@@ -158,7 +158,7 @@ Der Bot läuft nur, solange es Drops für seine Spiele gibt. LootPanel fragt Kic
 
 Das Image ist in `.env` mit `KICK_DOCKER_IMAGE` auf eine Version festgelegt, die zu LootPanel passt. Neue Versionen kommen mit den Updates von LootPanel.
 
-## Steam Karten
+## Steam-Karten
 
 Der Bot lässt Steam glauben, dass deine Spiele laufen, und sammelt so ihre Karten. Installiert wird nichts, auf deinem PC läuft auch nichts.
 

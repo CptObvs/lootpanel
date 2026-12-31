@@ -22,7 +22,7 @@
 
 ## Was gespeichert wird
 
-- Die Datenbank enthält nur Nutzer samt Discord-Webhook und letztem Besuch, Einladungscodes, Bots samt Kick-Token und Steam-Accountnamen, bei Steam auch Spiele, Karten und geholte Gratisspiele, IP-Sperren, Regeln, eingelöste Codes und die Kanalpunkte: eine Zeile pro Streamer und Tag. Dazu kommen offene Anfragen nach Zugang oder Passwort (höchstens 30 Tage), die geöffneten Truhen, die Versuche beim Schloss des Tages, der Stand in „Tiefenrausch“, die Sparziele, die Tage mit einem Besuch und der Chat, dessen Nachrichten nach 30 Tagen gelöscht werden.
+- Die Datenbank enthält nur Nutzer samt Discord-Webhook und letztem Besuch, Einladungscodes, Bots samt Kick-Token und Steam-Accountnamen, bei Steam auch Spiele, Karten und geholte Gratisspiele, IP-Sperren, Regeln, eingelöste Codes und die Kanalpunkte: eine Zeile pro Streamer und Tag. Dazu kommen offene Anfragen nach Zugang oder Passwort (höchstens 30 Tage), die geöffneten Truhen, die Versuche beim Daily Code, der Stand in „Goldrausch“, die Sparziele, die Tage mit einem Besuch und der Chat, dessen Nachrichten nach 30 Tagen gelöscht werden.
 - In der Rangliste und im Chat sehen alle Nutzer den Namen, das Level und die Beute der anderen, aber nicht deren Bots.
 - Besucher-IPs für den Admin-Bereich und der Name, der sich von dort zuletzt angemeldet hat, liegen nur im Arbeitsspeicher (höchstens 1.000). Mit der Regel „Länder der Besucher anzeigen“ fragt das Backend ihr Land bei ipwho.is ab; ohne sie nicht.
 - Für die Update-Prüfung fragt das Backend GitHub und die Docker-Registries ab. `UPDATE_CHECK_CRON=-` schaltet sie ab.

@@ -21,7 +21,7 @@ class TwitchClientTest {
             .addModule(KotlinModule.Builder().build()).build()
         val builder = RestClient.builder()
             .configureMessageConverters { it.withJsonConverter(JacksonJsonHttpMessageConverter(json)) }
-        MockRestServiceServer.bindTo(builder).build().expect(requestTo("https://gql.twitch.tv"))
+        MockRestServiceServer.bindTo(builder).build().expect(requestTo("https://gql.twitch.tv/gql"))
             .andRespond(withSuccess(answer, MediaType.APPLICATION_JSON))
         return TwitchClient(builder)
     }

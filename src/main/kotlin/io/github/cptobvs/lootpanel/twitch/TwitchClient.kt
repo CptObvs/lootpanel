@@ -15,7 +15,7 @@ typealias Channels = Map<String, Boolean>
 /** Asks Twitch for what everyone can see there without a login. It throws a [RestClientException] without an answer. */
 @Component
 class TwitchClient(builder: RestClient.Builder) {
-    private val http = builder.baseUrl("https://gql.twitch.tv").defaultHeader("Client-Id", PUBLIC_CLIENT_ID).build()
+    private val http = builder.baseUrl("https://gql.twitch.tv/gql").defaultHeader("Client-Id", PUBLIC_CLIENT_ID).build()
 
     fun channels(names: List<String>): Channels = names.chunked(MAX_NAMES)
         .flatMap { ask(CHANNELS, "logins" to it).users ?: throw RestClientException("no list of users") }

@@ -40,7 +40,7 @@ sealed interface Notification {
 data class GamesClaimed(val titles: List<String>, val withCode: List<String> = emptyList()) : Notification {
     override val kind get() = NotificationKind.GAMES
     override val text get() = "🎁 Claimed: ${titles.joinToString()}" + codes("Redeem the code yourself")
-    override val german get() = "🎁 Abgeholt: ${titles.joinToString()}" + codes("Code musst du noch einlösen")
+    override val german get() = "🎁 Abgeholt: ${titles.joinToString()}" + codes("Noch einlösen")
 
     private fun codes(hint: String) = if (withCode.isEmpty()) "" else ". 🎟️ $hint: ${withCode.joinToString()}"
 }
@@ -76,7 +76,7 @@ data class BotCrashed(val bot: String, val reason: String) : Notification {
 data class BotEarnsNothing(val bot: String) : Notification {
     override val kind get() = NotificationKind.BOTS
     override val text get() = "🪫 $bot is running but has not earned any points for hours. LootPanel shows what helps."
-    override val german get() = "🪫 $bot läuft, bekommt aber seit Stunden keine Punkte. LootPanel zeigt, was hilft."
+    override val german get() = "🪫 $bot läuft, bekommt aber seit Stunden keine Kanalpunkte. LootPanel weiß Rat."
 }
 
 /** @property reward null if the user only wanted that many points */

@@ -48,8 +48,8 @@ Der Code unter `src/main/kotlin` ist nach Funktionen aufgeteilt. Innerhalb eines
 | `console`, `results` | Konsole, Kanalpunkte, Sparziele (`PointsGoals`), Drops und abgeholte Spiele. `IdleWatcher` findet Bots, die nichts bekommen |
 | `leaderboard` | Rangliste, Erfahrungspunkte (`Experience`), Besuche und die tägliche Truhe (`ChestService`) |
 | `chat` | Chat aller Nutzer |
-| `game` | Schloss des Tages: Regeln in `Lock`. Casino: Regeln in `Roulette` und `Blackjack`, die gemeinsame Runde in `RouletteTable`. Säuremine: Regeln in `AcidMine` |
-| `mine` | „Tiefenrausch“: Regeln in `Mine`, der gemeinsame Schacht in `SharedShaft` |
+| `game` | Daily Code: Regeln in `Lock`. Casino: Regeln in `Roulette` und `Blackjack`, die gemeinsame Runde in `RouletteTable`. Säuremine: Regeln in `AcidMine` |
+| `mine` | „Goldrausch“: Regeln in `Mine`, der gemeinsame Schacht in `SharedShaft` |
 | `coin` | Coins: Kontostand, Verlauf und wofür es welche gibt (`CoinEarnings`) |
 | `shop` | Keys und andere Belohnungen für Coins, Vorteile, Zeichen und Farben für den Namen |
 | `store` | Holt für die Games Claimer bei Epic und GOG ohne Browser ab (`StoreClaimer`). Welche Stores den Browser brauchen, sagt `BrowserStores`. Jeder Store setzt `OwnStore` um |

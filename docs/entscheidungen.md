@@ -8,6 +8,7 @@ Wie einzelne Änderungen gebaut sind, steht in den `design.md` unter [`openspec/
 
 | Seit | Was | Warum |
 |---|---|---|
+| 1.6.1 | „Goldrausch“ und „Daily Code“ statt „Tiefenrausch“ und „Tagesschloss“ | Tiefenrausch bekommen Taucher, und ein Tagesschloss kennt niemand. Wörter, die Spieler auf Englisch benutzen, bleiben Englisch |
 | 1.6.0 | Sparziele für Kanalpunkte | LootPanel kennt den Stand und das Tempo jedes Streamers, also auch den Tag, an dem es reicht. Die Belohnungen kommen aus derselben offenen Abfrage bei Twitch wie „Wer ist live?“, ohne Login. Zeigt Twitch keine, tippt man eine Zahl ein. Eingelöst wird nie etwas: Das bleibt dem Nutzer überlassen |
 | 1.6.0 | Meldung, wenn ein Punkte-Bot läuft, aber nichts bekommt | Der häufigste stille Fehler dieser Miner: Alles sieht gut aus, nur die Punkte stehen still. Es zählt immer der ganze Bot, weil Twitch nur zwei Streams wertet und einzelne Streamer deshalb zu Recht stehen bleiben. Nach drei Stunden, einmal pro Lauf |
 | 1.6.0 | Umbenannte Streamer werden markiert | Twitch kennt den Namen dann nicht mehr und der Miner sammelt dort nichts. Erst nach zwei Antworten in Folge, denn eine kann Lücken haben |
@@ -15,13 +16,13 @@ Wie einzelne Änderungen gebaut sind, steht in den `design.md` unter [`openspec/
 | 1.6.0 | „Gratis-Spiele“ heißt überall Games Claimer | Es klang, als gäbe es bei LootPanel Spiele. Der Bot holt nur ab, was die Stores verschenken |
 | 1.6.0 | XP neu verteilt, mit Grenzen pro Tag | Spiele brachten zu viel: Am ersten Tag holt ein Bot alles der letzten Monate und entschied damit die Rangliste. Jetzt zählen 3 Spiele, 2 Drops und 3.000 Kanalpunkte am Tag. Alle Level wurden neu berechnet |
 | 1.6.0 | XP fürs Offenhalten der Seite, aber keine Coins | Bis zu 10 am Tag, wer vorbeischaut, soll es merken. Keine Coins: Werbenetze wie AdSense verbieten, Besuche zu belohnen, und Werbung soll möglich bleiben |
-| 1.6.0 | Aus der Schatzgrube wird „Tiefenrausch“ | Mit Skilltree, Tresoren, einmaligen Belohnungen und einer Seite voller Zahlen. Die alten Stände gelten weiter |
+| 1.6.0 | Aus der Schatzgrube wird „Goldrausch“ | Mit Skilltree, Tresoren, einmaligen Belohnungen und einer Seite voller Zahlen. Die alten Stände gelten weiter |
 | 1.6.0 | Gemeinsamer Schacht | Ein Ziel für alle: Jede Truhe zählt einen Meter, mit Coins geht es schneller. Wer geholfen hat, bekommt seine Belohnung beim nächsten Öffnen. So sperren sich nie zwei Nutzer gegenseitig |
 | 1.6.0 | Abzeichen für einen Tag nur aus einer festen Liste | Frei wählbare Worte müsste jemand prüfen |
 | 1.6.0 | Ein Bot lässt sich anpinnen | Er steht oben und bringt mit dem Skill „Partner“ mehr Coins. Seine Laufzeit verlängert sich nicht von selbst: Vergessene Bots sollen ausgehen |
-| 1.6.0 | Zeichen und Farben aus „Tiefenrausch“ sind nicht zu kaufen | Sonst wären sie kein Zeichen dafür, wie tief jemand war |
+| 1.6.0 | Icons und Farben aus „Goldrausch“ sind nicht zu kaufen | Sonst wären sie kein Zeichen dafür, wie tief jemand war |
 | 1.6.0 | Im Casino lässt sich nur setzen, was man hat | Vorher kam die Absage erst nach dem Klick |
-| 1.6.0 | Eigene Seite für das Tagesschloss | Im Casino hat es kaum jemand gesucht. Es ist kein Glücksspiel |
+| 1.6.0 | Eigene Seite für den Daily Code | Im Casino hat ihn kaum jemand gesucht. Er ist kein Glücksspiel |
 | 1.6.0 | Rangliste lässt sich nach Coins sortieren | Voreingestellt bleibt XP: Coins gibt man aus, deshalb wäre jeder Kauf ein Abstieg |
 | 1.6.0 | Säuremine für alle mit weniger als 10 Coins | Wer alles verspielt hat, kommt so immer wieder zu Coins, mindestens 5 pro Besuch. Danach 30 Minuten Pause, damit niemand seine Coins den ganzen Tag dafür loswird |
 | 1.6.0 | Neuer Login-Code nach 30 Minuten | Der Punkte-Miner wartet sonst ewig auf einen abgelaufenen Code. Er beendet sich, Docker startet ihn neu. Gemeldet wird nur der erste Code |
@@ -56,7 +57,7 @@ Wie einzelne Änderungen gebaut sind, steht in den `design.md` unter [`openspec/
 | 1.4.0 | Keys im Shop, auch von Nutzern, aber erst nach Freigabe | So bekommt ein übriger Key einen neuen Besitzer. Ob ein Key geht, kann LootPanel nicht prüfen, Admins können Käufe erstatten |
 | 1.4.0 | Roulette und Blackjack statt weiterer Minispiele | So gewünscht. Der Server zieht die Zahlen und Karten |
 | 1.4.0 | Coins zum Start nur für Nutzer, die es schon gab | Sonst lohnt es sich, mit Einladungen neue Konten anzulegen |
-| 1.3.0 | Das Schloss des Tages bringt einmal am Tag 10 XP | Sonst lohnt sich ein Zweit-Account mehr als die Bots |
+| 1.3.0 | Der Daily Code bringt einmal am Tag 10 XP | Sonst lohnt sich ein Zweit-Account mehr als die Bots |
 | 1.3.0 | Der Steam-Bot holt Gratisspiele und DLCs über `addlicense` | Geht ohne Browser und ohne Captcha. Anfangs aus, weil es die Bibliothek verändert. Höchstens ein Versuch pro Prüfung |
 | 1.3.0 | Der Games Claimer schreibt nicht mehr selbst an Discord | LootPanel meldet dasselbe schon, per Push und Discord. Vorher kam es doppelt |
 | 1.3.0 | Push wird einmal pro Browser angeboten | Der Schalter war zu versteckt. Wer ablehnt, wird nicht wieder gefragt |
@@ -89,7 +90,7 @@ Wie einzelne Änderungen gebaut sind, steht in den `design.md` unter [`openspec/
 | Nachricht bei neuem Epic-Spiel | Nur mit eigenem Schalter, sonst doppelt für alle mit Games Claimer |
 | Drops des Bots „Twitch nur Drops“ melden | Seine Liste kann nur der Wächter lesen, das braucht einen eigenen, langsameren Takt |
 | Games Claimer nur starten, wenn er sucht | Spart etwa 1 GB pro Bot. Vorher mit echten Logins prüfen, ob sie den Neustart überstehen |
-| Duelle (Schatzsuche und Bot-Raubzug) | Gab es in 1.3.0, seit 1.4.0 wieder weg, so gewünscht. Roulette, Blackjack und das Schloss des Tages reichen |
+| Duelle (Schatzsuche und Bot-Raubzug) | Gab es in 1.3.0, seit 1.4.0 wieder weg, so gewünscht. Roulette, Blackjack und der Daily Code reichen |
 | Saisons in der Community | Erst sehen, ob die Minispiele genutzt werden |
 
 ## Nicht eingebaut

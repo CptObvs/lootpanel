@@ -30,19 +30,19 @@ All users SHALL share one chat. Messages are deleted after 30 days.
 - **WHEN** someone writes a message
 - **THEN** everyone with the page open sees it at once
 
-### Requirement: Lock of the day
-Every day SHALL have one lock with the same code for everyone and seven tries. The code and the results of the others are only shown afterwards.
+### Requirement: Daily Code
+Every day SHALL have one code of symbols, the same for everyone, and seven tries. The code and the results of the others are only shown afterwards.
 
 #### Scenario: Still guessing
 - **WHEN** a user has tries left
 - **THEN** the API does not contain the code
 
 ### Requirement: Experience from games
-The lock of the day SHALL give 20 experience, once a day.
+The Daily Code SHALL give 20 experience, once a day.
 
 #### Scenario: Playing all evening
-- **WHEN** a user opens the lock and plays in the casino afterwards
-- **THEN** only the lock gives experience
+- **WHEN** a user cracks the code and plays in the casino afterwards
+- **THEN** only the code gives experience
 
 ### Requirement: Hidden users
 Users SHALL be able to hide from the leaderboard. They still see themselves.

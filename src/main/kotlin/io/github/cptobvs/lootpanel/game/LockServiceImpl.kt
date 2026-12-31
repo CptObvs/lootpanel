@@ -21,7 +21,7 @@ class LockServiceImpl(
     @Transactional
     override fun guess(userId: String, request: GuessRequest): LockResponse {
         val day = rewards.today()
-        if (request.day != day) throw ConflictException("There is a new lock")
+        if (request.day != day) throw ConflictException("There is a new code")
         if (!Lock.isValid(request.guess)) throw BadRequestException("Not a valid guess")
         val code = locks.code(day, Lock::newCode)
         val guesses = locks.guesses(day)[userId].orEmpty()
