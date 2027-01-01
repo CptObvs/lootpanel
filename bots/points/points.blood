@@ -1,0 +1,253 @@
+/// What the miner knows and how it decides. Nothing in here talks to Twitch.
+namespace points
+
+@derive(std.Json)
+pub struct Config {
+    username: str,
+    streamers: Vec<str>,
+    goals: Map<str, i64>,
+    /// As in LootPanel: list_order, fewest_points or most_points.
+    priority: str,
+    subscribed_first: bool,
+    claim_drops: bool,
+    follow_raids: bool,
+}
+
+pub struct Streamer {
+    id: str,
+    login: str,
+    points: i64 = 0,
+    subscribed: bool = false,
+    /// Empty while offline.
+    broadcast: str = "",
+    game: str = "",
+    game_id: str = "",
+    streak_missing: bool = true,
+    minutes: u64 = 0,
+    /// Watched, but Twitch has not given the points for it yet.
+    begun: bool = false,
+    watched: bool = false,
+    playlist: str = "",
+    /// Pieces of the stream that were already played.
+    played: Vec<str> = [],
+    next_play: u64 = 0,
+    next_report: u64 = 0,
+}
+
+pub struct Stream { broadcast: str, game: str, game_id: str }
+
+@derive(std.Json)
+pub struct Benefit { name: str }
+
+pub struct Drop {
+    id: str,
+    instance_id: str,
+    name: str,
+    benefits: Vec<Benefit>,
+    current_minutes: u64,
+    required_minutes: u64,
+    is_claimed: bool,
+}
+
+pub struct Campaign { name: str, game: str, game_id: str, ends_at: str, drops: Vec<Drop> }
+
+pub struct Miner {
+    config: Config,
+    token: str,
+    user_id: str,
+    streamers: Vec<Streamer>,
+    campaigns: Vec<Campaign>,
+    earned: Map<str, i64>,
+    history: History,
+    /// The last raid that was joined. Twitch tells about each one several times.
+    raid: str,
+    next_login: u64,
+    next_refresh: u64,
+    next_live: u64,
+    next_save: u64,
+}
+
+pub fn Miner.new(move config: Config) -> Miner {
+    Miner {
+        config, token: "", user_id: "", streamers: [], campaigns: [], earned: Map.new<str, i64>(),
+        history: History { entries: [] }, raid: "", next_login: 0, next_refresh: 0, next_live: 0, next_save: 0,
+    }
+}
+
+pub fn Streamer.online(s: Streamer) -> bool { s.broadcast.len() > 0 }
+
+/// Takes over what Twitch says about the stream. Returns whether the streamer went live or offline.
+pub fn Streamer.update(mut s: Streamer, stream: Option<Stream>) -> bool {
+    let was = s.online()
+    match stream {
+        .Some(found) => {
+            if found.broadcast != s.broadcast {
+                s.streak_missing = true
+                s.minutes = 0
+                s.playlist = ""
+                s.played.clear()
+            }
+            s.broadcast = found.broadcast.clone()
+            s.game = found.game.clone()
+            s.game_id = found.game_id.clone()
+        }
+        .None => { s.broadcast = ""; s.playlist = ""; s.begun = false }
+    }
+    was != s.online()
+}
+
+pub fn Miner.find(m: Miner, channel_id: str) -> Option<u64> {
+    for i in 0..m.streamers.len() { if m.streamers[i].id == channel_id { return .Some(i) } }
+    .None
+}
+
+pub fn Miner.topics(m: Miner) -> Vec<str> {
+    let topics: Vec<str> = ["community-points-user-v1.${m.user_id}"]
+    for streamer in m.streamers {
+        if m.config.follow_raids { topics.push("raid.${streamer.id}") }
+        topics.push("community-moments-channel-v1.${streamer.id}")
+    }
+    topics
+}
+
+/// The campaign that watching this streamer brings forward.
+pub fn Miner.campaign_of(m: Miner, i: u64) -> Option<Campaign> {
+    if !m.config.claim_drops || !m.streamers[i].online() { return .None }
+    for campaign in m.campaigns {
+        if campaign.game_id == m.streamers[i].game_id && campaign.is_open() { return .Some(campaign.clone()) }
+    }
+    .None
+}
+
+pub fn Campaign.is_open(c: Campaign) -> bool {
+    for drop in c.drops { if !drop.is_claimed && drop.required_minutes > drop.current_minutes { return true } }
+    false
+}
+
+/// Chooses who is watched. What was begun comes first, otherwise the time spent on it earns nothing.
+pub fn Miner.choose(mut m: Miner) {
+    let candidates: Vec<u64> = []
+    for i in 0..m.streamers.len() { if m.streamers[i].online() { candidates.push(i) } }
+    // Who has enough points waits while somebody else still needs some.
+    let needed: Vec<u64> = []
+    for i in candidates { if !m.is_saved_up(i) { needed.push(i) } }
+    if needed.len() > 0 { candidates = move needed }
+    let chosen: Vec<u64> = []
+    while chosen.len() < SLOTS && candidates.len() > 0 {
+        let best: u64 = 0
+        for k in 1..candidates.len() { if m.is_before(candidates[k], candidates[best]) { best = k } }
+        chosen.push(candidates[best])
+        let _ = candidates.try_remove(best)
+    }
+    for i in 0..m.streamers.len() {
+        let watched = chosen.contains(i)
+        if !watched { m.streamers[i].begun = false }
+        m.streamers[i].watched = watched
+    }
+}
+
+fn Miner.is_saved_up(m: Miner, i: u64) -> bool {
+    match m.config.goals.lookup(m.streamers[i].login) { .Some(goal) => m.streamers[i].points >= goal, .None => false }
+}
+
+fn Miner.is_before(m: Miner, a: u64, b: u64) -> bool {
+    let (ra, rb) = (m.rank(a), m.rank(b))
+    if ra != rb { return ra > rb }
+    let (pa, pb) = (m.streamers[a].points, m.streamers[b].points)
+    if m.config.priority == "fewest_points" && pa != pb { return pa < pb }
+    if m.config.priority == "most_points" && pa != pb { return pa > pb }
+    a < b
+}
+
+fn Miner.rank(m: Miner, i: u64) -> u64 {
+    let s = m.streamers[i]
+    let rank: u64 = 0
+    if m.config.subscribed_first && s.subscribed { rank += 1 }
+    if m.campaign_of(i) is .Some(_) { rank += 2 }
+    if s.streak_missing && s.minutes < STREAK_MINUTES { rank += 4 }
+    if s.begun { rank += 8 }
+    rank
+}
+
+// What LootPanel reads. Its other points miner writes the same.
+
+@derive(std.Json) pub struct ReportStreamer { points: i64, online: bool }
+@derive(std.Json) pub struct ReportDrop {
+    benefits: Vec<Benefit>, current_minutes: u64, required_minutes: u64, is_claimed: bool,
+}
+@derive(std.Json) pub struct ReportCampaign { name: str, game_name: str, ends_at: str, drops: Vec<ReportDrop> }
+@derive(std.Json) pub struct Report {
+    streamers: Map<str, ReportStreamer>,
+    earned: Map<str, i64>,
+    watching: Vec<str>,
+    campaign: Option<ReportCampaign>,
+}
+
+pub fn Miner.report(m: Miner) -> Report {
+    let report = Report {
+        streamers: Map.new<str, ReportStreamer>(), earned: m.earned.clone(), watching: [], campaign: .None,
+    }
+    for i in 0..m.streamers.len() {
+        let s = m.streamers[i]
+        report.streamers.insert(s.login.clone(), ReportStreamer { points: s.points, online: s.online() })
+        if !s.watched { continue }
+        report.watching.push(s.login.clone())
+        if report.campaign is .None && m.campaign_of(i) is .Some(campaign) {
+            report.campaign = .Some(campaign.report())
+        }
+    }
+    report
+}
+
+fn Campaign.report(c: Campaign) -> ReportCampaign {
+    let drops: Vec<ReportDrop> = []
+    for drop in c.drops {
+        drops.push(ReportDrop {
+            benefits: drop.benefits.clone(), current_minutes: drop.current_minutes,
+            required_minutes: drop.required_minutes, is_claimed: drop.is_claimed,
+        })
+    }
+    ReportCampaign { name: c.name.clone(), game_name: c.game.clone(), ends_at: c.ends_at.clone(), drops }
+}
+
+/// LootPanel does not read more.
+const MAX_HISTORY: u64 = 100
+
+@derive(std.Json) pub struct Claimed {
+    id: str, claimed_at: str, drop_name: str, benefits: Vec<str>, campaign: str, game: str,
+}
+@derive(std.Json) pub struct History { entries: Vec<Claimed> }
+
+pub fn History.note(mut h: History, campaign: Campaign, drop: Drop, move claimed_at: str) {
+    for entry in h.entries { if entry.id == drop.instance_id { return } }
+    let benefits: Vec<str> = []
+    for benefit in drop.benefits { benefits.push(benefit.name.clone()) }
+    h.entries.push(Claimed {
+        id: drop.instance_id.clone(), claimed_at, drop_name: drop.name.clone(), benefits,
+        campaign: campaign.name.clone(), game: campaign.game.clone(),
+    })
+    while h.entries.len() > MAX_HISTORY { let _ = h.entries.try_remove(0) }
+}
+
+/// The other miner keeps its login in a Python file. Its token is the first long word after this name.
+pub fn token_in_pickle(bytes: [u8]) -> Option<str> {
+    let name: [u8] = b"auth-token"
+    let at: u64 = 0
+    while at + name.len() <= bytes.len() && bytes[at..at + name.len()] != name { at += 1 }
+    let start = at + name.len()
+    for i in start..bytes.len() {
+        if is_word(bytes[i]) { continue }
+        // Exactly this long, so that the byte for the length before it cannot become part of it.
+        if i >= start + TOKEN_LENGTH && all_words(bytes[i - TOKEN_LENGTH..i]) {
+            return try std.text.from_utf8_slice(bytes[i - TOKEN_LENGTH..i])
+        }
+    }
+    .None
+}
+
+const TOKEN_LENGTH: u64 = 30
+fn is_word(b: u8) -> bool { (b >= 97 && b <= 122) || (b >= 48 && b <= 57) }
+fn all_words(bytes: [u8]) -> bool {
+    for b in bytes { if !is_word(b) { return false } }
+    true
+}

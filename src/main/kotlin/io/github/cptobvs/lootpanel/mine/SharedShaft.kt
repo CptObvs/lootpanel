@@ -6,6 +6,24 @@ import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Component
 import org.springframework.transaction.annotation.Propagation
 import org.springframework.transaction.annotation.Transactional
+import java.time.Clock
+import java.time.Duration
+import java.time.Instant
+import java.util.concurrent.ConcurrentHashMap
+
+/**
+ * Somebody has dug, for everyone who is looking.
+ *
+ * @property username null for users who hide
+ */
+data class ShaftDug(
+    val userId: String,
+    val username: String?,
+    val dug: Long,
+    val layer: Int,
+    val metres: Long,
+    val goal: Long,
+)
 
 /** The current layer. */
 data class ShaftState(val layer: Int, val metres: Long)
@@ -17,7 +35,21 @@ data class ShaftHelper(val username: String, val flair: Flair?, val nameColor: N
  * once it is done, but only when they look themselves. So nobody ever has to wait for the coins of others.
  */
 @Component
-class SharedShaft(private val jdbc: JdbcClient) {
+class SharedShaft(private val jdbc: JdbcClient, private val clock: Clock) {
+    private val lastHits = ConcurrentHashMap<String, Instant>()
+
+    /** The user is hitting right now. */
+    fun join(userId: String) {
+        lastHits[userId] = clock.instant()
+    }
+
+    /** How many others are hitting right now. */
+    fun countOthers(userId: String): Int {
+        val now = clock.instant()
+        lastHits.values.removeIf { it < now - STAYS }
+        return lastHits.keys.count { it != userId }
+    }
+
     fun state(): ShaftState = read("")
 
     /** Other helpers wait until the end of the transaction, so this comes last. */
@@ -85,6 +117,10 @@ class SharedShaft(private val jdbc: JdbcClient) {
         /** What each helper gets for a layer. The star counts in their own mine. */
         const val STARS = 1
         const val COINS = 25L
+
+        /** For everything that somebody breaks while others hit, too. */
+        const val TOGETHER = 2
+        private val STAYS: Duration = Duration.ofMinutes(1)
         private const val METRES_PER_LAYER = 100L
 
         /** Every layer is harder than the one before. */

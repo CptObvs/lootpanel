@@ -80,3 +80,49 @@ The mine SHALL bring 4 coins an hour, and 3 more each time the stars a user has 
 #### Scenario: Away for days
 - **WHEN** a user comes back after three days
 - **THEN** they get the coins of 24 hours
+
+### Requirement: Talents
+Every kind of helper SHALL have a talent with five levels that is bought with gold and stays in every new mine.
+
+#### Scenario: Teaching a helper
+- **WHEN** the user has a helper and enough gold
+- **THEN** its talent rises by a level
+
+#### Scenario: Nobody hired
+- **WHEN** the user has no helper of that kind
+- **THEN** its talent cannot be bought
+
+### Requirement: Full team
+All helpers SHALL work 1.5 times as fast for each step of 1, 10, 25, 50 and 100 helpers of every kind.
+
+#### Scenario: One kind is missing
+- **WHEN** one kind has fewer helpers than the next step
+- **THEN** the step is not reached, and the shop shows which ones are missing
+
+### Requirement: Hired helpers are always shown
+The shop SHALL show every helper up to the last hired kind, and the next one.
+
+#### Scenario: Gaps after moving on
+- **WHEN** only some kinds have come along to a new mine
+- **THEN** the shop shows those in between as well
+
+### Requirement: Dig together
+While at least two users dig, everything SHALL count twice in the shared shaft, and each SHALL see at once what the others dig.
+
+#### Scenario: Somebody joins
+- **WHEN** a second user starts to dig
+- **THEN** the shaft grows twice as fast, and both see it
+
+### Requirement: Worlds are recognised
+Every world SHALL have its own picture. The journey SHALL show all worlds as a map with the place of the user. Worlds that were not reached yet stay dark.
+
+#### Scenario: A new world
+- **WHEN** a user beats the boss of a world
+- **THEN** the picture changes, and the map marks the next world as their place
+
+### Requirement: Best buy
+The shop SHALL show how much faster each helper would make the team, and mark the one that brings the most for its gold.
+
+#### Scenario: Several helpers
+- **WHEN** a user can choose between several kinds of helpers
+- **THEN** exactly one of them is marked

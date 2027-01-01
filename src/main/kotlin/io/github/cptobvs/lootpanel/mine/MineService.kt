@@ -9,6 +9,9 @@ interface MineService {
 
     fun buyTool(userId: String): MineResponse
 
+    /** Only for a kind that works in the mine. */
+    fun buyTalent(userId: String, helper: MineHelper): MineResponse
+
     fun buyPerk(userId: String, perk: MinePerk): MineResponse
 
     fun catchDrop(userId: String): MineResponse

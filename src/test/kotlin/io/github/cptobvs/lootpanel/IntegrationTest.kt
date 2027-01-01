@@ -187,6 +187,9 @@ abstract class IntegrationTest {
         fun useTemporaryFolder(registry: DynamicPropertyRegistry) {
             val folder = Files.createTempDirectory("lootpanel").toString()
             registry.add("app.data-dir") { folder }
+            // Tests run in several processes at once, and some open the port of a bot themselves.
+            val worker = System.getProperty("org.gradle.test.worker")?.toInt() ?: 0
+            registry.add("app.bots.first-port") { 5000 + worker % 100 * 100 }
             // Tests call the monitor themselves.
             registry.add("app.bots.monitor-interval") { "1h" }
             registry.add("app.bots.kick-interval") { "1h" }

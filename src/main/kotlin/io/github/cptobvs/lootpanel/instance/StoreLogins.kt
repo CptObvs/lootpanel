@@ -6,6 +6,7 @@ import io.github.cptobvs.lootpanel.common.NamedValue
 import io.github.cptobvs.lootpanel.store.StoreAccount
 import io.github.cptobvs.lootpanel.store.StoreRepository
 import org.springframework.stereotype.Component
+import java.util.concurrent.ConcurrentHashMap
 
 enum class LoginState(
     @get:JsonValue override val value: String,
@@ -17,7 +18,7 @@ enum class LoginState(
     CAPTCHA("captcha"),
     SIGNED_IN("signed_in"),
 
-    /** The login failed or took too long. The bot asks again in its next run. */
+    /** The login failed or took too long. The bot asks again once the user starts it. */
     MISSED("missed"),
 
     /** The store has nothing for free, and the bot only asks for a login when it has. */
@@ -32,9 +33,25 @@ data class StoreLogin(val store: GameStore, val state: LoginState, val connected
 class StoreLogins(private val accounts: StoreRepository) {
     private val told = PerRun<List<StoreLogin>>()
 
+    /**
+     * Where nobody has logged in when the bot asked, by instance. It does not open these login pages again by itself:
+     * trying every day without success is what makes stores suspicious.
+     */
+    private val missed = ConcurrentHashMap<String, Set<GameStore>>()
+
+    /** The stores that wait for the user. Whoever has logged in meanwhile has told LootPanel so. */
+    fun missedStores(instance: Instance): Set<GameStore> =
+        missed[instance.id].orEmpty() - instance.signedInStores.toSet()
+
+    /** The user is there, so the bot may ask for the logins once more. */
+    fun askAgain(instanceId: String) {
+        missed -= instanceId
+    }
+
     /** What the bot tells, and otherwise what is known from before. */
     operator fun get(instance: Instance): List<StoreLogin> {
         if (instance.stores.isEmpty()) return emptyList()
+        val waiting = missedStores(instance)
         val connected = accounts.findAll(instance.id).associateBy(StoreAccount::store)
         val fromOutput = told[instance].orEmpty().associateBy(StoreLogin::store)
         return instance.stores.mapNotNull { store ->
@@ -42,13 +59,23 @@ class StoreLogins(private val accounts: StoreRepository) {
                 val state = if (it.session == null) LoginState.MISSED else LoginState.SIGNED_IN
                 return@mapNotNull StoreLogin(store, state, connected = true)
             }
-            val known = StoreLogin(store, LoginState.SIGNED_IN).takeIf { store in instance.signedInStores }
+            val known = when (store) {
+                in instance.signedInStores -> StoreLogin(store, LoginState.SIGNED_IN)
+                in waiting -> StoreLogin(store, LoginState.MISSED)
+                else -> null
+            }
             fromOutput[store]?.takeIf { it.state != LoginState.NOT_NEEDED } ?: known ?: fromOutput[store]
         }
     }
 
     /** Returns whether something changed. */
-    fun update(instance: Instance, logins: List<StoreLogin>) = told.update(instance, logins.ifEmpty { null })
+    fun update(instance: Instance, logins: List<StoreLogin>): Boolean {
+        val (failed, others) = logins.partition { it.state == LoginState.MISSED }
+        missed.merge(instance.id, failed.map(StoreLogin::store).toSet()) { before, now ->
+            before - others.map(StoreLogin::store).toSet() + now
+        }
+        return told.update(instance, logins.ifEmpty { null })
+    }
 
     companion object {
         /** What Free-Games-Claimer-Remaster tells in its output, which has one store after the other. */

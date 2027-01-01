@@ -29,12 +29,11 @@ class SystemServiceImpl(
 
     override fun status(): SystemResponse {
         val disk = Files.getFileStore(properties.dataDir)
-        val memory = if (MEMORY_INFO.exists()) MEMORY_INFO.readText() else ""
         return SystemResponse(
             diskFreeBytes = disk.usableSpace,
             diskTotalBytes = disk.totalSpace,
-            memoryAvailableBytes = parseMemory(memory, "MemAvailable"),
-            memoryTotalBytes = parseMemory(memory, "MemTotal"),
+            memoryAvailableBytes = readMemory("MemAvailable"),
+            memoryTotalBytes = readMemory("MemTotal"),
             botsRunning = instances.countByStatus(InstanceStatus.RUNNING).toInt(),
             botsTotal = instances.count().toInt(),
             lastBackupAt = backup.lastCreatedAt(),
@@ -56,6 +55,10 @@ class SystemServiceImpl(
         /** Describes the whole server even inside a container, unlike the numbers of the JVM. */
         private val MEMORY_INFO = Path.of("/proc/meminfo")
         private const val KILOBYTE = 1024L
+
+        /** In bytes, null where there is no such file. */
+        fun readMemory(name: String): Long? =
+            if (MEMORY_INFO.exists()) parseMemory(MEMORY_INFO.readText(), name) else null
 
         /** Find e.g. `MemTotal:  2048 kB`. */
         fun parseMemory(info: String, name: String): Long? =

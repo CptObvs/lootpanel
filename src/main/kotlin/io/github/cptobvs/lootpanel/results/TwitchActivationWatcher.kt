@@ -11,20 +11,26 @@ import io.github.cptobvs.lootpanel.notification.TwitchLoginNeeded
 import io.github.cptobvs.lootpanel.notification.UserNotification
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Component
+import java.time.Clock
 
 /** Finds the code for logging in to Twitch, which the points miner only prints to its output. */
 @Component
 class TwitchActivationWatcher(
     private val console: ConsoleService,
+    private val points: PointsReader,
     private val bots: Bots,
     private val activations: TwitchActivations,
     private val events: ApplicationEventPublisher,
     private val updates: InstanceUpdates,
+    private val clock: Clock,
 ) : InstanceWatcher {
     override val types = setOf(BotType.TWITCH_POINTS)
 
     override fun check(instance: Instance) {
-        val activation = TwitchActivations.find(console.recentLines(instance, RECENT_LINES))
+        // With many bots, reading the output of each one all the time would keep the server busy for nothing.
+        val isLoggedIn = points.isFresh(instance.id, clock.instant())
+        val activation =
+            if (isLoggedIn) null else TwitchActivations.find(console.recentLines(instance, RECENT_LINES))
         val isWaiting = activations[instance] != null
         if (!activations.update(instance, activation)) return
         // The code changes every half an hour until someone enters it. One message is enough.

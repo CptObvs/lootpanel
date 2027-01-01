@@ -59,6 +59,7 @@ PUBLIC_URL=https://panel.example.com
 ```
 
 - **Legal notice and privacy policy are up to you.** Put them as `impressum.html` and `datenschutz.html` into the folder `legal` next to `compose.yaml`. Without the files, the links on the page lead nowhere.
+- **Tell Google about the page.** Add your address in the [Search Console](https://search.google.com/search-console) and enter `sitemap.xml` under “Sitemaps”. Until the page is listed, days or weeks can pass.
 - **Check every request for access yourself** and do not publish an invitation code, because [bots reach everything the server reaches](security.md).
 
 If you installed LootPanel before 1.6.0, get the new `compose.yaml` first, see [updates](operation.md#updates).

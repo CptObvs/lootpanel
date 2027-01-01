@@ -26,7 +26,7 @@ class LiveEventTest : IntegrationTest() {
         patch("/admin/users/${alice.id}/blocked", admin, """{"blocked": true}""").andExpect { status { isOk() } }
         assertTrue(listener.join(Duration.ofSeconds(5)))
         post("/chat", admin, """{"message": "Hi"}""").andExpect { status { isCreated() } }
-        assertFalse("event:" in received.contentAsString)
+        assertFalse("event: chat_message" in received.contentAsString)
     }
 
     private fun listen(user: User): MockHttpServletResponse {
@@ -53,7 +53,7 @@ class LiveEventTest : IntegrationTest() {
             }
             assertContains(received.contentAsString, "event: instance\ndata: {\"id\":\"${bot.id}\"")
         }
-        assertFalse("event:" in strangerEvents.contentAsString)
+        assertFalse("event: instance" in strangerEvents.contentAsString)
 
         post("/chat", owner, """{"message": "Hi"}""").andExpect { status { isCreated() } }
         eventually { assertContains(strangerEvents.contentAsString, "event: chat_message\ndata: {") }
@@ -62,5 +62,23 @@ class LiveEventTest : IntegrationTest() {
         repeat(12) { react().andExpect { status { isNoContent() } } }
         react().andExpect { status { isTooManyRequests() } }
         eventually { assertContains(strangerEvents.contentAsString, "event: roulette_reaction\ndata: {") }
+    }
+
+    @Test
+    fun `shows who is online and passes on greetings`() {
+        val (alice, bob, eve) = listOf("alice", "bob", "eve").map { createUser(it) }
+        put("/leaderboard/visibility", eve, """{"visible": false}""").andExpect { status { isNoContent() } }
+        val (toAlice, toBob) = listOf(alice, bob, eve).map(::listen)
+        events.publishOnline()
+        eventually { assertContains(toAlice.contentAsString, "\"username\":\"bob\"") }
+        assertFalse("\"eve\"" in toAlice.contentAsString)
+
+        fun cheer(user: User) = post("/online/${user.id}/cheers", alice, """{"reaction": "heart"}""")
+        cheer(eve).andExpect { status { isNotFound() } }
+        cheer(bob).andExpect { status { isNoContent() } }
+        eventually { assertContains(toBob.contentAsString, "event: cheer\ndata: {\"user_id\":\"${alice.id}\"") }
+        assertFalse("event: cheer" in toAlice.contentAsString)
+        repeat(4) { cheer(bob).andExpect { status { isNoContent() } } }
+        cheer(bob).andExpect { status { isTooManyRequests() } }
     }
 }

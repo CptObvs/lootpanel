@@ -140,3 +140,17 @@ The strip with the numbers SHALL stay in sight while the user scrolls to the fie
 #### Scenario: Betting further down
 - **WHEN** a user scrolls down to bet
 - **THEN** strip, countdown and result stay at the top
+
+### Requirement: Found by search engines
+With the public address set, the panel SHALL offer a sitemap with its landing pages and name it in `robots.txt`.
+
+#### Scenario: A search engine
+- **WHEN** a search engine reads `robots.txt`
+- **THEN** it finds the landing pages in both languages
+
+### Requirement: Bots at a glance
+The list of bots SHALL show for a running Twitch bot whom it watches and how far its next drop is.
+
+#### Scenario: A bot watches
+- **WHEN** a Twitch bot watches somebody who has drops
+- **THEN** its row shows the names and a bar for the next drop

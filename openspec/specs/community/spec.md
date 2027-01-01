@@ -75,3 +75,24 @@ The community page SHALL show up to five games that bots have claimed in the las
 #### Scenario: Somebody hides
 - **WHEN** a user leaves the leaderboard
 - **THEN** their name is gone from the list at once
+
+### Requirement: Sources of experience
+The leaderboard SHALL show for everybody how much experience comes from games, drops, channel points and being there, and tell the user how much is missing to the next rank.
+
+#### Scenario: Not first
+- **WHEN** somebody has more experience in the chosen period
+- **THEN** the user sees how much is missing to the rank above
+
+### Requirement: Many drops a day
+After the first two drops of a day, up to ten more SHALL bring a little experience each.
+
+#### Scenario: A busy day
+- **WHEN** a user claims 50 drops in a day
+- **THEN** they bring 100 XP
+
+### Requirement: Who is online
+Users SHALL see next to the chat who else has the panel open, and send them one of three pictures. Hidden users SHALL NOT be listed.
+
+#### Scenario: A greeting
+- **WHEN** a user sends a picture to somebody who is online
+- **THEN** it appears there at once, on whatever page they are

@@ -753,7 +753,8 @@ class InstanceTest : IntegrationTest() {
             "INFO     Claiming run complete.",
         )
         shows("gog signed_in", "prime missed", "microsoft signed_in", "ubisoft not_needed", output = finished)
-        shows("gog signed_in", "microsoft signed_in", output = finished + run.first())
+        // The next run leaves out where nobody has logged in, which stays visible.
+        shows("gog signed_in", "prime missed", "microsoft signed_in", output = finished + run.first())
 
         post("/instances/${bot.id}/stop", user)
         eventually { assertEquals(InstanceStatus.STOPPED, reload(bot).status) }

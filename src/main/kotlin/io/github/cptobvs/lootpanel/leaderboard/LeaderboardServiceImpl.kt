@@ -130,19 +130,17 @@ class LeaderboardServiceImpl(
         points: List<DailyPoints>,
         chests: List<OpenedChest>,
         played: List<GameReward>,
-    ) = Loot(
-        games = games.size,
-        drops = drops.size,
-        points = points.sumOf(DailyPoints::change),
-        xp = Experience.of(
+    ): Loot {
+        val parts = Experience.of(
             // The same game for Android and iOS is only worth something once.
             games.distinctBy { it.store to withoutPlatform(it.title) }.map { game -> game.time?.let(::dayOf) },
             drops.map { dayOf(it.claimedAt) },
             points,
             chests,
             played,
-        ),
-    )
+        )
+        return Loot(games.size, drops.size, points.sumOf(DailyPoints::change), parts.sum(), parts)
+    }
 
     private fun drops(bot: Instance): List<ClaimedDrop> = when (bot.type) {
         BotType.KICK_DROPS, BotType.TWITCH_POINTS -> claimedDrops.findAll(bot.id)
@@ -159,8 +157,7 @@ class LeaderboardServiceImpl(
     private companion object {
         val KEEP: Duration = Duration.ofMinutes(5)
         val PERIOD: Duration = Duration.ofDays(30)
-        val NOTHING = Loot(0, 0, 0, 0)
-
+        val NOTHING = Loot(0, 0, 0, 0, XpParts(0, 0, 0, 0))
         val VISIT_EVERY: Duration = Duration.ofMinutes(5)
         const val VISITS_PER_DAY = 10
         const val VISIT_XP = 2

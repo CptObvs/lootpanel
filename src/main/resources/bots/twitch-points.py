@@ -95,6 +95,40 @@ def leave_saved_up(streamers):
             streamer.settings.points_limit = goals[streamer.username] - 1 if skip else False
 
 
+def watched_now():
+    """The streams that Twitch counts at the moment, two at most. Not all forks tell."""
+    return [
+        streamer for streamer in twitch_miner.streamers
+        if streamer.is_online and getattr(streamer.stream, "watch_session_state", None)
+    ]
+
+
+def campaign_now(watched):
+    """The drops that one of these streams brings next, if there are some and this fork tells."""
+    try:
+        for streamer in watched:
+            for campaign in filter(None, map(twitch_miner.campaigns.get, streamer.stream.campaigns)):
+                if not campaign.progressable(False):
+                    continue
+                return {
+                    "name": campaign.name,
+                    "game_name": campaign.game.display_name if campaign.game else "",
+                    "ends_at": campaign.end_at.isoformat(),
+                    "drops": [
+                        {
+                            "benefits": [{"name": drop.benefit or drop.name}],
+                            "current_minutes": drop.current_minutes_watched,
+                            "required_minutes": drop.minutes_required,
+                            "is_claimed": drop.is_claimed,
+                        }
+                        for drop in campaign.drops.values()
+                    ],
+                }
+    except Exception:  # Other forks work differently, and the points are more important.
+        pass
+    return None
+
+
 def write_points():
     """Keep data/points.json up to date, which LootPanel reads."""
     while True:
@@ -110,9 +144,11 @@ def write_points():
             streamer.username: {"points": streamer.channel_points, "online": streamer.is_online}
             for streamer in twitch_miner.streamers
         }
+        watched = watched_now()
+        now = {"watching": [streamer.username for streamer in watched], "campaign": campaign_now(watched)}
         try:
             with open("data/points.json.new", "w") as file:
-                json.dump({"streamers": streamers, "earned": earned}, file)
+                json.dump({"streamers": streamers, "earned": earned, **now}, file)
             os.replace("data/points.json.new", "data/points.json")
         except OSError as error:
             print(f"Could not save the points: {error}")

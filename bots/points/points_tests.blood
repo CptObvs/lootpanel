@@ -1,0 +1,86 @@
+namespace points
+
+fn miner(priority: str) -> Miner {
+    let m = Miner.new(Config {
+        username: "me", streamers: [], goals: Map.new<str, i64>(), priority: priority.clone(),
+        subscribed_first: false, claim_drops: true, follow_raids: true,
+    })
+    m.user_id = "7"
+    for login in ["ann", "ben", "cat"] { m.streamers.push(Streamer { id: "id-$login", login: login.clone() }) }
+    for i in 0..3u64 {
+        m.streamers[i].broadcast = "b"
+        m.streamers[i].streak_missing = false
+        m.streamers[i].points = [30i64, 10, 20][i]
+    }
+    m
+}
+
+fn watching(mut m: Miner) -> str { m.choose(); std.text.join(m.report().watching, ",") }
+
+test "watches two streams in the chosen order" {
+    let m = miner("list_order")
+    assert watching(mut m) == "ann,ben"
+    let fewest = miner("fewest_points")
+    assert watching(mut fewest) == "ben,cat"
+    let most = miner("most_points")
+    assert watching(mut most) == "ann,cat"
+}
+
+test "finishes what was begun, then streaks, and skips who has enough" {
+    let m = miner("list_order")
+    m.streamers[2].streak_missing = true
+    assert watching(mut m) == "ann,cat"
+    m.streamers[2].streak_missing = false
+    m.streamers[1].begun = true
+    m.streamers[2].begun = true
+    assert watching(mut m) == "ben,cat"
+    let saving = miner("list_order")
+    saving.config.goals.insert("ann", 30)
+    assert watching(mut saving) == "ben,cat"
+    for login in ["ben", "cat"] { saving.config.goals.insert(login.clone(), 5) }
+    assert watching(mut saving) == "ann,ben"
+}
+
+test "a new broadcast brings a new streak" {
+    let m = miner("list_order")
+    assert !m.streamers[0].update(.Some(Stream { broadcast: "c", game: "", game_id: "" }))
+    assert m.streamers[0].streak_missing
+    assert m.streamers[0].update(.None)
+    assert !m.streamers[0].online()
+}
+
+test "reads the news" {
+    let inner = r#"{"type":"points-earned","data":{"channel_id":"9","point_gain":{"total_points":12,"reason_code":"WATCH"},"balance":{"balance":512}}}"#
+    let text = "{\"type\":\"notification\",\"notification\":{\"type\":\"pubsub\",\"pubsub\":${std.json.encode<str>(inner)}}}"
+    let .Earned { channel_id, amount, balance, reason } = read_news(text) else { assert false; return }
+    assert channel_id == "9" && amount == 12 && balance == 512 && reason == "WATCH"
+    assert read_news("nonsense") is .Other
+}
+
+test "reads drops, but only of linked accounts" {
+    let text = r#"{"data":{"currentUser":{"inventory":{"dropCampaignsInProgress":[
+        {"name":"A","endAt":"2030-01-01T00:00:00Z","self":{"isAccountConnected":true},"game":{"id":"5","name":"Game"},"timeBasedDrops":[
+            {"id":"d","name":"Hat","requiredMinutesWatched":60,"benefitEdges":[{"benefit":{"name":"Red hat"}}],
+             "self":{"currentMinutesWatched":20,"dropInstanceID":null,"isClaimed":false}}]},
+        {"name":"B","self":{"isAccountConnected":false},"game":null,"timeBasedDrops":[]}]}}}}"#
+    let doc = std.json.Doc.parse(text)?
+    let .Some(campaigns) = twitch.read_inventory(doc.root()) else { assert false; return }
+    assert campaigns.len() == 1 && campaigns[0].is_open() && campaigns[0].drops[0].benefits[0].name == "Red hat"
+    let m = miner("list_order")
+    m.campaigns = campaigns.clone()
+    m.streamers[2].game_id = "5"
+    assert watching(mut m) == "ann,cat"
+    assert m.report().campaign is .Some(_)
+}
+
+test "takes over the login of the other miner" {
+    let token = "abcdefghij0123456789abcdefghij"
+    let file: std.bytes.Bytes = std.bytes.Bytes.new()
+    file.push_str("name")
+    file.push_str("auth-token")
+    file.push_bytes(b"\x94h\x02\x8c\x1e")
+    file.push_str(token)
+    file.push_bytes(b"\x94")
+    assert token_in_pickle(file.view_of()) is .Some(found) && found == token
+    assert token_in_pickle(b"nothing") is .None
+}

@@ -32,6 +32,13 @@ class MineController(private val mine: MineService) {
         @AuthenticationPrincipal user: CurrentUser,
     ) = mine.buyTool(user.id)
 
+    /** Teach the helpers of a kind something. */
+    @PostMapping("/talents")
+    fun buyTalent(
+        @AuthenticationPrincipal user: CurrentUser,
+        @RequestBody request: TalentRequest,
+    ) = mine.buyTalent(user.id, request.helper)
+
     @PostMapping("/perks")
     fun buyPerk(
         @AuthenticationPrincipal user: CurrentUser,

@@ -1,0 +1,270 @@
+/// Watches streams on Twitch, claims channel points and drops, and writes what LootPanel shows.
+/// One loop does everything: it waits for news from Twitch and looks in between at what is due.
+namespace points
+
+const CONFIG: str = "config.json"
+const LOGIN: str = "cookies/login.json"
+const POINTS: str = "data/points.json"
+const DROPS: str = "data/drops.json"
+
+const SECOND: u64 = 1_000_000_000
+/// Twitch plays back in pieces of a few seconds and wants to hear once a minute that somebody watches.
+const PLAY_EVERY: u64 = 20 * SECOND
+const REPORT_EVERY: u64 = 60 * SECOND
+const LIVE_EVERY: u64 = 60 * SECOND
+const SAVE_EVERY: u64 = 15 * SECOND
+const REFRESH_EVERY: u64 = 15 * 60 * SECOND
+const LOGIN_EVERY: u64 = 60 * 60 * SECOND
+/// Twitch sends at least a sign of life in this time.
+const SILENCE: u64 = 40 * SECOND
+/// How long a stream has to be watched until the streak counts, with some reserve.
+const STREAK_MINUTES: u64 = 7
+/// Twitch does not count more at once.
+const SLOTS: u64 = 2
+
+/// Why the miner has to end. Docker starts it again.
+pub enum Stop {
+    /// Nobody has entered the code, or Twitch does not accept the login any more.
+    Login,
+}
+
+@derive(std.Json)
+pub struct Login { token: str }
+
+pub fn main() -> u8 {
+    provide {
+        std.sys.Host,
+        tls.awslc.Sys,
+        tls.awslc.Live,
+        http.DnsLookup,
+        http.ClientFetch(http.ClientFetchConfig.default()),
+    } {
+        let text = std.sys.Fs.read_text(CONFIG) catch { _ => { say("There is no config.json"); return 1 } }
+        let config = std.json.decode<Config>(text) catch { _ => { say("config.json is damaged"); return 1 } }
+        let miner = Miner.new(move config)
+        miner.login() catch { Stop.Login => return 1 }
+        miner.start()
+        while true {
+            miner.listen() catch { Stop.Login => return 1 }
+            // The connection has ended, which Twitch does from time to time.
+            std.time.sleep(std.time.seconds(5))
+        }
+        0
+    }
+}
+
+/// LootPanel and its console read the output of the container.
+fn say(line: str) needs { std.sys.Stdio } { std.sys.Stdio.eprintln(line) }
+
+fn save(path: str, text: str) needs { std.sys.Fs, std.sys.Stdio } {
+    std.sys.Fs.write_atomic(path, text) catch { _ => say("Could not save $path") }
+}
+
+fn Miner.login(mut m: Miner) needs { http.Client, std.sys.Fs, std.sys.Clock, std.sys.Stdio } fails { Stop } {
+    m.token = stored_token(m.config.username)
+    if m.token.len() > 0 {
+        if m.check_login() { return }
+        // Only a refused login is deleted. Otherwise Twitch has problems, and a new one would not help.
+        if m.token.len() > 0 { say("Twitch does not answer"); std.time.sleep(std.time.seconds(60)); fail Stop.Login }
+    }
+    let code = match twitch.device_code() {
+        .Some(code) => code,
+        .None => { say("Twitch does not give a code for the login at the moment"); fail Stop.Login },
+    }
+    say("Open https://www.twitch.tv/activate")
+    say("and enter this code: ${code.user_code}")
+    let end = std.sys.Clock.now() + code.expires_in * SECOND
+    while std.sys.Clock.now() < end {
+        std.time.sleep(std.time.seconds(code.interval.to_i64()))
+        if twitch.device_token(code.device_code) is .Some(token) {
+            m.token = token.clone()
+            save(LOGIN, std.json.encode(Login { token: m.token.clone() }))
+            // LootPanel looks for these words.
+            say("Saving cookies")
+            if m.check_login() { return }
+            fail Stop.Login
+        }
+    }
+    say("Nobody has entered the code, so there will be a new one")
+    fail Stop.Login
+}
+
+/// The own login, or the one of the other miner, so that switching does not need a new one.
+fn stored_token(username: str) -> str needs { std.sys.Fs } {
+    let own: Option<str> = try { std.json.decode<Login>(std.sys.Fs.read_text(LOGIN)?)?.token }
+    if own is .Some(token) { return token.clone() }
+    let other: Option<Vec<u8>> = try { std.sys.Fs.read("cookies/${username}.pkl")? }
+    match other {
+        .Some(bytes) => token_in_pickle(bytes) ?? "",
+        .None => "",
+    }
+}
+
+/// Whether Twitch still accepts the login. One that it refuses is deleted.
+fn Miner.check_login(mut m: Miner) -> bool needs { http.Client, std.sys.Fs, std.sys.Stdio } {
+    match twitch.validate(m.token) {
+        .Valid { user_id } => { m.user_id = user_id.clone(); true }
+        .Refused => {
+            say("Twitch does not accept the login any more")
+            save(LOGIN, std.json.encode(Login { token: "" }))
+            m.token = ""
+            false
+        }
+        // A login is not lost because of problems at Twitch.
+        .Unknown => m.user_id.len() > 0,
+    }
+}
+
+fn Miner.start(mut m: Miner) needs { http.Client, std.sys.Fs, std.sys.Clock, std.sys.Stdio } {
+    let history: Option<History> = try { std.json.decode<History>(std.sys.Fs.read_text(DROPS)?)? }
+    if history is .Some(found) { m.history = found.clone() }
+    let ids = twitch.channel_ids(m.token, m.config.streamers)
+    for i in 0..m.config.streamers.len() {
+        let login = m.config.streamers[i].clone()
+        match ids.get_view(i) {
+            .Some(id) if id.len() > 0 => m.streamers.push(Streamer { id: id.to_owned(), login: move login }),
+            _ => say("There is no streamer ${login}"),
+        }
+    }
+    say("Loaded ${m.streamers.len()} streamers")
+    m.refresh()
+}
+
+/// Waits for news until the connection ends, and looks every second at what is due.
+fn Miner.listen(mut m: Miner)
+    needs { http.Client, http.HostLookup, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots,
+        std.sys.Fs, std.sys.Process, std.sys.Stdio, tls.Tls }
+    fails { Stop } {
+    let origin: [(str, str)] = [("Origin", "https://www.twitch.tv")]
+    let conn = http.WsConn.connect(twitch.NEWS_URL, origin, .None, http.WsDialConfig {}) catch {
+        _ => { m.tick()?; return }
+    }
+    defer conn.abort()
+    let heard = std.sys.Clock.now()
+    while std.sys.Clock.now() - heard < SILENCE {
+        m.tick()?
+        let event = try { conn.next_event(std.sys.Clock.now() + SECOND)? } catch {
+            http.WsConnError.Transport(http.FetchError.Timeout {}) => continue,
+            _ => return,
+        }
+        match event {
+            .Some(.Message(.Text(text))) => {
+                heard = std.sys.Clock.now()
+                for reply in m.hear(text) { conn.send_text(reply, heard + 10 * SECOND) catch { _ => return } }
+            }
+            .Some(.Closed(_)) | .None => return,
+            _ => (),
+        }
+    }
+}
+
+/// Handles one message and returns what to answer.
+fn Miner.hear(mut m: Miner, text: str) -> Vec<str> needs { http.Client, std.sys.Clock, std.sys.Stdio } {
+    let replies: Vec<str> = []
+    match read_news(text) {
+        .Welcome => replies.push(twitch.authenticate(m.token)),
+        .Authenticated => for topic in m.topics() { replies.push(twitch.subscribe(topic)) },
+        .Earned { channel_id, amount, balance, reason } => {
+            if m.find(channel_id) is .Some(i) {
+                m.streamers[i].points = balance
+                if reason == "WATCH" { m.streamers[i].begun = false }
+                if reason == "WATCH_STREAK" { m.streamers[i].streak_missing = false }
+                say("+${amount} ${m.streamers[i].login} (${reason})")
+                m.earned.insert(reason.clone(), (m.earned.lookup(reason) ?? 0) + amount)
+            }
+        }
+        .Spent { channel_id, balance } => if m.find(channel_id) is .Some(i) { m.streamers[i].points = balance },
+        .Bonus { channel_id, claim_id } => twitch.claim_bonus(m.token, channel_id, claim_id),
+        .Raid { raid_id } => if m.config.follow_raids && m.raid != raid_id {
+            m.raid = raid_id.clone()
+            twitch.join_raid(m.token, raid_id)
+            say("Joined a raid")
+        },
+        .Moment { moment_id } => twitch.claim_moment(m.token, moment_id),
+        .Other => (),
+    }
+    replies
+}
+
+fn Miner.tick(mut m: Miner)
+    needs { http.Client, std.sys.Clock, std.sys.Fs, std.sys.Process, std.sys.Stdio } fails { Stop } {
+    let now = std.sys.Clock.now()
+    if now >= m.next_login {
+        if m.next_login > 0 && !m.check_login() { fail Stop.Login }
+        m.next_login = now + LOGIN_EVERY
+    }
+    if now >= m.next_refresh { m.refresh() }
+    if now >= m.next_live {
+        m.next_live = now + LIVE_EVERY
+        m.look_who_is_live()
+        m.choose()
+    }
+    for i in 0..m.streamers.len() {
+        if m.streamers[i].watched && now >= m.streamers[i].next_play { m.watch(i) }
+    }
+    if now >= m.next_save {
+        m.next_save = now + SAVE_EVERY
+        save(POINTS, std.json.encode(m.report()))
+    }
+}
+
+/// Asks for all points and drops. Also finds what was missed while the connection was down.
+fn Miner.refresh(mut m: Miner) needs { http.Client, std.sys.Fs, std.sys.Clock, std.sys.Stdio } {
+    m.next_refresh = std.sys.Clock.now() + REFRESH_EVERY
+    for i in 0..m.streamers.len() {
+        if twitch.points(m.token, m.streamers[i].login) is .Some(found) {
+            m.streamers[i].points = found.balance
+            m.streamers[i].subscribed = found.subscribed
+            if found.claim_id.len() > 0 { twitch.claim_bonus(m.token, m.streamers[i].id, found.claim_id) }
+        }
+    }
+    if !m.config.claim_drops { return }
+    if twitch.inventory(m.token) is .Some(campaigns) { m.campaigns = campaigns.clone() }
+    for c in 0..m.campaigns.len() {
+        for d in 0..m.campaigns[c].drops.len() {
+            let drop = m.campaigns[c].drops[d].clone()
+            if drop.is_claimed || drop.instance_id.len() == 0 || !twitch.claim_drop(m.token, drop.instance_id) { continue }
+            m.campaigns[c].drops[d].is_claimed = true
+            say("Claimed the drop ${drop.name}")
+            m.history.note(m.campaigns[c], drop, now_text())
+            save(DROPS, std.json.encode(m.history))
+        }
+    }
+}
+
+fn now_text() -> str needs { std.sys.Clock } {
+    std.time.format_rfc3339(std.time.Timestamp { ns: std.time.wall_ns() })
+}
+
+fn Miner.look_who_is_live(mut m: Miner) needs { http.Client, std.sys.Stdio } {
+    let logins: Vec<str> = []
+    for streamer in m.streamers { logins.push(streamer.login.clone()) }
+    let streams = twitch.streams(m.token, logins)
+    for i in 0..m.streamers.len() {
+        // Without an answer, everything stays as it was.
+        if streams.get_view(i) is .Some(.Known(stream)) && m.streamers[i].update(stream) {
+            say("${m.streamers[i].login} is ${if m.streamers[i].online() { "live" } else { "offline" }}")
+        }
+    }
+}
+
+/// Plays a piece of the stream like a player does, and reports it once a minute.
+fn Miner.watch(mut m: Miner, i: u64) needs { http.Client, std.sys.Clock, std.sys.Process } {
+    let now = std.sys.Clock.now()
+    m.streamers[i].next_play = now + PLAY_EVERY
+    if m.streamers[i].playlist.len() == 0 {
+        m.streamers[i].playlist = twitch.playlist(m.token, m.streamers[i].login) ?? ""
+    }
+    // Drops only count when all pieces are played, points also with the latest one.
+    let all = m.campaign_of(i) is .Some(_)
+    let playlist = m.streamers[i].playlist.clone()
+    if !twitch.play(playlist, all, mut m.streamers[i].played) {
+        m.streamers[i].playlist = ""
+        return
+    }
+    if now < m.streamers[i].next_report { return }
+    m.streamers[i].next_report = now + REPORT_EVERY
+    m.streamers[i].minutes += 1
+    m.streamers[i].begun = true
+    twitch.report(minute_watched(m.streamers[i], m.user_id))
+}

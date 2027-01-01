@@ -29,19 +29,19 @@ class CommunityTest : IntegrationTest() {
     @Test
     fun `only a part of each day gives experience`() {
         val points = listOf(DailyPoints(today, change = 95_000, gained = 100_000))
-        assertEquals(30, Experience.of(emptyList(), emptyList(), points, emptyList(), emptyList()))
+        assertEquals(30, Experience.of(emptyList(), emptyList(), points, emptyList(), emptyList()).sum())
         val spent = listOf(DailyPoints(today, -500, 500))
-        assertEquals(5, Experience.of(emptyList(), emptyList(), spent, emptyList(), emptyList()))
-        assertEquals(50, Experience.of(emptyList(), List(50) { today }, emptyList(), emptyList(), emptyList()))
+        assertEquals(5, Experience.of(emptyList(), emptyList(), spent, emptyList(), emptyList()).sum())
+        assertEquals(100, Experience.of(emptyList(), List(50) { today }, emptyList(), emptyList(), emptyList()).sum())
         val yesterday = today.minusDays(1)
         val drops = listOf(today, today, yesterday)
-        assertEquals(75, Experience.of(emptyList(), drops, emptyList(), emptyList(), emptyList()))
+        assertEquals(75, Experience.of(emptyList(), drops, emptyList(), emptyList(), emptyList()).sum())
         val games = List(9) { today } + yesterday + null
-        assertEquals(5 * 40, Experience.of(games, emptyList(), emptyList(), emptyList(), emptyList()))
+        assertEquals(5 * 40, Experience.of(games, emptyList(), emptyList(), emptyList(), emptyList()).sum())
         val chests = listOf(OpenedChest(today, 30))
-        assertEquals(30, Experience.of(emptyList(), emptyList(), emptyList(), chests, emptyList()))
+        assertEquals(30, Experience.of(emptyList(), emptyList(), emptyList(), chests, emptyList()).sum())
         val played = listOf(today, today, yesterday).map { GameReward(it, "lock", 25) }
-        assertEquals(65, Experience.of(emptyList(), emptyList(), emptyList(), emptyList(), played))
+        assertEquals(65, Experience.of(emptyList(), emptyList(), emptyList(), emptyList(), played).sum())
     }
 
     @Test

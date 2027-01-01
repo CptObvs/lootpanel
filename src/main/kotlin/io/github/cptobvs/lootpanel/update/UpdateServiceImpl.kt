@@ -113,9 +113,9 @@ class UpdateServiceImpl(
 
     /** Download the newest version of an image that is in use. Returns the error, if any. */
     private fun download(bot: Bot): String? {
-        if (!properties.bots.pullOnStart || findImage(bot.image) == null) return null
+        if (!properties.bots.pullOnStart) return null
         return try {
-            docker.pull(bot.image)
+            bot.images.filter { findImage(it) != null }.forEach(docker::pull)
             null
         } catch (e: DockerException) {
             e.message

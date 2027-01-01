@@ -165,3 +165,42 @@ The page of a drops bot with chosen games SHALL say when none of them has open d
 #### Scenario: No drops for the chosen games
 - **WHEN** no campaign of a chosen game has open drops
 - **THEN** the page says so and names up to a few other games with drops
+
+### Requirement: Watching now
+The page of a running Twitch bot SHALL show which streams it watches, how far its next drop is, and that Twitch only counts two streams at a time and drops on one of them.
+
+#### Scenario: A campaign runs
+- **WHEN** the bot watches a stream with drops
+- **THEN** the page shows the next drop, the time that is left and which drops are already claimed
+
+#### Scenario: Two bots
+- **WHEN** another Twitch bot of the same user runs
+- **THEN** the page says that they share the streams on the same account
+
+### Requirement: Choose the channel
+The user SHALL be able to choose which channel the drops bot watches, and to let it choose again.
+
+#### Scenario: Another channel
+- **WHEN** the user chooses a channel with drops
+- **THEN** the bot watches that one until the user chooses "Automatic" or the bot restarts
+
+### Requirement: Outdated scripts are noticed
+A points bot that still runs an older script of LootPanel SHALL be treated like a bot with an outdated image.
+
+#### Scenario: After an update of LootPanel
+- **WHEN** the script has changed since the bot started
+- **THEN** the bot offers the update, and is restarted by itself if the admin has allowed that
+
+### Requirement: Lightweight miner
+Owners of a points bot SHALL be able to choose a miner that needs far less memory. The panel SHALL say what it cannot do and hide the settings it ignores. The login SHALL be kept when switching to it.
+
+#### Scenario: Saving memory
+- **WHEN** an owner turns the setting on and restarts the bot
+- **THEN** it collects points and drops, but does not bet, join chats or support community goals
+
+### Requirement: New points bots rest
+A new points bot SHALL only run while one of its streamers is live, until its owner changes that.
+
+#### Scenario: Nobody is live
+- **WHEN** a new points bot is on and no streamer is live
+- **THEN** it has no container

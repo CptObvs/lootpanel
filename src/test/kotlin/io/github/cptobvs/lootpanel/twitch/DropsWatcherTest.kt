@@ -150,6 +150,38 @@ class DropsWatcherTest : IntegrationTest() {
     }
 
     @Test
+    fun `shows what the bot is watching and watches another channel`() {
+        fun channel(id: Int, name: String, watching: Boolean) = """{"id": $id, "name": "$name", "game": "Rust",
+            "viewers": 7, "online": true, "drops_enabled": true, "watching": $watching}"""
+
+        fun progress(name: String, minutes: Int, claimed: Boolean) = """{"is_claimed": $claimed,
+            "is_mineable": ${!claimed}, "current_minutes": $minutes, "required_minutes": 60,
+            "progress": ${minutes / 60.0}, "benefits": [{"name": "$name", "type": "BADGE"}]}"""
+        get("/instances/${bot.id}/now", user).andExpect { jsonPath("$.watching.length()") { value(0) } }
+        answers["channels"] = """{"channels": [${channel(1, "mira", false)}, ${channel(2, "fee", true)}]}"""
+        answers["status"] = """{"manual_mode": {"active": true}}"""
+        answers["campaigns"] = """{"campaigns": [${campaign("c1", "Rust", true, progress("Cap", 0, false))},
+            ${campaign("c2", "Rust", true, progress("Hat", 60, true) + "," + progress("Coat", 15, false))}]}"""
+        get("/instances/${bot.id}/now", user).andExpect {
+            jsonPath("$.watching[0].name") { value("fee") }
+            jsonPath("$.channels.length()") { value(1) }
+            jsonPath("$.channels[0].id") { value(1) }
+            jsonPath("$.chosen") { value(true) }
+            jsonPath("$.campaign.drops.length()") { value(2) }
+            jsonPath("$.campaign.drops[1].reward") { value("Coat") }
+            jsonPath("$.campaign.drops[1].minutes") { value(15) }
+        }
+        val channel = "/instances/${bot.id}/channel"
+        put(channel, user, """{"channel_id": 1}""").andExpect { status { isBadGateway() } }
+        answers["channels/select"] = """{"success": true}"""
+        put(channel, user, """{"channel_id": 1}""").andExpect { status { isNoContent() } }
+        put(channel, createUser("bob"), """{"channel_id": 1}""").andExpect { status { isNotFound() } }
+        put(channel, user, """{"channel_id": null}""").andExpect { status { isBadGateway() } }
+        answers["status"] = """{"manual_mode": {"active": false}}"""
+        put(channel, user, """{"channel_id": null}""").andExpect { status { isNoContent() } }
+    }
+
+    @Test
     fun `tells once when a chosen game is not linked`() {
         val unlinked = campaign("c1", "Rust", linked = false, drop("DIRECT_ENTITLEMENT"))
         answers["settings"] = """{"games_to_watch": ["rust", "Fable", "Halo", "Portal"], "proxy": "secret"}"""

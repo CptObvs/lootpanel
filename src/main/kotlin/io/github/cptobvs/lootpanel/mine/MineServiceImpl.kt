@@ -5,6 +5,9 @@ import io.github.cptobvs.lootpanel.coin.Coins
 import io.github.cptobvs.lootpanel.common.ConflictException
 import io.github.cptobvs.lootpanel.instance.InstanceRepository
 import io.github.cptobvs.lootpanel.shop.ShopRepository
+import io.github.cptobvs.lootpanel.user.UserRepository
+import org.springframework.context.ApplicationEventPublisher
+import org.springframework.data.repository.findByIdOrNull
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import tools.jackson.databind.json.JsonMapper
@@ -20,24 +23,34 @@ class MineServiceImpl(
     private val coins: Coins,
     private val shop: ShopRepository,
     private val shaft: SharedShaft,
+    private val users: UserRepository,
+    private val events: ApplicationEventPublisher,
     private val json: JsonMapper,
     private val clock: Clock,
 ) : MineService {
     @Transactional
-    override fun dig(userId: String, hits: Int) = change(userId) { state, bots ->
-        Mine.dig(state, hits, clock.instant(), bots)
+    override fun dig(userId: String, hits: Int): MineResponse {
+        if (hits > 0) shaft.join(userId)
+        return change(userId) { state, bots -> Mine.dig(state, hits, clock.instant(), bots) }
     }
 
     @Transactional
     override fun hire(userId: String, helper: MineHelper, count: Int) = change(userId) { state, _ ->
-        pay(state, Mine.price(state, helper, count))
-            .copy(helpers = state.helpers + (helper to state.count(helper) + count))
+        Mine.hire(pay(state, Mine.price(state, helper, count)), helper, count)
     }
 
     @Transactional
     override fun buyTool(userId: String) = change(userId) { state, _ ->
         val next = state.tool.next ?: throw ConflictException("There is nothing better")
         pay(state, next.price).copy(tool = next)
+    }
+
+    @Transactional
+    override fun buyTalent(userId: String, helper: MineHelper) = change(userId) { state, _ ->
+        if (state.count(helper) == 0) throw ConflictException("Hire a helper in the mine first")
+        val level = state.talent(helper)
+        val price = helper.talentPrice(level) ?: throw ConflictException("There is nothing better")
+        pay(state, price).copy(talents = state.talents + (helper to level + 1))
     }
 
     @Transactional
@@ -122,10 +135,19 @@ class MineServiceImpl(
         MineReward.entries.filter { it.depth in before.record + 1..after.record }.forEach { give(userId, it) }
         mines.save(userId, json.writeValueAsString(after), maxOf(settled.depth, after.depth))
         if (forAll > 0) coins.spend(userId, CoinSource.SHARED_HELP, forAll)
-        shaft.dig(userId, opened + forAll)
+        val others = shaft.countOthers(userId)
+        digTogether(userId, opened * (if (others > 0) SharedShaft.TOGETHER else 1) + forAll)
         val away = AwayResponse(settled.gold - before.gold, newCoins)
             .takeIf { Duration.between(before.settledAt, now) >= AWAY && (it.gold > 0 || it.coins > 0) }
-        return response(userId, after, bots, away, now, shared(userId, finished))
+        return response(userId, after, bots, away, now, shared(userId, finished, others))
+    }
+
+    private fun digTogether(userId: String, metres: Long) {
+        if (metres <= 0) return
+        shaft.dig(userId, metres)
+        val (layer, done) = shaft.state()
+        val name = users.findByIdOrNull(userId)?.takeIf { it.onLeaderboard }?.username
+        events.publishEvent(ShaftDug(userId, name, metres, layer, done, SharedShaft.goal(layer)))
     }
 
     private fun give(userId: String, reward: MineReward) {
@@ -147,7 +169,7 @@ class MineServiceImpl(
 
     private fun nextDrop(state: MineState, now: Instant) = now.plusSeconds(Mine.dropPause(state))
 
-    private fun shared(userId: String, finished: Int): SharedShaftResponse {
+    private fun shared(userId: String, finished: Int, others: Int): SharedShaftResponse {
         val (layer, metres) = shaft.state()
         return SharedShaftResponse(
             layer = layer,
@@ -157,6 +179,8 @@ class MineServiceImpl(
             helpers = shaft.findHelpers(userId, layer, SHOWN_SCORES),
             coins = SharedShaft.COINS,
             stars = SharedShaft.STARS,
+            others = others,
+            together = SharedShaft.TOGETHER,
             finished = finished,
         )
     }
@@ -178,7 +202,7 @@ class MineServiceImpl(
             progress = state.progress,
             targets = List(TARGETS_AHEAD) {
                 val depth = state.depth + it
-                MineTargetResponse(Mine.hardness(depth), Mine.loot(depth), Mine.isBoss(depth))
+                MineTargetResponse(Mine.hardness(depth), Mine.loot(state, depth), Mine.isBoss(depth))
             },
             critical = Mine.critical(state),
             combo = combo,
@@ -193,7 +217,11 @@ class MineServiceImpl(
                     price = Mine.price(state, it, 1),
                     priceOfTen = Mine.price(state, it, 10),
                     perSecond = Mine.perSecond(state, it, bots),
+                    gain = Mine.gain(state, it, 1, bots),
+                    gainOfTen = Mine.gain(state, it, 10, bots),
                     nextMilestone = Mine.nextMilestone(state.count(it)),
+                    talent = state.talent(it),
+                    talentPrice = it.talentPrice(state.talent(it)),
                 )
             },
             stars = Mine.freeStars(state),
@@ -201,6 +229,7 @@ class MineServiceImpl(
             starsNow = Mine.starsNow(state),
             exitDepth = Mine.exitDepth(state),
             crew = MineHelper.entries.sumOf { Mine.crew(state, it) },
+            starsSinceCoin = Mine.starsSinceCoin(state.stars),
             starsToNextCoin = Mine.starsToNextCoin(state.stars),
             coinsAfterMove = Mine.coinsPerHour(Mine.moveOn(state)),
             steam = MineSteam(
@@ -228,7 +257,9 @@ class MineServiceImpl(
                 nextMine = Mine.mineFactor(Mine.moveOn(state)),
                 bots = Mine.botFactor(state, bots),
                 training = Mine.trainingFactor(state),
+                team = Mine.teamFactor(state),
             ),
+            nextTeam = Mine.nextTeam(state),
             bots = bots,
             coins = coins.balance(userId),
             coinsPerHour = Mine.coinsPerHour(state),

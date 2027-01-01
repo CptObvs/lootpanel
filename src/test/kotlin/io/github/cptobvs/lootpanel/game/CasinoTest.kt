@@ -239,7 +239,7 @@ class CasinoTest : IntegrationTest() {
             Instance(alice.id, "TwitchPointsMiner", null, "a", listOf("b"), emptyList(), settings, null, Instant.now())
                 .apply { status = InstanceStatus.RUNNING },
         )
-        bot(PointsSettings())
+        bot(PointsSettings(liveOnly = false))
         earnings.payHour()
         assertEquals(START + 1, coins.balance(alice.id))
         val saving = bot(PointsSettings(liveOnly = true))

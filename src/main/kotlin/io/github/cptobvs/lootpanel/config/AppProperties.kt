@@ -44,6 +44,7 @@ data class AppProperties(
         val twitchDrops: String,
         val kickDrops: String,
         val twitchPoints: String,
+        val lightPoints: String,
         val games: String,
         val steam: String,
     )

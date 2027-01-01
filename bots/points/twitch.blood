@@ -1,0 +1,307 @@
+/// Talks to Twitch. Nothing of this is documented. If something fails, look at the answer first.
+namespace twitch
+
+const GQL: str = "https://gql.twitch.tv/gql"
+pub const NEWS_URL: str = "wss://hermes.twitch.tv/v1?clientId=${CLIENT_ID}"
+/// Twitch only gives a code for the login to its app for TVs, like all miners use.
+const CLIENT_ID: str = "ue6666qo983tsx6so1t0vnawi233wa"
+const USER_AGENT: str =
+    "Mozilla/5.0 (Linux; Android 7.1; Smart Box C1) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/108.0.0.0 Safari/537.36"
+const SCOPES: str = "channel_read chat:read user_blocks_edit user_blocks_read user_follows_edit user_read"
+/// Twitch refuses longer lists of questions.
+const BATCH: u64 = 20
+const MAX_PLAYED: u64 = 64
+
+@derive(std.Json) pub struct DeviceCode { device_code: str, user_code: str, expires_in: u64, interval: u64 }
+@derive(std.Json) struct DeviceToken { access_token: str }
+@derive(std.Json) struct Validated { user_id: str }
+
+pub enum Validation { Valid { user_id: str }, Refused, Unknown }
+pub enum Live { Unknown, Known(Option<points.Stream>) }
+pub struct Points { balance: i64, subscribed: bool, claim_id: str }
+
+fn send(move req: http.ClientRequest) -> Option<http.ClientResponse> needs { http.Client } {
+    try { http.Client.execute(req.with_header("User-Agent", USER_AGENT)?)? }
+}
+
+fn form(text: str) -> str {
+    let out = ""
+    std.enc.push_percent(mut out, text, .Component)
+    out
+}
+
+pub fn device_code() -> Option<DeviceCode> needs { http.Client } {
+    let answer = post_form("https://id.twitch.tv/oauth2/device", "client_id=$CLIENT_ID&scopes=${form(SCOPES)}")?
+    try { answer.json<DeviceCode>()? }
+}
+
+/// None until the user has entered the code.
+pub fn device_token(device_code: str) -> Option<str> needs { http.Client } {
+    let grant = form("urn:ietf:params:oauth:grant-type:device_code")
+    let body = "client_id=$CLIENT_ID&device_code=${form(device_code)}&grant_type=$grant"
+    let answer = post_form("https://id.twitch.tv/oauth2/token", body)?
+    if answer.status != 200 { return .None }
+    try { answer.json<DeviceToken>()?.access_token }
+}
+
+fn post_form(url: str, move body: str) -> Option<http.ClientResponse> needs { http.Client } {
+    let req: Option<http.ClientRequest> = try {
+        http.ClientRequest.post(url)
+            .with_header("Content-Type", "application/x-www-form-urlencoded")?
+            .with_header("Client-Id", CLIENT_ID)?
+            .with_bytes_body(std.bytes.of_str(body))
+    }
+    send(req?)
+}
+
+pub fn validate(token: str) -> Validation needs { http.Client } {
+    let req: Option<http.ClientRequest> = try {
+        http.ClientRequest.get("https://id.twitch.tv/oauth2/validate").with_header("Authorization", "OAuth $token")?
+    }
+    let .Some(ready) = req else { return .Refused }
+    let .Some(answer) = send(move ready) else { return .Unknown }
+    if answer.status == 401 { return .Refused }
+    let user: Option<Validated> = try { answer.json<Validated>()? }
+    match user { .Some(found) => .Valid { user_id: found.user_id.clone() }, .None => .Unknown }
+}
+
+/// One question that Twitch knows by its name and the hash of its text.
+fn question(name: str, hash: str, variables: str) -> str {
+    let out = "{\"operationName\":\"$name\",\"variables\":$variables,"
+    out.push("\"extensions\":{\"persistedQuery\":{\"version\":1,\"sha256Hash\":\"$hash\"}}}")
+    out
+}
+
+fn quoted(text: str) -> str { std.json.encode<str>(text.clone()) }
+
+fn ask(token: str, body: str) -> Option<str> needs { http.Client } {
+    let req: Option<http.ClientRequest> = try {
+        http.ClientRequest.post(GQL)
+            .with_header("Authorization", "OAuth $token")?
+            .with_header("Client-Id", CLIENT_ID)?
+            .with_json_body(body)
+    }
+    let answer = send(req?)?
+    if answer.status != 200 { return .None }
+    try { answer.text()? }
+}
+
+fn read(text: str) -> Option<std.json.Doc> from { text } { try std.json.Doc.parse(text) }
+
+/// Follows names through nested objects.
+fn dig(node: std.json.DocNode, path: [str]) -> Option<std.json.DocNode> from { node } {
+    if path.len() == 0 { return if node.is_null() { .None } else { .Some(node) } }
+    dig(node.get(path[0])?, path[1..path.len()])
+}
+
+fn text_at(node: std.json.DocNode, path: [str]) -> str {
+    match dig(node, path) { .Some(found) => found.as_str() ?? "", .None => "" }
+}
+fn count_at(node: std.json.DocNode, path: [str]) -> u64 {
+    match dig(node, path) { .Some(found) => found.as_u64() ?? 0, .None => 0 }
+}
+
+fn is_true(node: std.json.DocNode, path: [str]) -> bool {
+    match dig(node, path) { .Some(found) => found.as_bool() ?? false, .None => false }
+}
+
+/// The ids in the order of the names. Empty for a name that does not exist.
+pub fn channel_ids(token: str, logins: Vec<str>) -> Vec<str> needs { http.Client } {
+    let ids: Vec<str> = []
+    let hash = "94e82a7b1e3c21e186daa73ee2afc4b8f23bade1fbbff6fe8ac133f50a2f58ca"
+    ask_all(token, "GetIDFromLogin", hash, "login", logins) { i, answer =>
+        while ids.len() < i { ids.push("") }
+        ids.push(text_at(answer, ["data", "user", "id"]))
+    }
+    ids
+}
+
+/// Who is live, in the order of the names.
+pub fn streams(token: str, logins: Vec<str>) -> Vec<Live> needs { http.Client } {
+    let all: Vec<Live> = []
+    let hash = "e785b65ff71ad7b363b34878335f27dd9372869ad0c5740a130b9268bcdbe7e7"
+    ask_all(token, "VideoPlayerStreamInfoOverlayChannel", hash, "channel", logins) { i, answer =>
+        while all.len() < i { all.push(.Unknown) }
+        all.push(read_stream(answer))
+    }
+    all
+}
+
+pub fn read_stream(answer: std.json.DocNode) -> Live {
+    let .Some(user) = dig(answer, ["data", "user"]) else { return .Unknown }
+    let broadcast = text_at(user, ["stream", "id"])
+    if broadcast.len() == 0 { return .Known(.None) }
+    .Known(.Some(points.Stream {
+        broadcast,
+        game: text_at(user, ["broadcastSettings", "game", "name"]),
+        game_id: text_at(user, ["broadcastSettings", "game", "id"]),
+    }))
+}
+
+/// Asks the same about many names with few requests.
+fn ask_all(
+    token: str, name: str, hash: str, variable: str, values: Vec<str>, each: (u64, std.json.DocNode) -> (),
+) needs { http.Client } {
+    let start: u64 = 0
+    while start < values.len() {
+        let end = std.num.min(start + BATCH, values.len())
+        let body = "["
+        for i in start..end {
+            if i > start { body.push(",") }
+            body.push(question(name, hash, "{\"$variable\":${quoted(values[i])}}"))
+        }
+        body.push("]")
+        let text = ask(token, body) ?? ""
+        if read(text) is .Some(doc) {
+            for i in start..end { if doc.root().at(i - start) is .Some(answer) { each(i, answer) } }
+        }
+        start = end
+    }
+}
+
+pub fn points(token: str, login: str) -> Option<Points> needs { http.Client } {
+    let hash = "7fe050e3761eb2cf258d70ee1a21cbd76fa8cf3d7e7b12fc437e7029d446b5e3"
+    let text = ask(token, question("ChannelPointsContext", hash, "{\"channelLogin\":${quoted(login)}}"))?
+    let doc = read(text)?
+    read_points(doc.root())
+}
+
+pub fn read_points(answer: std.json.DocNode) -> Option<Points> {
+    let own = dig(answer, ["data", "community", "channel", "self", "communityPoints"])?
+    .Some(Points {
+        balance: dig(own, ["balance"])?.as_i64()?,
+        // Twitch gives subscribers more points.
+        subscribed: (own.get("activeMultipliers")?.len()) > 0,
+        claim_id: text_at(own, ["availableClaim", "id"]),
+    })
+}
+
+pub fn claim_bonus(token: str, channel_id: str, claim_id: str) needs { http.Client } {
+    let hash = "46aaeebe02c99afdf4fc97c7c0cba964124bf6b0af229395f1f6d1feed05b3d0"
+    let input = "{\"input\":{\"channelID\":${quoted(channel_id)},\"claimID\":${quoted(claim_id)}}}"
+    let _ = ask(token, question("ClaimCommunityPoints", hash, input))
+}
+
+pub fn claim_moment(token: str, moment_id: str) needs { http.Client } {
+    let hash = "e2d67415aead910f7f9ceb45a77b750a1e1d9622c936d832328a0689e054db62"
+    let _ = ask(token, question("CommunityMomentCallout_Claim", hash, "{\"input\":{\"momentID\":${quoted(moment_id)}}}"))
+}
+
+pub fn join_raid(token: str, raid_id: str) needs { http.Client } {
+    let hash = "c6a332a86d1087fbbb1a8623aa01bd1313d2386e7c63be60fdb2d1901f01a4ae"
+    let _ = ask(token, question("JoinRaid", hash, "{\"input\":{\"raidID\":${quoted(raid_id)}}}"))
+}
+
+pub fn claim_drop(token: str, instance_id: str) -> bool needs { http.Client } {
+    let hash = "3b8a08f5a35dc95d7de229dea731a106a9aa9fa2e84c8f693fd159943f273e4f"
+    let input = "{\"input\":{\"dropInstanceID\":${quoted(instance_id)}}}"
+    let text = ask(token, question("DropsPage_ClaimDropRewards", hash, input)) ?? ""
+    let .Some(doc) = read(text) else { return false }
+    let status = text_at(doc.root(), ["data", "claimDropRewards", "status"])
+    status == "ELIGIBLE_FOR_ALL" || status == "DROP_INSTANCE_ALREADY_CLAIMED"
+}
+
+pub fn inventory(token: str) -> Option<Vec<points.Campaign>> needs { http.Client } {
+    let hash = "3ab317a5753b25125f47d4ce962ebe928ff4e85047b77508340c94ebc20b6230"
+    let text = ask(token, question("Inventory", hash, "{\"fetchRewardCampaigns\":false}"))?
+    let doc = read(text)?
+    read_inventory(doc.root())
+}
+
+pub fn read_inventory(answer: std.json.DocNode) -> Option<Vec<points.Campaign>> {
+    let inventory = dig(answer, ["data", "currentUser", "inventory"])?
+    let campaigns: Vec<points.Campaign> = []
+    // Twitch leaves the list out when there is none.
+    let .Some(list) = dig(inventory, ["dropCampaignsInProgress"]) else { return .Some(campaigns) }
+    for i in 0..list.len() {
+        let campaign = list.at(i)?
+        // Without a linked account, a claimed drop would be lost.
+        if !is_true(campaign, ["self", "isAccountConnected"]) { continue }
+        let drops: Vec<points.Drop> = []
+        let found = campaign.get("timeBasedDrops")?
+        for k in 0..found.len() { drops.push(read_drop(found.at(k)?)) }
+        campaigns.push(points.Campaign {
+            name: text_at(campaign, ["name"]),
+            game: text_at(campaign, ["game", "name"]),
+            game_id: text_at(campaign, ["game", "id"]),
+            ends_at: text_at(campaign, ["endAt"]),
+            drops,
+        })
+    }
+    .Some(campaigns)
+}
+
+fn read_drop(drop: std.json.DocNode) -> points.Drop {
+    let benefits: Vec<points.Benefit> = []
+    if drop.get("benefitEdges") is .Some(edges) {
+        for i in 0..edges.len() {
+            if edges.at(i) is .Some(edge) { benefits.push(points.Benefit { name: text_at(edge, ["benefit", "name"]) }) }
+        }
+    }
+    points.Drop {
+        id: text_at(drop, ["id"]),
+        instance_id: text_at(drop, ["self", "dropInstanceID"]),
+        name: text_at(drop, ["name"]),
+        benefits,
+        current_minutes: count_at(drop, ["self", "currentMinutesWatched"]),
+        required_minutes: count_at(drop, ["requiredMinutesWatched"]),
+        is_claimed: is_true(drop, ["self", "isClaimed"]),
+    }
+}
+
+/// Address of the smallest picture of a stream, which is the last one in the list.
+pub fn playlist(token: str, login: str) -> Option<str> needs { http.Client } {
+    let hash = "ed230aa1e33e07eebb8928504583da78a5173989fadfb1ac94be06a04f3cdbe9"
+    let variables = "{\"login\":${quoted(login)},\"isLive\":true,\"isVod\":false,\"vodID\":\"\",\"playerType\":\"site\",\"platform\":\"web\"}"
+    let text = ask(token, question("PlaybackAccessToken", hash, variables))?
+    let doc = read(text)?
+    let access = dig(doc.root(), ["data", "streamPlaybackAccessToken"])?
+    let (sig, value) = (form(text_at(access, ["signature"])), form(text_at(access, ["value"])))
+    let answer = send(http.ClientRequest.get("https://usher.ttvnw.net/api/channel/hls/${form(login)}.m3u8?sig=$sig&token=$value"))?
+    if answer.status != 200 { return .None }
+    let text: Option<str> = try { answer.text()? }
+    let urls = addresses(text?)
+    if urls.len() == 0 { .None } else { .Some(urls[urls.len() - 1].clone()) }
+}
+
+pub fn addresses(playlist: str) -> Vec<str> {
+    let urls: Vec<str> = []
+    for line in playlist.lines() { if line.starts_with("https://") { urls.push(line.trim()) } }
+    urls
+}
+
+/// Asks for the newest pieces of the stream, without loading picture and sound.
+pub fn play(playlist: str, all: bool, mut played: Vec<str>) -> bool needs { http.Client } {
+    if playlist.len() == 0 { return false }
+    let .Some(answer) = send(http.ClientRequest.get(playlist)) else { return false }
+    if answer.status != 200 { return false }
+    let text: Option<str> = try { answer.text()? }
+    let urls = addresses(text ?? "")
+    if urls.len() == 0 { return false }
+    for i in (if all { 0 } else { urls.len() - 1 })..urls.len() {
+        if played.contains(urls[i]) { continue }
+        let .Some(piece) = send(http.ClientRequest.head(urls[i])) else { return false }
+        if piece.status != 200 { return false }
+        played.push(urls[i].clone())
+    }
+    while played.len() > MAX_PLAYED { let _ = played.try_remove(0) }
+    true
+}
+
+/// This server only knows TLS 1.2 and Blood only 1.3, so curl sends it. There is no login in it.
+pub fn report(event: str) needs { std.sys.Process } {
+    let command = std.sys.command("curl")
+    let data = "data=${form(std.enc.base64_str(std.bytes.of_str(event), .Standard))}"
+    command.args = ["-sS", "-m", "5", "-A", USER_AGENT, "-d", move data, "https://beacon.twitch.tv/track"]
+    command.timeout_ns = 10_000_000_000
+    let _ = try { std.sys.Process.run(command)? } catch { _ => return }
+}
+
+pub fn authenticate(token: str) -> str needs { std.sys.Clock } {
+    "{\"id\":\"login\",\"type\":\"authenticate\",\"authenticate\":{\"token\":${quoted(token)}},\"timestamp\":\"${points.now_text()}\"}"
+}
+
+pub fn subscribe(topic: str) -> str needs { std.sys.Clock } {
+    let id = quoted(topic)
+    "{\"type\":\"subscribe\",\"id\":$id,\"subscribe\":{\"id\":$id,\"type\":\"pubsub\",\"pubsub\":{\"topic\":$id}},\"timestamp\":\"${points.now_text()}\"}"
+}

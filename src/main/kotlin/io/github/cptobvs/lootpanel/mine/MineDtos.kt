@@ -24,6 +24,8 @@ data class SharedDigRequest(
 
 data class PerkRequest(val perk: MinePerk)
 
+data class TalentRequest(val helper: MineHelper)
+
 /**
  * @property depth the thing to break now
  * @property progress damage to it
@@ -37,10 +39,12 @@ data class PerkRequest(val perk: MinePerk)
  * @property starsNow how many moving on would bring, 0 while it is too early
  * @property exitDepth from where on the user can move on
  * @property crew how many helpers would come along
+ * @property starsSinceCoin how many stars have come since the last of them brought one
  * @property starsToNextCoin how many more stars bring another coin an hour
  * @property coinsAfterMove how many coins an hour there would be after moving on now
  * @property record how far the user came in the deepest mine
  * @property factors what makes the helpers faster
+ * @property nextTeam how many of every kind make all helpers faster again, null after the last bonus
  * @property bots how many bots of the user make the helpers faster
  * @property coins the balance
  * @property coinsPerHour what the mine adds to it, also while the user is away
@@ -66,6 +70,7 @@ data class MineResponse(
     val starsNow: Int,
     val exitDepth: Int,
     val crew: Int,
+    val starsSinceCoin: Int,
     val starsToNextCoin: Int,
     val coinsAfterMove: Int,
     val steam: MineSteam,
@@ -74,6 +79,7 @@ data class MineResponse(
     val rewards: List<MineRewardResponse>,
     val stats: MineStats,
     val factors: MineFactors,
+    val nextTeam: Int?,
     val bots: Int,
     val coins: Long,
     val coinsPerHour: Int,
@@ -91,6 +97,7 @@ data class MineResponse(
  * @property goal how many metres this layer has
  * @property own how many of them are from this user
  * @property coins what each helper gets for the layer, next to [stars]
+ * @property others how many others are hitting right now. Then everything that somebody breaks counts [together] times.
  * @property finished how many layers the user has just been rewarded for
  */
 data class SharedShaftResponse(
@@ -101,6 +108,8 @@ data class SharedShaftResponse(
     val helpers: List<ShaftHelper>,
     val coins: Long,
     val stars: Int,
+    val others: Int,
+    val together: Int,
     val finished: Int,
 )
 
@@ -135,14 +144,23 @@ data class MineFinds(val coins: Long, val left: Long, val limit: Long)
 
 data class NextTool(val tool: MineTool, val price: Double)
 
-/** @property nextMilestone at how many they work twice as fast, null after the last one */
+/**
+ * @property gain how much more gold a second one more of them brings, and [gainOfTen] ten more
+ * @property nextMilestone at how many they work twice as fast, null after the last one
+ * @property talent the level of what they have learned
+ * @property talentPrice in gold, null at the highest level
+ */
 data class HelperResponse(
     val helper: MineHelper,
     val count: Int,
     val price: Double,
     val priceOfTen: Double,
     val perSecond: Double,
+    val gain: Double,
+    val gainOfTen: Double,
     val nextMilestone: Int?,
+    val talent: Int,
+    val talentPrice: Double?,
 )
 
 /**
@@ -167,6 +185,7 @@ data class MineFactors(
     val nextMine: Double,
     val bots: Double,
     val training: Double,
+    val team: Double,
 )
 
 data class AwayResponse(val gold: Double, val coins: Long)

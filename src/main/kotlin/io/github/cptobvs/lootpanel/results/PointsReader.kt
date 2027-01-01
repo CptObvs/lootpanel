@@ -2,6 +2,8 @@ package io.github.cptobvs.lootpanel.results
 
 import io.github.cptobvs.lootpanel.bot.BotFiles
 import org.springframework.stereotype.Component
+import java.time.Duration
+import java.time.Instant
 
 /** What a points miner knows right now. Streamers have lower-case names. */
 data class CurrentPoints(val streamers: Map<String, Streamer>, val earned: Map<PointSource, Long>) {
@@ -28,7 +30,12 @@ class PointsReader(private val files: BotFiles) {
         )
     }
 
+    /** Whether the miner keeps the file up to date, which it only does once it is logged in. */
+    fun isFresh(instanceId: String, now: Instant) = files.modifiedAt(instanceId, FILE)?.isAfter(now - FRESH) == true
+
     private companion object {
+        /** The script writes it every 15 seconds. */
+        val FRESH: Duration = Duration.ofMinutes(1)
         const val FILE = "points.json"
     }
 }

@@ -12,6 +12,7 @@ import java.nio.file.Files
 import java.nio.file.LinkOption.NOFOLLOW_LINKS
 import java.nio.file.Path
 import java.nio.file.StandardOpenOption.READ
+import java.time.Instant
 import kotlin.io.path.exists
 import kotlin.io.path.isDirectory
 import kotlin.io.path.listDirectoryEntries
@@ -37,6 +38,14 @@ class BotFiles(private val properties: AppProperties, private val json: JsonMapp
         } catch (_: JacksonException) {
             null // The bot may be writing it right now.
         }
+    }
+
+    /** When the bot has last written a file of its data folder, null if there is none. */
+    fun modifiedAt(instanceId: String, name: String): Instant? = try {
+        val file = directory(instanceId).resolve(DATA_DIRECTORY).resolve(name)
+        Files.getLastModifiedTime(file, NOFOLLOW_LINKS).toInstant()
+    } catch (_: IOException) {
+        null
     }
 
     /** Ids of all bots that have a folder, including those that do not exist any more. */

@@ -24,7 +24,7 @@ class StorageServiceImpl(
 
     override fun usage() = withDocker {
         val images = PanelComponent.entries.map { it.displayName to it.image } +
-            bots.all.map { it.displayName to it.image }
+            bots.all.flatMap { bot -> bot.images.map { bot.displayName to it } }
         StorageResponse(
             images = images.mapNotNull { (name, image) ->
                 docker.findImage(image)?.let { ImageSize(name, it.sizeBytes) }

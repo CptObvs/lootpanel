@@ -64,7 +64,7 @@ class DropsWatcher(
 
     /** Null if the miner does not tell. */
     private fun findCampaigns(instance: Instance): List<Campaign>? =
-        miner.get(instance, "campaigns", LARGE)?.path("campaigns")
+        miner.get(instance, "campaigns", DropsMinerClient.ALL_CAMPAIGNS)?.path("campaigns")
             ?.filter { it.path("active").asBoolean(false) }?.mapNotNull(::toCampaign)
 
     private fun toCampaign(entry: JsonNode): Campaign? {
@@ -116,9 +116,6 @@ class DropsWatcher(
         const val MAX_GAMES = 5
         const val MAX_LENGTH = 100
         val SMALL: DataSize = DataSize.ofMegabytes(1)
-
-        /** All campaigns of Twitch with all their rewards. */
-        val LARGE: DataSize = DataSize.ofMegabytes(8)
         val CAMPAIGN_ID = Regex("[A-Za-z0-9-]{1,64}")
         val FOR_EVERYONE = setOf("BADGE", "EMOTE")
     }

@@ -23,6 +23,17 @@ enum class MineHelper(
     GOLEM("golem", 900_000.0, 720.0),
     DRAGON("dragon", 18_000_000.0, 5_500.0),
     UFO("ufo", 400_000_000.0, 45_000.0),
+    ;
+
+    /** Every helper can learn something of its own. It costs gold and stays in every later mine. */
+    fun talentPrice(level: Int): Double? =
+        if (level < TALENT_LEVELS) price * FIRST_TALENT * TALENT_GROWTH.pow(level) else null
+
+    companion object {
+        const val TALENT_LEVELS = 5
+        private const val FIRST_TALENT = 20
+        private const val TALENT_GROWTH = 12.0
+    }
 }
 
 /** The path of the hand, one after the other. */
@@ -167,6 +178,7 @@ data class MineStats(
  * @property steam how many more hits the helpers join in
  * @property steamAt when there is full steam again
  * @property found coins from drops and bosses on the day [foundOn]
+ * @property talents what the helpers have learned, by level
  */
 data class MineState(
     val settledAt: Instant,
@@ -187,10 +199,13 @@ data class MineState(
     val steam: Int = 0,
     val found: Long = 0,
     val foundOn: LocalDate? = null,
+    val talents: Map<MineHelper, Int> = emptyMap(),
 ) {
     fun count(helper: MineHelper) = helpers[helper] ?: 0
 
     fun level(perk: MinePerk) = perks[perk] ?: 0
+
+    fun talent(helper: MineHelper) = talents[helper] ?: 0
 }
 
 /**
@@ -248,6 +263,19 @@ object Mine {
     private const val HEIRLOOM_DEPTH = 5
     private const val PRICE_GROWTH = 1.15
     private val MILESTONES = listOf(10, 25, 50, 100, 150, 200)
+
+    /** With so many of every kind, all helpers get faster. Keeps the cheap ones worth their gold. */
+    private val TEAMS = listOf(1, 10, 25, 50, 100)
+    private const val TEAM_GROWTH = 1.5
+
+    /** What a level of each talent brings. */
+    private const val MOLE_LOOT = 0.1
+    private const val ROBOT_COMBO = 1
+    private const val BAT_DROP = 0.3
+    private const val CART_CREW = 0.02
+    private const val GOLEM_LOOT = 0.5
+    private const val DRAGON_SECONDS = 1
+    private const val UFO_SHARE = 0.01
     private const val STAR_BONUS = 0.05
     private const val BOT_BONUS = 0.1
     private const val TEAM_BONUS = 0.04
@@ -285,7 +313,11 @@ object Mine {
     }
 
     /** What is inside, on top of the gold of the hits. */
-    fun loot(depth: Int) = hardness(depth) * if (isBoss(depth)) BOSS_GOLD else LOOT_GOLD
+    fun loot(state: MineState, depth: Int) = hardness(depth) * if (isBoss(depth)) {
+        BOSS_GOLD * (1 + GOLEM_LOOT * state.talent(MineHelper.GOLEM))
+    } else {
+        LOOT_GOLD * (1 + MOLE_LOOT * state.talent(MineHelper.MOLE))
+    }
 
     /** For all bosses up to this depth. The first one brings a star, the next one two. */
     private fun bossStars(depth: Int) = (depth / BOSS_EVERY).let { it * (it + 1) / 2 }
@@ -294,14 +326,25 @@ object Mine {
     fun perSecond(state: MineState, helper: MineHelper, bots: Int): Double {
         val count = state.count(helper)
         return count * helper.power * 2.0.pow(MILESTONES.count { count >= it }) * starFactor(state) *
-            mineFactor(state) * botFactor(state, bots) * trainingFactor(state)
+            mineFactor(state) * botFactor(state, bots) * trainingFactor(state) * teamFactor(state)
     }
+
+    /** How many helpers there are at least of every kind. */
+    private fun smallestKind(state: MineState) = MineHelper.entries.minOf(state::count)
+
+    fun teamFactor(state: MineState) = TEAM_GROWTH.pow(TEAMS.count { smallestKind(state) >= it })
+
+    /** How many of every kind the next bonus takes, null after the last one. */
+    fun nextTeam(state: MineState) = TEAMS.find { it > smallestKind(state) }
 
     fun perSecond(state: MineState, bots: Int) = MineHelper.entries.sumOf { perSecond(state, it, bots) }
 
     fun hitPower(state: MineState, bots: Int) = state.tool.power * starFactor(state) * mineFactor(state) +
         perSecond(state, bots) *
-        (TOOL_SHARE * state.tool.ordinal + STRENGTH_SHARE * state.level(MinePerk.STRENGTH))
+        (
+            TOOL_SHARE * state.tool.ordinal + STRENGTH_SHARE * state.level(MinePerk.STRENGTH) +
+                UFO_SHARE * state.talent(MineHelper.UFO)
+        )
 
     /** For hits and helpers. */
     fun starFactor(state: MineState) = 1 + STAR_BONUS * state.stars
@@ -321,9 +364,17 @@ object Mine {
     fun critical(state: MineState) = CRITICAL + FURY * state.level(MinePerk.FURY)
 
     /** Every how many hits one is critical. */
-    fun combo(state: MineState) = COMBO - COMBO_STEP * state.level(MinePerk.COMBO)
+    fun combo(state: MineState) =
+        COMBO - COMBO_STEP * state.level(MinePerk.COMBO) - ROBOT_COMBO * state.talent(MineHelper.ROBOT)
 
     fun nextMilestone(count: Int) = MILESTONES.find { it > count }
+
+    /** How much faster [count] more of them make everything. */
+    fun gain(state: MineState, helper: MineHelper, count: Int, bots: Int) =
+        perSecond(hire(state, helper, count), bots) - perSecond(state, bots)
+
+    fun hire(state: MineState, helper: MineHelper, count: Int) =
+        state.copy(helpers = state.helpers + (helper to state.count(helper) + count))
 
     fun price(state: MineState, helper: MineHelper, count: Int): Double =
         helper.price * PRICE_GROWTH.pow(state.count(helper)) * (PRICE_GROWTH.pow(count) - 1) / (PRICE_GROWTH - 1)
@@ -361,6 +412,9 @@ object Mine {
     /** How many more stars it takes for the next coin an hour. */
     fun starsToNextCoin(stars: Int) =
         generateSequence(1) { it + 1 }.first { coinsForStars(stars + it) > coinsForStars(stars) }
+
+    /** How many stars have come since the last one. */
+    fun starsSinceCoin(stars: Int) = stars - (0..stars).first { coinsForStars(it) == coinsForStars(stars) }
 
     /** How many coins drops and bosses can bring in a day. */
     fun findLimit(state: MineState) = FOUND_A_DAY + BOUNTY * state.level(MinePerk.BOUNTY)
@@ -412,13 +466,15 @@ object Mine {
     fun steamHits(state: MineState) = STEAM_HITS + BOILER_HITS * state.level(MinePerk.BOILER)
 
     /** What the helpers add to each of them. */
-    fun steamGold(state: MineState, bots: Int) = STEAM_SECONDS * perSecond(state, bots)
+    fun steamGold(state: MineState, bots: Int) =
+        (STEAM_SECONDS + DRAGON_SECONDS * state.talent(MineHelper.DRAGON)) * perSecond(state, bots)
 
     /** Work of the helpers for some hours, at once. */
     fun veinGold(state: MineState, bots: Int) = perSecond(state, bots) * VEIN.toSeconds()
 
-    fun dropGold(state: MineState, bots: Int) = (1 + MAGNET_BONUS * state.level(MinePerk.MAGNET)) *
-        (DROP_SECONDS * perSecond(state, bots) + DROP_HITS * hitPower(state, bots))
+    fun dropGold(state: MineState, bots: Int) =
+        (1 + MAGNET_BONUS * state.level(MinePerk.MAGNET) + BAT_DROP * state.talent(MineHelper.BAT)) *
+            (DROP_SECONDS * perSecond(state, bots) + DROP_HITS * hitPower(state, bots))
 
     /** All damage is gold, and there is some more inside. A boss also leaves full steam behind. */
     private fun work(state: MineState, damage: Double): MineState {
@@ -427,7 +483,7 @@ object Mine {
         var depth = state.depth
         while (progress >= hardness(depth)) {
             progress -= hardness(depth)
-            gold += loot(depth)
+            gold += loot(state, depth)
             depth++
         }
         val bosses = (depth - 1) / BOSS_EVERY - (state.depth - 1) / BOSS_EVERY
@@ -452,7 +508,10 @@ object Mine {
 
     /** How many helpers of a kind come along. */
     fun crew(state: MineState, helper: MineHelper) =
-        (state.count(helper) * CREW_SHARE * (1 + state.level(MinePerk.CREW))).toInt()
+        (
+            state.count(helper) *
+                (CREW_SHARE * (1 + state.level(MinePerk.CREW)) + CART_CREW * state.talent(MineHelper.CART))
+        ).toInt()
 
     /** A new mine. Gold and most helpers are left behind, everything else stays. */
     fun moveOn(state: MineState) = state.copy(

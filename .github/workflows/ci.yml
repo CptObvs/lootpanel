@@ -40,13 +40,17 @@ jobs:
       # v1.2.3 becomes 1.2.3, everything else latest.
       - run: |
           case "$GITHUB_REF" in refs/tags/v*) version="${GITHUB_REF_NAME#v}" ;; *) version=latest ;; esac
+          echo "POINTS_IMAGE=$IMAGE-points:$version" >> "$GITHUB_ENV"
           echo "IMAGE=$IMAGE:$version" >> "$GITHUB_ENV"
       - run: docker build --label "org.opencontainers.image.revision=$GITHUB_SHA" --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" --tag "$IMAGE" .
+      # The lightweight points miner, which bots use whose owners want to save memory.
+      - run: docker build --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" --tag "$POINTS_IMAGE" bots/points
       # Servers get it with "docker compose pull".
       - if: github.event_name == 'push'
         run: |
           echo "$TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
           docker push "$IMAGE"
+          docker push "$POINTS_IMAGE"
         env:
           TOKEN: ${{ github.token }}
 

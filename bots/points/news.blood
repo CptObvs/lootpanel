@@ -1,0 +1,68 @@
+/// Reads the messages that Twitch sends over the open connection.
+namespace points
+
+pub enum News {
+    Welcome,
+    Authenticated,
+    Earned { channel_id: str, amount: i64, balance: i64, reason: str },
+    Spent { channel_id: str, balance: i64 },
+    Bonus { channel_id: str, claim_id: str },
+    Raid { raid_id: str },
+    Moment { moment_id: str },
+    Other,
+}
+
+pub fn read_news(text: str) -> News {
+    let parsed: Option<std.json.Doc> = try std.json.Doc.parse(text)
+    let .Some(doc) = parsed else { return .Other }
+    let root = doc.root()
+    match twitch.text_at(root, ["type"]) {
+        "welcome" => .Welcome,
+        "authenticateResponse" =>
+            if twitch.text_at(root, ["authenticateResponse", "result"]) == "ok" { .Authenticated } else { .Other },
+        // The news themselves are JSON within a text.
+        "notification" => read_pubsub(twitch.text_at(root, ["notification", "pubsub"])),
+        _ => .Other,
+    }
+}
+
+fn read_pubsub(text: str) -> News {
+    let parsed: Option<std.json.Doc> = try std.json.Doc.parse(text)
+    let .Some(doc) = parsed else { return .Other }
+    let root = doc.root()
+    match twitch.text_at(root, ["type"]) {
+        "points-earned" => .Earned {
+            channel_id: twitch.text_at(root, ["data", "channel_id"]),
+            amount: twitch.count_at(root, ["data", "point_gain", "total_points"]).to_i64(),
+            balance: twitch.count_at(root, ["data", "balance", "balance"]).to_i64(),
+            reason: twitch.text_at(root, ["data", "point_gain", "reason_code"]),
+        },
+        "points-spent" => .Spent {
+            channel_id: twitch.text_at(root, ["data", "balance", "channel_id"]),
+            balance: twitch.count_at(root, ["data", "balance", "balance"]).to_i64(),
+        },
+        "claim-available" => .Bonus {
+            channel_id: twitch.text_at(root, ["data", "claim", "channel_id"]),
+            claim_id: twitch.text_at(root, ["data", "claim", "id"]),
+        },
+        "raid_update_v2" => .Raid { raid_id: twitch.text_at(root, ["raid", "id"]) },
+        "active" => .Moment { moment_id: twitch.text_at(root, ["moment_id"]) },
+        _ => .Other,
+    }
+}
+
+@derive(std.Json) struct Watched {
+    channel_id: str, broadcast_id: str, player: str, user_id: str, live: bool, channel: str, game: str, game_id: str,
+}
+@derive(std.Json) struct WatchedEvent { event: str, properties: Watched }
+
+/// What a player tells Twitch once a minute.
+pub fn minute_watched(s: Streamer, user_id: str) -> str {
+    std.json.encode([WatchedEvent {
+        event: "minute-watched",
+        properties: Watched {
+            channel_id: s.id.clone(), broadcast_id: s.broadcast.clone(), player: "site", user_id: user_id.clone(),
+            live: true, channel: s.login.clone(), game: s.game.clone(), game_id: s.game_id.clone(),
+        },
+    }].to_vec())
+}

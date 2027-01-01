@@ -12,6 +12,11 @@ interface Bot {
     val displayName: String
     val image: String
 
+    /** All images that bots of this type may use. */
+    val images: List<String> get() = listOf(image)
+
+    fun imageOf(instance: Instance): String = image
+
     /** Whether to look for a newer image on each start. */
     val updatesOnStart: Boolean
 
@@ -23,6 +28,9 @@ interface Bot {
 
     /** Whether there is something to do that LootPanel does not do itself. */
     fun needsContainer(instance: Instance): Boolean = true
+
+    /** Whether a running bot still works with files from an older version of LootPanel. */
+    fun isOutdated(instance: Instance): Boolean = false
 
     /** Describe the container of the bot and the files that it needs. */
     fun prepare(instance: Instance): ContainerSpec

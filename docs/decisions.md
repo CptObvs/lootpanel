@@ -8,6 +8,28 @@ How single changes were built is in the `design.md` files in [`openspec/changes/
 
 ## Built
 
+### 1.10.0
+
+| What | Why |
+|---|---|
+| A bot with an outdated script counts as outdated | Two points bots still ran a script from before drops were noted, so their drops were missing. Only the image was compared. |
+| Bot pages show what a Twitch bot watches and its next drop | Wish of the owner. The bots know it anyway, and it makes the limit of Twitch visible. |
+| The user chooses the channel of the drops bot, not its order of streams | The bot offers exactly that. It forgets the choice when it restarts. |
+| A hint if two Twitch bots run, but no lock | LootPanel does not know whether both use the same account. |
+| Further drops of a day bring 5 XP each, up to 10 | Somebody who collected 20 a day stood next to somebody with 2. Without a limit, drops would outweigh everything else. |
+| The leaderboard shows where the XP come from | Wish of the owner for a ranking that makes sense. Ranking by a single number of loot would only reward one kind of bot. |
+| Helpers learn talents for gold, and a full team is faster | Gold had nothing to buy but more of the same. Talents stay when moving on, as steps towards something lasting. |
+| Every helper moves in its own rhythm | They all did the same hop every two seconds. |
+| A points miner of our own in [Blood](https://github.com/anomalyco/blood), for one bot at a time | Wish of the owner, to run 100 bots on a server with 8 GB. It waits with 6 MB, the Python miner needs 65 to 88. Blood is in an early stage and its wrapper around the proven AWS-LC is unaudited. No real account has used it yet, so it is a setting and off at first. |
+| It neither bets nor joins chats or supports community goals | All three cost points or a second connection. Whoever wants them keeps the Python miner. |
+| It sends the minutes watched with `curl` | That one server of Twitch does not speak TLS 1.3, and Blood nothing older. The event contains no login. |
+| New points bots only run while somebody is live | A bot that is off needs nothing. |
+| The Python miner gets two memory arenas | About a fifth less memory under load, because it has a thread for nearly everything. |
+| No bot starts when less than 650 MB are free | The server has no swap. Without a limit, Linux would end any program, maybe the database. |
+| A store whose login nobody finished is left out until the owner tries again | Every further attempt opens a login page and brings captchas. We ask less often instead of bypassing them. |
+| Who is online, greetings and digging together over the existing live updates | A WebSocket would be a second connection with a login of its own, for messages that the browser can just as well post. |
+| Greetings are three fixed pictures | As at the roulette table: nothing that somebody has to moderate. |
+
 ### 1.9.0
 
 | What | Why |
@@ -79,6 +101,9 @@ How single changes were built is in the `design.md` files in [`openspec/changes/
 | Experience but no coins for having the page open | Ad networks forbid rewards for visits, and ads should stay possible. |
 | Shared shaft pays helpers when they open the game | So two users never lock each other in the database. |
 | Badges for a day only from a fixed list | Somebody would have to check free text. |
+| Every world of Gold Rush has its own picture | Drawn in VectorCraft on 160 x 90 pixels, `public/mine` of the web app. The place is recognised instead of read. |
+| The best buy for the gold is marked | The server says how much faster one more helper makes everything, the web app compares it with the price. |
+| Bars and pictures before sentences | How far something is can be seen in a bar, and every amount has the picture of what it is. Texts stay for screen readers and as tooltips. |
 | Icons and colours of Gold Rush are not for sale | They show how deep somebody was. |
 | The leaderboard sorts by experience, not coins | Otherwise every purchase would cost places. |
 | Acid mine for everyone below 10 coins, every 30 minutes | Whoever lost everything can always come back. |
@@ -148,7 +173,7 @@ How single changes were built is in the `design.md` files in [`openspec/changes/
 | Duels between users (existed in 1.3) | Removed on request. Roulette, blackjack and Gold Rush are enough. |
 | Rewriting the other bots | Their value is that somebody adapts them to changed websites almost every week. LootPanel only does what works without a browser. |
 | A fork of the Games Claimer | 18 versions in five months, we could not keep up. Better report bugs there. |
-| [Blood](https://github.com/anomalyco/blood) as a language | Public since December 2026, its encryption is unaudited and everything can change before 1.0. The bots need a browser and safe HTTPS. |
+| [Blood](https://github.com/anomalyco/blood) for more than the points miner | Everything can change before 1.0. The Games Claimer needs a real browser for Prime, in whatever language it is written. |
 | Claiming at Prime Gaming ourselves | Needs the cookies of an Amazon account, which also has purchases. The Games Claimer can do it. |
 | Signed images and a list of their parts (SBOM) | Nobody checks them yet, and CI would need more foreign actions. |
 | Java with an AOT cache | Saves start time, not memory, and needs a run of the app while the image is built. |

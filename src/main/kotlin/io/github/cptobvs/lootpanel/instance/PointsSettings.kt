@@ -38,7 +38,9 @@ data class PointsSettings(
     /** Before the priority: channels that the owner has subscribed to give more points. */
     val subscribedFirst: Boolean = false,
     /** Run only while one of the streamers is live. */
-    val liveOnly: Boolean = false,
+    val liveOnly: Boolean = true,
+    /** Use the small miner of LootPanel, which neither bets nor joins the chat or supports community goals. */
+    val lightweight: Boolean = false,
     val claimDrops: Boolean = true,
     val followRaids: Boolean = true,
     val joinChat: Boolean = true,

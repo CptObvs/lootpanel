@@ -69,6 +69,21 @@ class MineTest : IntegrationTest() {
     }
 
     @Test
+    fun `helpers learn for gold`() {
+        val talent = """{"helper": "mole"}"""
+        put { copy(gold = 350.0) }
+        post("/mine/talents", alice, talent).andExpect { status { isConflict() } }
+        put { copy(gold = 350.0, helpers = mapOf(MineHelper.MOLE to 1)) }
+        post("/mine/talents", alice, talent).andExpect {
+            status { isOk() }
+            jsonPath("$.helpers[0].talent") { value(1) }
+            jsonPath("$.helpers[0].talent_price") { value(3600.0) }
+            jsonPath("$.next_team") { value(1) }
+        }
+        post("/mine/talents", alice, talent).andExpect { status { isConflict() } }
+    }
+
+    @Test
     fun `starts full steam once in a while`() {
         post("/mine/steam", alice).andExpect { status { isConflict() } }
         put { copy(helpers = mapOf(MineHelper.MOLE to 10), dugAt = Instant.now() - Duration.ofMinutes(1)) }
@@ -147,6 +162,13 @@ class MineTest : IntegrationTest() {
         // Everything that breaks is a metre, too.
         put { copy(dugAt = Instant.now() - Duration.ofMinutes(1)) }
         dig(20).andExpect { jsonPath("$.shared.metres") { value(11) } }
+        // While somebody else hits as well, it is two.
+        post("/mine/dig", bob, """{"hits": 1}""").andExpect { jsonPath("$.shared.others") { value(1) } }
+        put { copy(dugAt = Instant.now() - Duration.ofMinutes(1)) }
+        val before = jdbc.sql("SELECT metres FROM shared_shaft").query(Long::class.java).single()
+        dig(20).andExpect { jsonPath("$.shared.others") { value(1) } }
+        val dug = jdbc.sql("SELECT metres FROM shared_shaft").query(Long::class.java).single() - before
+        assertTrue(dug > 0 && dug % 2 == 0L, "$dug")
     }
 
     @Test

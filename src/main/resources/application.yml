@@ -42,6 +42,7 @@ app:
       twitch-drops: ${DROPS_DOCKER_IMAGE:rangermix/twitch-drops-miner:latest}
       kick-drops: ${KICK_DOCKER_IMAGE:ghcr.io/jamezrin/lurkloot-cli:1.25}
       twitch-points: ${POINTS_DOCKER_IMAGE:ghcr.io/mpforce1/twitch-channel-points-miner:latest}
+      light-points: ${LIGHT_POINTS_DOCKER_IMAGE:ghcr.io/cptobvs/lootpanel-points:latest}
       games: ${GAMES_DOCKER_IMAGE:ghcr.io/p-adamiec/free-games-claimer-remaster:latest}
       steam: ${STEAM_DOCKER_IMAGE:justarchi/archisteamfarm:7.0.0.12}
   ip-guard:

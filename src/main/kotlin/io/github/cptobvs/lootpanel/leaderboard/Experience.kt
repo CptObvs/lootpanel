@@ -12,6 +12,10 @@ object Experience {
     private const val GAMES_PER_DAY = 3
     private const val DROP = 25
     private const val DROPS_PER_DAY = 2
+
+    /** Further drops of a day still count a little, so that nobody collects them for nothing. */
+    private const val MORE_DROP = 5
+    private const val MORE_DROPS_PER_DAY = 10
     private const val POINTS_FOR_ONE = 100
     private const val POINTS_XP_PER_DAY = 30L
 
@@ -25,15 +29,21 @@ object Experience {
         points: List<DailyPoints>,
         chests: List<OpenedChest>,
         played: List<GameReward>,
-    ): Int {
+    ): XpParts {
         val games = countPerDay(gameDays.filterNotNull(), GAMES_PER_DAY) + gameDays.count { it == null }
         val drops = countPerDay(dropDays, DROPS_PER_DAY)
+        val moreDrops = countPerDay(dropDays, DROPS_PER_DAY + MORE_DROPS_PER_DAY) - drops
         // Who spends points does not lose anything.
         val watching = points.sumOf { minOf(it.gained / POINTS_FOR_ONE, POINTS_XP_PER_DAY) }
         val playing = played.groupBy(GameReward::day).values.sumOf {
             minOf(it.sumOf(GameReward::xp), PLAYED_XP_PER_DAY)
         }
-        return games * GAME + drops * DROP + watching.toInt() + chests.sumOf(OpenedChest::xp) + playing
+        return XpParts(
+            games = games * GAME,
+            drops = drops * DROP + moreDrops * MORE_DROP,
+            points = watching.toInt(),
+            visiting = chests.sumOf(OpenedChest::xp) + playing,
+        )
     }
 
     private fun countPerDay(days: List<LocalDate>, most: Int) =

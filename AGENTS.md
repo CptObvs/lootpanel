@@ -49,6 +49,8 @@ openspec archive add-something      # when it is built, takes over the specs
 
 **New kind of bot:** a constant in `BotType`, a class in `bot/` that implements `Bot` or `BrowserBot`, and its image in `AppProperties` and `application.yml`. In the web app, `miner-types.ts` and `i18n`.
 
+**Lightweight points miner:** in `bots/points`, written in [Blood](https://github.com/anomalyco/blood), see its [README](bots/points/README.md). `TwitchPointsBot` chooses the image by the setting `lightweight`. It writes the same files as `twitch-points.py`, so change both.
+
 **Read something from a running bot:** implement `InstanceWatcher`. Read files of bots only with `BotFiles.readJson`.
 
 **New store for the Games Claimer:** a constant in `GameStore` with the name from `STORES` of the bot, the one from its output, the login page and the browser profile. `StoreLogins` reads from the output which store waits for a login. In the web app, `stores.ts`.
@@ -60,7 +62,7 @@ openspec archive add-something      # when it is built, takes over the specs
 
 **Bots that sleep:** `SleepSchedule` decides for the Games Claimer and the drops bot, `KickSchedule` and `LiveSchedule` for the others, all through `PowerSaver`. `WakeTimes` knows when one looks again. `PerRun` keeps what a bot has told while it sleeps.
 
-**Gold Rush (`mine`):** prices and values are in `Mine`. The browser calculates between two answers and while offline (`mine-game.ts`), but the server has the last word. A skill is a line in `MinePerk`, a reward one in `MineReward`, plus name and image in the web app. The worlds are only there, in `mine-look.ts`.
+**Gold Rush (`mine`):** prices and values are in `Mine`. The browser calculates between two answers and while offline (`mine-game.ts`), but the server has the last word. A talent of a helper is in `MineHelper`, its amount for the texts in `mine-look.ts`. A skill is a line in `MinePerk`, a reward one in `MineReward`, plus name and image in the web app. The worlds are only there, in `mine-look.ts`, and their pictures in `public/mine`.
 
 **Something gives coins:** a value in `CoinSource` and a line in `GROUPS` in `coin-panel.ts`. Take coins only with `Coins.spend` in the same transaction.
 
@@ -75,7 +77,8 @@ openspec archive add-something      # when it is built, takes over the specs
 | Kick (fixed version) | `KickClient` uses its API, `KickDropsWatcher` reads its output, and Lurkloot 2.0 changes both. Check login, list of games and claimed drops. |
 | Steam (fixed version) | `SteamClient` uses the API of ArchiSteamFarm. Check login, pause, skipping games and a quick stop, which depends on an entry in `ASF.json` that `SteamBot` explains. |
 | Twitch points (`latest`) | `twitch-points.py` has to work with the original and its forks, so only use what all of them know. It hooks into `claim_drop` to note drops. Check that new drops appear in the list. |
-| Twitch drops (`latest`) | `DropsMinerClient` uses its API. Check that drops are reported and unlinked games are named. |
+| Lightweight points (own) | Blood is fixed in its `Dockerfile` and changes with every version. Check login, points and drops. The hashes of the questions to Twitch are those of the Python miner. |
+| Twitch drops (`latest`) | `DropsMinerClient` uses its API. Check that drops are reported, unlinked games are named, and a channel can be chosen. |
 
 ## Security
 
@@ -124,7 +127,9 @@ Twitch:
 - [ ] A savings goal that is reached: the message, and the bot moves on to other streamers
 - [ ] The message when a points bot earns nothing
 - [ ] “Subscriptions first”
+- [ ] The lightweight points miner: login, points, a watch streak, a claimed drop, and its memory after a day
 - [ ] Login in the drops miner, a claimed drop in the list and as a message
+- [ ] “Watching now” of both Twitch bots, and choosing a channel for the drops bot
 - [ ] Hint for a chosen game that is not linked. Also the size of `/api/campaigns`: above 8 MB there is no hint, only a warning in the log
 
 Kick and Steam:

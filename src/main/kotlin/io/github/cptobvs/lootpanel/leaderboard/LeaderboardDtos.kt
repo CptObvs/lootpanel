@@ -4,11 +4,16 @@ import io.github.cptobvs.lootpanel.user.Flair
 import io.github.cptobvs.lootpanel.user.NameColor
 import io.github.cptobvs.lootpanel.user.UserBadge
 
+/** Where experience comes from. [visiting] is for the daily chests and for being there. */
+data class XpParts(val games: Int, val drops: Int, val points: Int, val visiting: Int) {
+    fun sum() = games + drops + points + visiting
+}
+
 /**
  * @property points how much the channel points of all streamers have grown
  * @property xp what all of it and the daily chests are worth, see [Experience]
  */
-data class Loot(val games: Int, val drops: Int, val points: Long, val xp: Int)
+data class Loot(val games: Int, val drops: Int, val points: Long, val xp: Int, val xpParts: XpParts)
 
 /** @property endsAt experience that the next level starts with */
 data class Level(val number: Int, val startsAt: Int, val endsAt: Int)

@@ -54,3 +54,10 @@ Users SHALL be able to turn off each kind of notification, for browsers and Disc
 #### Scenario: A click
 - **WHEN** a user clicks a notification about a bot
 - **THEN** the page of this bot opens, also in a LootPanel that is already open
+
+### Requirement: Memory is not used up
+No bot SHALL start when the server has too little memory left for it.
+
+#### Scenario: A full server
+- **WHEN** a user starts a bot and the memory is nearly used up
+- **THEN** the panel says so, and the running bots are not disturbed

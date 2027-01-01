@@ -9,6 +9,7 @@ import io.github.cptobvs.lootpanel.instance.Instance
 import io.github.cptobvs.lootpanel.instance.InstanceStatus
 import io.github.cptobvs.lootpanel.instance.InstanceUpdates
 import io.github.cptobvs.lootpanel.instance.MissingStreamers
+import io.github.cptobvs.lootpanel.instance.OutdatedBots
 import io.github.cptobvs.lootpanel.instance.TwitchActivations
 import io.github.cptobvs.lootpanel.notification.BotEarnsNothing
 import io.github.cptobvs.lootpanel.notification.Notification
@@ -27,6 +28,7 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.ZoneOffset
 import kotlin.io.path.createDirectories
+import kotlin.io.path.readText
 import kotlin.io.path.writeText
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
@@ -50,6 +52,8 @@ class PointsTest : IntegrationTest() {
     @Autowired private lateinit var goals: PointsGoalRepository
 
     @Autowired private lateinit var missing: MissingStreamers
+
+    @Autowired private lateinit var outdatedBots: OutdatedBots
 
     @Autowired private lateinit var pointsBot: TwitchPointsBot
 
@@ -88,6 +92,20 @@ class PointsTest : IntegrationTest() {
     private fun report(points: Long, online: Boolean = true) =
         properties.instancesDir.resolve(bot.id).resolve("data").createDirectories().resolve("points.json")
             .writeText("""{"streamers": {"mira": {"points": $points, "online": $online}}}""")
+
+    @Test
+    fun `uses the small miner if the owner wants to save memory`() {
+        put("/instances/${bot.id}/streamers/mira/goal", user, """{"title": "Song", "cost": 1500}""")
+        patch("/instances/${bot.id}", user, """{"points_settings": {"lightweight": true, "follow_raids": false}}""")
+            .andExpect { jsonPath("$.restart_required") { value(true) } }
+        val spec = pointsBot.prepare(reload(bot))
+        assertEquals(properties.bots.images.lightPoints, spec.image)
+        assertEquals(
+            """{"username":"alice","streamers":["mira","fee"],"goals":{"mira":1500},"priority":"list_order",""" +
+                """"subscribed_first":false,"claim_drops":true,"follow_raids":false}""",
+            spec.files.single().content,
+        )
+    }
 
     @Test
     fun `tells once when there are enough points for a reward`() {
@@ -133,6 +151,38 @@ class PointsTest : IntegrationTest() {
         put(goal.replace("mira", "other"), user, """{"title": null, "cost": 5}""")
             .andExpect { status { isNotFound() } }
         put(goal, createUser("bob"), """{"title": null, "cost": 5}""").andExpect { status { isNotFound() } }
+    }
+
+    @Test
+    fun `shows the streams that count and the drops they bring`() {
+        report(1000)
+        get("/instances/${bot.id}/now", user).andExpect { jsonPath("$.watching.length()") { value(0) } }
+        properties.instancesDir.resolve(bot.id).resolve("data/points.json").writeText(
+            """{"streamers": {}, "watching": ["mira", "fee", "other"], "campaign": {"name": "Week 1",
+                "game_name": "Rust", "ends_at": "2027-01-02T15:00:00+00:00", "drops": [
+                {"benefits": [{"name": "Sub"}], "required_minutes": 0},
+                {"benefits": [{"name": "Hat"}], "current_minutes": 90, "required_minutes": 60, "is_claimed": true}]}}""",
+        )
+        get("/instances/${bot.id}/now", user).andExpect {
+            jsonPath("$.watching.length()") { value(2) }
+            jsonPath("$.campaign.game") { value("Rust") }
+            jsonPath("$.campaign.drops.length()") { value(1) }
+            jsonPath("$.campaign.drops[0].minutes") { value(60) }
+        }
+        get("/instances/${bot.id}/now", createUser("bob")).andExpect { status { isNotFound() } }
+    }
+
+    @Test
+    fun `notices a bot that still runs an older script`() {
+        fun isOutdated(expected: Boolean) {
+            outdatedBots.refresh()
+            get("/instances/${bot.id}", user).andExpect { jsonPath("$.update_available") { value(expected) } }
+        }
+        goals.save(bot.id, "mira", PointsGoal(null, 1500, reached = false))
+        isOutdated(false)
+        val script = properties.instancesDir.resolve(bot.id).resolve("run.py")
+        script.writeText(script.readText().replace("def record_drops", "def something_else"))
+        isOutdated(true)
     }
 
     /** Runs that part of the script with made-up streamers, where Python is installed. The CI has it. */

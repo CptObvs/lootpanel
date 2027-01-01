@@ -8,7 +8,7 @@ import org.springframework.boot.context.event.ApplicationReadyEvent
 import org.springframework.context.event.EventListener
 import org.springframework.stereotype.Component
 
-/** The bots whose container uses an older image than the downloaded one. Only a restart updates them. */
+/** The bots that use an older image than the downloaded one, or older files. Only a restart updates them. */
 @Component
 class OutdatedBots(
     private val instances: InstanceRepository,
@@ -40,13 +40,13 @@ class OutdatedBots(
 
     private fun findOutdated(active: List<Instance>): Set<String> {
         val states = docker.inspect(active.map { it.containerName })
-        val downloaded = active.map { it.type }.distinct().associateWith { type ->
-            bots.find(type)?.let { docker.findImage(it.image)?.id }
-        }
+        val images = active.associate { it.id to bots.find(it.type)?.imageOf(it) }
+        val downloaded = images.values.filterNotNull().distinct().associateWith { docker.findImage(it)?.id }
         return active.filter {
             val used = states[it.containerName]?.imageId
-            val latest = downloaded[it.type]
-            used != null && latest != null && used != latest
+            val latest = downloaded[images[it.id]]
+            val hasOldImage = latest != null && used != latest
+            used != null && (hasOldImage || bots.find(it.type)?.isOutdated(it) == true)
         }.mapTo(mutableSetOf()) { it.id }
     }
 }

@@ -40,6 +40,8 @@ class SleepScheduleTest : IntegrationTest() {
     @Test
     fun `a games bot only needs its container for a search`() {
         val bot = start("""{"miner_type": "GamesClaimer", "stores": ["prime"]}""")
+        // Otherwise the daily time may be within the hour that passes below.
+        patch("/instances/${bot.id}", user, """{"claim_settings": {"interval_hours": 24}}""")
         assertStatus(bot, InstanceStatus.RUNNING)
         letPass("last_started_at", "1 hour")
         docker.output[bot.containerName] = listOf("INFO     Starting claiming runâ€¦ Prime Gaming")
@@ -60,6 +62,32 @@ class SleepScheduleTest : IntegrationTest() {
         letPass("last_started_at", "1 day")
         schedule.check()
         assertStatus(bot, InstanceStatus.RUNNING)
+    }
+
+    @Test
+    fun `a games bot does not ask every day for a login that nobody gives`() {
+        val bot = start("""{"miner_type": "GamesClaimer", "stores": ["prime"]}""")
+        patch("/instances/${bot.id}", user, """{"claim_settings": {"interval_hours": 24}}""")
+        assertStatus(bot, InstanceStatus.RUNNING)
+        letPass("last_started_at", "1 hour")
+        docker.output[bot.containerName] = listOf(
+            "INFO     Starting claiming run… Prime Gaming",
+            "INFO     [Prime] Open http://localhost:7080/ to finish manually (waiting 1800s).",
+            "ERROR    [Prime] Skipped due to login failure.",
+            "INFO     Claiming run complete.",
+        )
+        monitor.check()
+        schedule.check()
+        eventually { assertTrue(reload(bot).isAsleep) }
+        letPass("last_started_at", "2 days")
+        schedule.check()
+        assertTrue(reload(bot).isAsleep)
+        get("/instances/${bot.id}", user).andExpect { jsonPath("$.store_logins[0].state") { value("missed") } }
+
+        post("/instances/${bot.id}/stop", user).andExpect { status { is2xxSuccessful() } }
+        post("/instances/${bot.id}/start", user).andExpect { status { is2xxSuccessful() } }
+        assertStatus(bot, InstanceStatus.RUNNING)
+        assertTrue(docker.specs.getValue(bot.containerName).environment.getValue("STORES").contains("prime"))
     }
 
     @Test

@@ -17,6 +17,7 @@ import io.github.cptobvs.lootpanel.notification.BotExpired
 import io.github.cptobvs.lootpanel.notification.Notification
 import io.github.cptobvs.lootpanel.notification.UserNotification
 import io.github.cptobvs.lootpanel.settings.SettingsService
+import io.github.cptobvs.lootpanel.system.ServerMemory
 import io.github.cptobvs.lootpanel.user.UserRepository
 import org.slf4j.LoggerFactory
 import org.springframework.context.ApplicationEventPublisher
@@ -46,6 +47,8 @@ class InstanceLifecycleImpl(
     private val clock: Clock,
     private val settings: SettingsService,
     private val properties: AppProperties,
+    private val memory: ServerMemory,
+    private val storeLogins: StoreLogins,
 ) : InstanceLifecycle {
     private val logger = LoggerFactory.getLogger(javaClass)
 
@@ -58,13 +61,16 @@ class InstanceLifecycleImpl(
         try {
             val _ = start(id, loginStore = null, isResumed = true)
         } catch (_: ConflictException) {
-            // Its owner was faster.
+            // Its owner was faster, or the server has no memory left. Then the next check tries again.
         }
     }
 
     private fun start(id: String, loginStore: GameStore?, isResumed: Boolean = false): Instance {
         // One after the other, otherwise two bots could get the same port.
         val instance = synchronized(ports) {
+            if (!memory.hasRoom(instances.countByStatus(STARTING).toInt())) {
+                throw ConflictException("The server has no memory left for another bot. Try again later.")
+            }
             transition(id, STOPPED) {
                 // Its owner may have stopped it meanwhile.
                 if (isResumed && !it.startsByItself) throw ConflictException("The bot is ${it.status.value}")
@@ -74,6 +80,7 @@ class InstanceLifecycleImpl(
                 if (!isResumed) it.retries = 0
             }
         }
+        if (!isResumed) storeLogins.askAgain(id)
         inBackground(instance) { launch(instance) }
         return instance
     }
@@ -103,6 +110,7 @@ class InstanceLifecycleImpl(
 
     private fun restart(id: String, loginStore: GameStore?): Instance {
         val instance = transition(id, RUNNING) { it.status = STOPPING }
+        storeLogins.askAgain(id)
         inBackground(instance) {
             if (halt(instance)) {
                 val starting = transition(id, STOPPING) {
@@ -201,7 +209,7 @@ class InstanceLifecycleImpl(
         try {
             val bot = bots[instance.type]
             if (!bot.needsContainer(instance)) return sleepAtOnce(instance)
-            fetchImage(bot, mayUpdate = instance.loginStore == null)
+            fetchImage(bot, bot.imageOf(instance), mayUpdate = instance.loginStore == null)
             docker.run(bot.prepare(instance).copy(memoryLimitBytes = memoryLimit()?.toBytes()))
             outdatedBots.refresh()
         } catch (e: Exception) {
@@ -255,14 +263,14 @@ class InstanceLifecycleImpl(
      * An outdated image is better than none when the registry is not reachable.
      * Users who want to log in should not have to wait for an update.
      */
-    private fun fetchImage(bot: Bot, mayUpdate: Boolean) {
-        val exists = docker.findImage(bot.image) != null
+    private fun fetchImage(bot: Bot, image: String, mayUpdate: Boolean) {
+        val exists = docker.findImage(image) != null
         if (exists && !(mayUpdate && bot.updatesOnStart && properties.bots.pullOnStart)) return
         try {
-            docker.pull(bot.image)
+            docker.pull(image)
         } catch (e: DockerException) {
             if (!exists) throw e
-            logger.warn("Could not update {}, using the existing image: {}", bot.image, e.message)
+            logger.warn("Could not update {}, using the existing image: {}", image, e.message)
         }
     }
 

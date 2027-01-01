@@ -117,6 +117,9 @@ class MineRulesTest {
 
         assertEquals(listOf(0, 3, 14, 26), listOf(0, 4, 100, 2_000).map(Mine::coinsForStars))
         assertEquals(12, Mine.coinsPerHour(fresh.copy(stars = 12, perks = mapOf(MinePerk.RAISE to 2))))
+        val since = Mine.starsSinceCoin(12)
+        assertEquals(Mine.coinsForStars(12), Mine.coinsForStars(12 - since))
+        assertTrue(Mine.coinsForStars(12 - since - 1) < Mine.coinsForStars(12))
         val missing = Mine.starsToNextCoin(12)
         assertEquals(Mine.coinsForStars(12), Mine.coinsForStars(11 + missing))
         assertEquals(Mine.coinsForStars(12) + 1, Mine.coinsForStars(12 + missing))
@@ -132,6 +135,33 @@ class MineRulesTest {
         assertEquals(0L, Mine.find(all, 1, today).second)
         assertEquals(10L, Mine.find(all, 1, today.plusDays(1)).second)
         assertEquals(50L, Mine.findsLeft(all.copy(perks = mapOf(MinePerk.BOUNTY to 1)), today))
+    }
+
+    @Test
+    fun `every kind of helper has a talent that stays`() {
+        fun with(helper: MineHelper, level: Int) = fresh.copy(talents = mapOf(helper to level))
+        assertEquals(1.5, Mine.loot(with(MineHelper.MOLE, 5), 1) / Mine.loot(fresh, 1), 1e-9)
+        assertEquals(1.0, Mine.loot(with(MineHelper.MOLE, 5), 10) / Mine.loot(fresh, 10), 1e-9)
+        assertEquals(3.5, Mine.loot(with(MineHelper.GOLEM, 5), 10) / Mine.loot(fresh, 10), 1e-9)
+        assertEquals(5, Mine.combo(with(MineHelper.ROBOT, 5).copy(perks = mapOf(MinePerk.COMBO to 5))))
+        assertEquals(2.5, Mine.dropGold(with(MineHelper.BAT, 5), 0) / Mine.dropGold(fresh, 0), 1e-9)
+        val busy = with(MineHelper.DRAGON, 5).copy(helpers = mapOf(MineHelper.MOLE to 1))
+        assertEquals(9 * 0.3, Mine.steamGold(busy, 0), 1e-9)
+        assertEquals(1 + 0.05 * 0.3, Mine.hitPower(busy.copy(talents = mapOf(MineHelper.UFO to 5)), 0), 1e-9)
+        val moved = Mine.moveOn(with(MineHelper.CART, 5).copy(helpers = mapOf(MineHelper.MOLE to 50)))
+        assertEquals(10 to 5, moved.count(MineHelper.MOLE) to moved.talent(MineHelper.CART))
+        assertEquals(300.0, MineHelper.MOLE.talentPrice(0))
+        assertNull(MineHelper.MOLE.talentPrice(5))
+    }
+
+    @Test
+    fun `some of every kind make all of them faster`() {
+        val all = MineHelper.entries.associateWith { 10 }
+        val team = fresh.copy(helpers = all)
+        assertEquals(1.5 * 1.5 to 25, Mine.teamFactor(team) to Mine.nextTeam(team))
+        val gap = team.copy(helpers = all - MineHelper.DRAGON)
+        assertEquals(1.0 to 1, Mine.teamFactor(gap) to Mine.nextTeam(gap))
+        assertNull(Mine.nextTeam(team.copy(helpers = all.mapValues { 100 })))
     }
 
     @Test
