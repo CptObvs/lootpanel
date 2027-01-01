@@ -2,6 +2,7 @@ package io.github.cptobvs.lootpanel.store
 
 import io.github.cptobvs.lootpanel.bot.GameStore
 import io.github.cptobvs.lootpanel.instance.ClaimSettings
+import java.time.Duration
 import java.time.Instant
 
 /**
@@ -41,9 +42,14 @@ class AddressLogin(override val url: String, val state: String?, val finish: (co
 /**
  * The user only confirms the login at the store.
  *
+ * @param currentUrl may change while the store waits
+ * @property pause how long to wait before asking again
  * @property ask null until then. Fails with [StoreLoginEnded] if it is too late.
  */
-class ConfirmedLogin(override val url: String, val ask: () -> StoreLogin?) : PendingLogin
+class ConfirmedLogin(private val currentUrl: () -> String, val pause: Duration, val ask: () -> StoreLogin?) :
+    PendingLogin {
+    override val url get() = currentUrl()
+}
 
 /** @property session what the store wants to keep about the login. Never store it unencrypted. */
 data class StoreLogin(val accountId: String, val name: String, val country: String, val session: StoreSession)

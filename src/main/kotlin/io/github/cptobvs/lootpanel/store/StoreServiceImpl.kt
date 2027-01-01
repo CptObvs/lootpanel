@@ -118,10 +118,10 @@ class StoreServiceImpl(
         val pending = attempt.login as? ConfirmedLogin ?: throw ConflictException("Open the login again")
         // Several tabs may ask, and an answer may get lost, but the store tells it only once.
         synchronized(attempt) {
-            if (attempt.isConnected) return StoreLoginState(connected = true)
+            if (attempt.isConnected) return StoreLoginState(connected = true, pending.url)
             val now = clock.instant()
-            if (now < attempt.askAt) return StoreLoginState(connected = false)
-            attempt.askAt = now + ASK_PAUSE
+            if (now < attempt.askAt) return StoreLoginState(connected = false, pending.url)
+            attempt.askAt = now + pending.pause
             val login = try {
                 pending.ask()
             } catch (e: StoreLoginEnded) {
@@ -130,13 +130,13 @@ class StoreServiceImpl(
             } catch (e: RestClientException) {
                 logger.warn("{} does not tell about a login: {}", target.store.logName, e.javaClass.simpleName)
                 null
-            } ?: return StoreLoginState(connected = false)
+            } ?: return StoreLoginState(connected = false, pending.url)
             // Not if the user has started another one meanwhile.
             if (attempts[key(bot, target)] !== attempt) throw ConflictException("Open the login again")
             connect(bot, target, login)
             attempt.isConnected = true
         }
-        return StoreLoginState(connected = true)
+        return StoreLoginState(connected = true, pending.url)
     }
 
     private fun connect(bot: Instance, target: OwnStore, login: StoreLogin) {
@@ -162,7 +162,7 @@ class StoreServiceImpl(
         val isOutdated = usedBrowser || current.restartRequired
         if (isRunning && isOutdated && current.loginStore == null && restart(bot)) return
         // A bot that is off does not claim anything, and one that starts looks by itself.
-        if (isRunning) applicationTaskExecutor.execute { claimer.check(target, current) }
+        if (isRunning || current.isAsleep) applicationTaskExecutor.execute { claimer.check(target, current) }
     }
 
     /** Otherwise its browser would still try the same. */
@@ -226,8 +226,5 @@ class StoreServiceImpl(
         const val MAX_STARTS = 10
         val START_WINDOW: Duration = Duration.ofMinutes(15)
         val VALID: Duration = Duration.ofMinutes(15)
-
-        /** Epic wants it that way. */
-        val ASK_PAUSE: Duration = Duration.ofSeconds(10)
     }
 }

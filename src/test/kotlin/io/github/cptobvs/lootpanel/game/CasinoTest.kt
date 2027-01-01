@@ -280,12 +280,12 @@ class CasinoTest : IntegrationTest() {
         file.parent.createDirectories()
         file.writeText("""{"entries": [$entries]}""")
         earnings.payHour()
-        assertEquals(START + 1 + 20, coins.balance(alice.id))
+        assertEquals(START + 2 + 20, coins.balance(alice.id))
         // The same drop, told by the watcher of the bot.
         earnings.onLoot(UserNotification(alice.id, DropsClaimed(listOf("Hat")), drops.id))
-        assertEquals(START + 1 + 20, coins.balance(alice.id))
+        assertEquals(START + 2 + 20, coins.balance(alice.id))
         earnings.onLoot(UserNotification(alice.id, DropsClaimed(listOf("Hat")), bot("KickDropsMiner").id))
-        assertEquals(START + 1 + 40, coins.balance(alice.id))
+        assertEquals(START + 2 + 40, coins.balance(alice.id))
     }
 
     private fun addReward(price: Int, vararg keys: String) = post(

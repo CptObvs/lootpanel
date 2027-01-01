@@ -54,8 +54,15 @@ class StoreLogins(private val accounts: StoreRepository) {
         /** What Free-Games-Claimer-Remaster tells in its output, which has one store after the other. */
         fun find(lines: List<String>, stores: List<GameStore>): List<StoreLogin> =
             StoreLoginParser().apply { lines.forEach(::read) }.logins(stores)
+
+        /** Whether the bot has nothing more to do until its next run. It also waits for the user before that. */
+        fun isFinished(lines: List<String>) =
+            lines.lastOrNull { RUN_STARTS in it || RUN_ENDS in it }?.contains(RUN_ENDS) == true
     }
 }
+
+private const val RUN_STARTS = "Starting claiming run"
+private const val RUN_ENDS = "Claiming run complete"
 
 private class StoreLoginParser {
     private class Progress {
@@ -194,9 +201,6 @@ private class StoreLoginParser {
 
     private companion object {
         const val DEBUG = " DEBUG "
-        const val RUN_STARTS = "Starting claiming run"
-        const val RUN_ENDS = "Claiming run complete"
-
         const val SIGNED_IN = "Signed in as:"
         const val SIGNED_OUT = "Not signed in"
         const val CAPTCHA = "captcha human-check"

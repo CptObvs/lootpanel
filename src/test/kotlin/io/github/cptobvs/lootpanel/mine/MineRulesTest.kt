@@ -56,18 +56,21 @@ class MineRulesTest {
     }
 
     @Test
-    fun `stars stay in a new mine`() {
+    fun `a new mine is stronger and keeps more than it takes`() {
         assertEquals(0, Mine.starsNow(fresh.copy(depth = 20)))
         assertEquals(3, Mine.starsNow(fresh.copy(depth = 21)))
-        val old = fresh.copy(depth = 26, gold = 1e9, tool = MineTool.LASER, helpers = mapOf(MineHelper.MOLE to 3))
+        val old = fresh.copy(depth = 26, gold = 1e9, tool = MineTool.LASER, helpers = mapOf(MineHelper.MOLE to 39))
         val next = Mine.moveOn(old).copy(perks = mapOf(MinePerk.COMBO to 1))
         assertEquals(1 to 0.0, next.depth to next.gold)
-        assertEquals(MineTool.FIST, next.tool)
+        assertEquals(MineTool.LASER, next.tool)
+        assertEquals(3, next.count(MineHelper.MOLE))
+        // The exit is deeper now.
+        assertEquals(0 to 3, Mine.starsNow(next.copy(depth = 23)) to Mine.exitDepth(next) - Mine.exitDepth(old))
         assertEquals(5, next.stars)
         assertEquals(2, next.stats.mines)
         assertEquals(4, Mine.freeStars(next))
         assertEquals(18, Mine.combo(next))
-        assertEquals(1.25, Mine.hitPower(next, 0), 1e-9)
+        assertEquals(1.25 * 1.5, Mine.hitPower(next.copy(tool = MineTool.FIST, helpers = emptyMap()), 0), 1e-9)
         assertNull(Mine.perkPrice(next.copy(perks = mapOf(MinePerk.COMBO to 5)), MinePerk.COMBO))
     }
 
@@ -92,10 +95,11 @@ class MineRulesTest {
         assertFalse(Mine.isOpen(fresh, MinePerk.COMBO))
         assertTrue(Mine.isOpen(with(MinePerk.STEADY, 1), MinePerk.COMBO))
         assertEquals(20, Mine.critical(with(MinePerk.FURY, 2)))
-        assertEquals(MineTool.SHOVEL, Mine.moveOn(with(MinePerk.HEIRLOOM, 1)).tool)
+        assertEquals(6, Mine.moveOn(with(MinePerk.HEIRLOOM, 1)).depth)
         assertEquals(2.0, Mine.trainingFactor(with(MinePerk.TRAINING, 5)), 1e-9)
         assertEquals(1.6, Mine.botFactor(with(MinePerk.TEAM, 5), 2), 1e-9)
-        assertEquals(mapOf(MineHelper.MOLE to 10, MineHelper.ROBOT to 10), Mine.moveOn(with(MinePerk.CREW, 2)).helpers)
+        val crew = with(MinePerk.CREW, 2).copy(helpers = mapOf(MineHelper.MOLE to 50))
+        assertEquals(15, Mine.moveOn(crew).count(MineHelper.MOLE))
         assertTrue(Mine.dropPause(with(MinePerk.LOOKOUT, 3)) <= 132)
         assertEquals(6, Mine.starsNow(with(MinePerk.STARGAZER, 3).copy(depth = 21)))
     }

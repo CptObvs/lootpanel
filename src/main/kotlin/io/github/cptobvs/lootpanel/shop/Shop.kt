@@ -42,7 +42,7 @@ enum class ShopExtra(
  * @property sellerId the user who offers it, null for the admins
  * @property approved whether an admin has let the offer of a user into the shop
  * @property stock how many are left
- * @property url the page of the game, if it was chosen from a search
+ * @property url the page of the game, chosen by the seller or found by [ShopLinks]
  */
 data class Reward(
     val id: String,
@@ -65,6 +65,7 @@ data class StoredPurchase(
     val title: String,
     val content: String,
     val price: Long,
+    val url: String?,
     val refunded: Boolean,
     val boughtAt: Instant,
 )
@@ -87,12 +88,16 @@ data class RewardResponse(
     val coverUrl: String?,
 )
 
-/** @property content the key or whatever the buyer gets */
+/**
+ * @property content the key or whatever the buyer gets
+ * @property url the page of the game
+ */
 data class PurchaseResponse(
     val id: String,
     val title: String,
     val content: String,
     val price: Long,
+    val url: String?,
     val refunded: Boolean,
     val boughtAt: Instant,
 )

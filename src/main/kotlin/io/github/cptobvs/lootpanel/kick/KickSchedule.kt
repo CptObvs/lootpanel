@@ -53,7 +53,11 @@ class KickSchedule(
     fun apply(all: List<PublicCampaign>) {
         val now = clock.instant()
         val open = all.filter { it.startsAt <= now && now < it.endsAt }
-        saver.apply(BotType.KICK_DROPS, isSignedIn = { logins[it]?.signedIn == true }, hasWork = { hasDrops(it, open) })
+        saver.apply(
+            BotType.KICK_DROPS,
+            canSleep = { logins[it]?.signedIn == true && !hasDrops(it, open) },
+            mustWake = { hasDrops(it, open) },
+        )
     }
 
     private fun hasDrops(instance: Instance, open: List<PublicCampaign>): Boolean {

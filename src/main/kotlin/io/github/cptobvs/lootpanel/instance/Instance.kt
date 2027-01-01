@@ -113,10 +113,6 @@ class Instance(
     @Enumerated(EnumType.STRING)
     var signedInStores: List<GameStore> = emptyList()
 
-    /** Whether a bot looks for games at once, whatever its settings: on its first start and after a login. */
-    @field:Transient
-    var mustSearchOnStart: Boolean = true
-
     /** Whether a Kick miner or a Steam bot collects something for a game. */
     fun wantsGame(game: String?): Boolean =
         games.isEmpty() || games.any { it.equals(game, ignoreCase = true) } != skipGames
@@ -126,13 +122,17 @@ class Instance(
 
     /** Whether the stopped bot starts again without its owner. */
     val startsByItself: Boolean
-        get() = status == InstanceStatus.STOPPED && (waitsForDrops || retryAt != null)
+        get() = isAsleep || (status == InstanceStatus.STOPPED && retryAt != null)
+
+    val isAsleep: Boolean
+        get() = status == InstanceStatus.STOPPED && waitsForDrops
 
     /** Whether the bot only runs when there is something to get. */
     val savesPower: Boolean
         get() = when (type) {
             BotType.KICK_DROPS -> dropsOnly
             BotType.TWITCH_POINTS -> pointsSettings?.liveOnly == true && streamers.isNotEmpty()
+            BotType.GAMES, BotType.TWITCH_DROPS -> true
             else -> false
         }
 
@@ -144,7 +144,6 @@ class Instance(
         }
 
     fun markAsStarting(now: Instant, port: Int?, loginStore: GameStore? = null) {
-        mustSearchOnStart = lastStartedAt == null || this.loginStore != null
         status = InstanceStatus.STARTING
         this.port = port
         this.loginStore = loginStore

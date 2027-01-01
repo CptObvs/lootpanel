@@ -6,8 +6,11 @@ import io.github.cptobvs.lootpanel.user.CurrentUser
 /** @property redirect how the address of the page after the login starts. Null if confirming at the store is enough. */
 data class StoreLoginResponse(val url: String, val redirect: String?)
 
-/** @property connected false as long as the user has not confirmed */
-data class StoreLoginState(val connected: Boolean)
+/**
+ * @property connected false as long as the user has not confirmed
+ * @property url where to confirm, which may change meanwhile
+ */
+data class StoreLoginState(val connected: Boolean, val url: String)
 
 /** @property address the one of the page after the login */
 data class StoreLoginRequest(val address: String)

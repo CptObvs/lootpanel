@@ -97,11 +97,15 @@ Users SHALL be able to buy a badge from a fixed list that stands next to their n
 - **THEN** the badge is gone
 
 ### Requirement: Keys linked to their game
-Whoever types in a key SHALL be able to search for the game at Steam and GOG and choose it. The shop SHALL then show its picture, its store and a link to its page. Any other name SHALL be possible without a link. Only pages of games at these stores can be linked.
+Whoever types in a key SHALL be able to search for the game at Steam and GOG and choose it. The shop SHALL then show its picture, its store and a link to its page. If nobody chooses a game, LootPanel SHALL link the one with exactly the same name, also for codes from a bot. Buyers SHALL keep the link next to the key. Any other name SHALL be possible without a link. Only pages of games at these stores can be linked.
 
 #### Scenario: A game is chosen
 - **WHEN** a user types “warbreeds” and chooses the game at GOG
 - **THEN** the shop links the key to that page
+
+#### Scenario: A code from a bot
+- **WHEN** a user gives away a code whose game exists at Steam or GOG
+- **THEN** the shop links it within a few minutes
 
 #### Scenario: Another link
 - **WHEN** a request contains any other address

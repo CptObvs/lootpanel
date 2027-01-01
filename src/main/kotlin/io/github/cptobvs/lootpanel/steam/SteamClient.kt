@@ -4,20 +4,13 @@ import io.github.cptobvs.lootpanel.bot.BotKeys
 import io.github.cptobvs.lootpanel.bot.SteamBot
 import io.github.cptobvs.lootpanel.bot.text
 import io.github.cptobvs.lootpanel.common.BadGatewayException
-import io.github.cptobvs.lootpanel.common.ConflictException
 import io.github.cptobvs.lootpanel.instance.Instance
 import io.github.cptobvs.lootpanel.instance.SteamState
 import io.github.cptobvs.lootpanel.proxy.BotUiClient
 import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpMethod
-import org.springframework.http.HttpStatus
-import org.springframework.http.MediaType
 import org.springframework.stereotype.Component
-import tools.jackson.core.JacksonException
 import tools.jackson.databind.JsonNode
-import tools.jackson.databind.json.JsonMapper
-import java.net.URI
-import java.net.http.HttpRequest.BodyPublishers
 import java.time.Clock
 import java.time.Duration
 
@@ -32,7 +25,6 @@ data class SteamReport(val state: SteamState?, val games: List<GameToFarm>)
 class SteamClient(
     private val http: BotUiClient,
     private val keys: BotKeys,
-    private val json: JsonMapper,
     private val clock: Clock,
 ) {
     fun read(instance: Instance): SteamReport {
@@ -144,20 +136,9 @@ class SteamClient(
         content: Any? = null,
         timeout: Duration = TIMEOUT,
     ): JsonNode {
-        val port = instance.port ?: throw ConflictException("The bot is not running")
-        val headers = HttpHeaders().apply {
-            set("Authentication", keys.keyFor(instance.id))
-            contentType = MediaType.APPLICATION_JSON
-        }
-        val body = content?.let { BodyPublishers.ofString(json.writeValueAsString(it)) } ?: BodyPublishers.noBody()
-        val uri = URI("http://127.0.0.1:$port/Api$path")
-        val response = http.fetch(uri, method.name(), headers, body, timeout, MAX_BYTES)
-        if (response.statusCode() != HttpStatus.OK.value()) throw BadGatewayException(UNEXPECTED)
-        return try {
-            json.readTree(response.body())
-        } catch (_: JacksonException) {
-            throw BadGatewayException(UNEXPECTED)
-        }
+        val headers = HttpHeaders().apply { set("Authentication", keys.keyFor(instance.id)) }
+        return http.fetchJson(instance, "/Api$path", timeout, MAX_BYTES, method, content, headers)
+            ?: throw BadGatewayException(UNEXPECTED)
     }
 
     private companion object {

@@ -12,20 +12,21 @@ class PowerSaver(
     private val clock: Clock,
 ) {
     /**
-     * @param isSignedIn whether the bot no longer needs its owner
-     * @param hasWork whether there is something to get for the bot
+     * @param canSleep whether a running bot neither has something to do nor needs its owner
+     * @param mustWake whether there is something to do for a bot that sleeps
      */
-    fun apply(type: String, isSignedIn: (Instance) -> Boolean, hasWork: (Instance) -> Boolean) {
+    fun apply(type: String, canSleep: (Instance) -> Boolean, mustWake: (Instance) -> Boolean) {
         val now = clock.instant()
         instances.findByStatusAndWaitsForDropsTrue(InstanceStatus.STOPPED).filter { it.type == type }.forEach {
             when {
                 it.expiresAt?.isBefore(now) == true -> lifecycle.expire(it)
-                !it.savesPower || hasWork(it) -> lifecycle.resume(it.id)
+                !it.savesPower || mustWake(it) -> lifecycle.resume(it.id)
             }
         }
         instances.findByStatus(InstanceStatus.RUNNING)
             .filter { it.type == type && it.savesPower }
-            .filter { it.lastStartedAt?.isBefore(now - SETTLING_TIME) == true && isSignedIn(it) && !hasWork(it) }
+            .filter { it.lastStartedAt?.isBefore(now - SETTLING_TIME) == true && it.loginStore == null }
+            .filter(canSleep)
             .forEach(lifecycle::pause)
     }
 

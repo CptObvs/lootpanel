@@ -18,6 +18,7 @@ import org.springframework.stereotype.Component
 import org.springframework.web.client.RestClientException
 import tools.jackson.databind.json.JsonMapper
 import tools.jackson.module.kotlin.readValue
+import java.time.Duration
 
 /** Claims like the launcher of Epic. */
 @Component
@@ -37,7 +38,7 @@ class EpicStore(
         val key = LoginKey()
         // Epic tells it only once, but what follows may fail for a moment.
         var confirmed: String? = null
-        ConfirmedLogin(code.url) {
+        ConfirmedLogin({ code.url }, ASK_PAUSE) {
             confirmed = confirmed ?: client.confirm(code)
             confirmed?.let { client.exchange(it, key).toLogin() }
         }
@@ -121,6 +122,9 @@ class EpicStore(
     private companion object {
         const val STATE_BYTES = 24
         const val VERIFIER_BYTES = 48
+
+        /** Epic wants it that way. */
+        val ASK_PAUSE: Duration = Duration.ofSeconds(10)
 
         /** Parts of what Epic answers. */
         val REASONS = mapOf(

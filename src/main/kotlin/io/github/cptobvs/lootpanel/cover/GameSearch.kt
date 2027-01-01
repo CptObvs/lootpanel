@@ -48,6 +48,13 @@ class GameSearch(private val stores: List<SearchableStore>, clock: Clock) {
             .map { it.value }
     }
 
+    /** Only a game with exactly this name. A store that the [hint] names comes first, because the key may be for it. */
+    fun find(title: String, hint: String): StoreGame? {
+        val wanted = title.simplified().ifEmpty { return null }
+        val found = stores.flatMap { it.searchOrNothing(title) }.filter { it.title.simplified() == wanted }
+        return found.find { hint.contains(it.store.logName, ignoreCase = true) } ?: found.firstOrNull()
+    }
+
     /** One store that does not answer must not hide the other. */
     private fun SearchableStore.searchOrNothing(text: String) = try {
         search(text).filter { storeOfPage(it.url) == it.store }.take(MAX_PER_STORE)

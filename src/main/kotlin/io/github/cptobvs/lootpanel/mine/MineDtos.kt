@@ -35,6 +35,8 @@ data class PerkRequest(val perk: MinePerk)
  * @property dropInSeconds when the next drop comes down, negative if it is there
  * @property stars those that are not spent yet
  * @property starsNow how many moving on would bring, 0 while it is too early
+ * @property exitDepth from where on the user can move on
+ * @property crew how many helpers would come along
  * @property starsToNextCoin how many more stars bring another coin an hour
  * @property coinsAfterMove how many coins an hour there would be after moving on now
  * @property record how far the user came in the deepest mine
@@ -63,6 +65,7 @@ data class MineResponse(
     val starsEarned: Int,
     val starsNow: Int,
     val exitDepth: Int,
+    val crew: Int,
     val starsToNextCoin: Int,
     val coinsAfterMove: Int,
     val steam: MineSteam,
@@ -157,8 +160,14 @@ data class PerkResponse(
 
 data class MineRewardResponse(val reward: MineReward, val depth: Int, val coins: Long)
 
-/** @property stars also counts for hits */
-data class MineFactors(val stars: Double, val bots: Double, val training: Double)
+/** [stars] and [mines] also count for hits. */
+data class MineFactors(
+    val stars: Double,
+    val mines: Double,
+    val nextMine: Double,
+    val bots: Double,
+    val training: Double,
+)
 
 data class AwayResponse(val gold: Double, val coins: Long)
 

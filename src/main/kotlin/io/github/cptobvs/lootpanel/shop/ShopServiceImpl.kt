@@ -89,6 +89,7 @@ class ShopServiceImpl(
             title = reward.title,
             content = content,
             price = reward.price,
+            url = reward.url,
             refunded = false,
             boughtAt = clock.instant(),
         )
@@ -305,7 +306,7 @@ class ShopServiceImpl(
         )
     }
 
-    private fun StoredPurchase.toResponse() = PurchaseResponse(id, title, content, price, refunded, boughtAt)
+    private fun StoredPurchase.toResponse() = PurchaseResponse(id, title, content, price, url, refunded, boughtAt)
 
     private companion object {
         const val GONE = "This is no longer in the shop"

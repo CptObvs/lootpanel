@@ -17,6 +17,8 @@ app:
   bot-ui:
     port: ${BOT_UI_PORT:}
     check-interval: 20s
+  # How often to look for the page of games in the shop that have none
+  shop-link-interval: 1m
   bots:
     timezone: ${DOCKER_TIMEZONE:Europe/Berlin}
     log-max-size: ${MINER_LOG_MAX_MB:5}MB
@@ -29,6 +31,8 @@ app:
     kick-interval: 10m
     # How often to look which streamers are live
     live-interval: 2m
+    # How often to look which bots can sleep or have to wake up
+    sleep-interval: 1m
     # How often to claim free games for connected accounts of stores
     store-interval: 15m
     # How often to look for games that several users own

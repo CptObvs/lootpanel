@@ -99,10 +99,10 @@ enum class MinePerk(
     /** The gold of a missed drop is not lost. */
     CATCHER("catcher", MineBranch.LUCK, listOf(5), MAGNET),
 
-    /** Some helpers come along to a new mine. */
+    /** More helpers come along to a new mine. */
     CREW("crew", MineBranch.MOVING, listOf(2, 4, 7)),
 
-    /** A new mine starts with a better tool. */
+    /** A new mine starts deeper. */
     HEIRLOOM("heirloom", MineBranch.MOVING, listOf(5, 15, 40), CREW),
 
     /** Moving on brings more stars. */
@@ -194,15 +194,18 @@ data class MineState(
 }
 
 /**
- * The rules of the mine. Chance only decides when a drop comes.
+ * The rules of the mine. Chance only decides when a drop comes. Every new mine makes everything stronger for good, but its
+ * exit is deeper. So the way back is short, and then there is something new.
  *
  * Gold is not coins: it only counts in the mine and grows without a limit. What lasts are the stars, and each of them helps to bring more coins.
  */
 object Mine {
     const val MAX_BOTS = 5
 
-    /** Behind the second boss, the user can move on to a new mine. */
+    /** Behind the second boss, the user can move on from the first mine. */
     const val EXIT_DEPTH = 21
+    private const val EXIT_STEP = 3
+    private const val MINE_GROWTH = 1.5
 
     /** A drop stays a little longer here than on the screen, because its answer needs time. */
     val DROP_STAYS: Duration = Duration.ofSeconds(20)
@@ -241,7 +244,8 @@ object Mine {
     private const val BOILER_HITS = 25
     private const val STEAM_SECONDS = 4
     val STEAM_PAUSE: Duration = Duration.ofMinutes(10)
-    private const val CREW_SIZE = 10
+    private const val CREW_SHARE = 0.1
+    private const val HEIRLOOM_DEPTH = 5
     private const val PRICE_GROWTH = 1.15
     private val MILESTONES = listOf(10, 25, 50, 100, 150, 200)
     private const val STAR_BONUS = 0.05
@@ -290,16 +294,22 @@ object Mine {
     fun perSecond(state: MineState, helper: MineHelper, bots: Int): Double {
         val count = state.count(helper)
         return count * helper.power * 2.0.pow(MILESTONES.count { count >= it }) * starFactor(state) *
-            botFactor(state, bots) * trainingFactor(state)
+            mineFactor(state) * botFactor(state, bots) * trainingFactor(state)
     }
 
     fun perSecond(state: MineState, bots: Int) = MineHelper.entries.sumOf { perSecond(state, it, bots) }
 
-    fun hitPower(state: MineState, bots: Int) = state.tool.power * starFactor(state) + perSecond(state, bots) *
+    fun hitPower(state: MineState, bots: Int) = state.tool.power * starFactor(state) * mineFactor(state) +
+        perSecond(state, bots) *
         (TOOL_SHARE * state.tool.ordinal + STRENGTH_SHARE * state.level(MinePerk.STRENGTH))
 
     /** For hits and helpers. */
     fun starFactor(state: MineState) = 1 + STAR_BONUS * state.stars
+
+    /** As is this one: each mine makes everything stronger for good. */
+    fun mineFactor(state: MineState) = MINE_GROWTH.pow(state.stats.mines - 1)
+
+    fun exitDepth(state: MineState) = EXIT_DEPTH + EXIT_STEP * (state.stats.mines - 1)
 
     /** Only for helpers, as is the next one. */
     fun botFactor(state: MineState, bots: Int) =
@@ -326,7 +336,7 @@ object Mine {
         state.stars - state.perks.entries.sumOf { (perk, level) -> perk.prices.take(level).sum() }
 
     /** How many stars moving on would bring now. */
-    fun starsNow(state: MineState) = if (state.depth < EXIT_DEPTH) {
+    fun starsNow(state: MineState) = if (state.depth < exitDepth(state)) {
         0
     } else {
         EXIT_STARS + (state.depth - EXIT_DEPTH) / DEPTH_PER_STAR + state.level(MinePerk.STARGAZER)
@@ -440,20 +450,17 @@ object Mine {
         return state.copy(record = record, stars = state.stars + bossStars(record) - bossStars(state.record))
     }
 
-    /** A new mine. Stars and perks stay, also how much was found today. */
-    fun moveOn(state: MineState) = MineState(
-        settledAt = state.settledAt,
-        dugAt = state.dugAt,
-        dropAt = state.dropAt,
-        coinsAt = state.coinsAt,
-        steamAt = state.steamAt,
-        helpers = MineHelper.entries.take(state.level(MinePerk.CREW)).associateWith { CREW_SIZE },
-        tool = MineTool.entries[state.level(MinePerk.HEIRLOOM)],
+    /** How many helpers of a kind come along. */
+    fun crew(state: MineState, helper: MineHelper) =
+        (state.count(helper) * CREW_SHARE * (1 + state.level(MinePerk.CREW))).toInt()
+
+    /** A new mine. Gold and most helpers are left behind, everything else stays. */
+    fun moveOn(state: MineState) = state.copy(
+        gold = 0.0,
+        depth = 1 + HEIRLOOM_DEPTH * state.level(MinePerk.HEIRLOOM),
+        progress = 0.0,
+        helpers = state.helpers.mapValues { (helper, _) -> crew(state, helper) },
         stars = state.stars + starsNow(state),
-        perks = state.perks,
-        record = state.record,
-        found = state.found,
-        foundOn = state.foundOn,
         stats = state.stats.copy(mines = state.stats.mines + 1),
     )
 }

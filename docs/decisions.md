@@ -8,6 +8,22 @@ How single changes were built is in the `design.md` files in [`openspec/changes/
 
 ## Built
 
+### 1.9.0
+
+| What | Why |
+|---|---|
+| A new mine makes everything ×1.5 as strong, and tool and some helpers come along | Wish of the owner: moving on only took something away. Simulated: back at the old depth after 2 to 4 minutes, then something new. |
+| The exit is 3 deeper in every new mine | Otherwise the strongest way would be the same short mine all day. |
+| Bots stop while they have nothing to do, instead of being paused by Docker | A paused container keeps its memory, a stopped one frees it. |
+| The Games Claimer has a container only for a search, and none at all without a store for its browser | It held 221 MB to wait for the next day. |
+| Every start of the Games Claimer searches | The container exists for nothing else now. The switch for it is gone. |
+| The drops bot looks again every two hours | Only the bot itself learns of new drops, and they last for hours at least. |
+| Steam cards bot does not sleep | Only the bot knows whether new cards have dropped in. Not tested with a real account. |
+| Claiming at Steam without a browser, with the login of the Steam app | A bot for Epic, GOG and Steam needs no container any more. Before, we left this to the Steam bot, which not everybody has. |
+| The shop finds the page of a game by itself if the name is exactly the same | Wish of the owner. Codes from bots and older offers had no link, and buyers lost it. A wrong link would be worse than none. |
+| Java without its second compiler, with compact headers and a small start | Measured in the image: 329 instead of 432 MB, and logins are as fast as before. |
+| Actions in CI fixed to a commit, Dependabot proposes new ones | A tag can be moved to other code. |
+
 ### 1.8.0
 
 | What | Why |
@@ -84,7 +100,6 @@ How single changes were built is in the `design.md` files in [`openspec/changes/
 | Epic login by confirming a code, started with the client id of Fortnite on the Switch | The launcher may not use this login. Without a code, the user pastes the address instead. |
 | GOG login by pasting an address | GOG has no login with a code. Catching the address would need a browser extension. |
 | One bot for all stores, Epic and GOG included | Whoever turns the bot on expects it to claim everything. |
-| The container also runs when no store needs its browser | It hardly needs memory, and all bots start, stop and expire the same way. |
 | 100% discounts at Epic only on request | Mostly small games that not everybody wants. |
 | Gold Rush has its own gold | A clicker would make the coins and the shop worthless. |
 
@@ -124,7 +139,6 @@ How single changes were built is in the `design.md` files in [`openspec/changes/
 | Value of the claimed games | Needs slow requests in the background, and Steam does not have every game. |
 | SHiFT codes for Borderlands ([AutoSHiFt](https://github.com/zarmstrong/autoshift)) | LootPanel would have to store a password. |
 | Message about new games at Epic | Only with a switch of its own, otherwise twice for users of the Games Claimer. |
-| Run the Games Claimer only while it looks for games | Saves about 1 GB per bot. Check with real logins whether they survive the restart. |
 | Seasons for the leaderboard | First see whether the games are used. |
 
 ## Rejected
@@ -136,7 +150,8 @@ How single changes were built is in the `design.md` files in [`openspec/changes/
 | A fork of the Games Claimer | 18 versions in five months, we could not keep up. Better report bugs there. |
 | [Blood](https://github.com/anomalyco/blood) as a language | Public since December 2026, its encryption is unaudited and everything can change before 1.0. The bots need a browser and safe HTTPS. |
 | Claiming at Prime Gaming ourselves | Needs the cookies of an Amazon account, which also has purchases. The Games Claimer can do it. |
-| Claiming at Steam ourselves | The Steam bot already does, without a browser. |
+| Signed images and a list of their parts (SBOM) | Nobody checks them yet, and CI would need more foreign actions. |
+| Java with an AOT cache | Saves start time, not memory, and needs a run of the app while the image is built. |
 | Claiming at itch.io, IndieGala, Ubisoft and Microsoft ourselves | No login for programs. It would need passwords, copied cookies or disguise. |
 | [ItchClaim](https://github.com/Smart123s/ItchClaim) as a bot | Needs the password and bypasses Cloudflare. |
 | Free assets at Fab | Epic's checkout with a captcha, and everyone has to accept the licence first. |

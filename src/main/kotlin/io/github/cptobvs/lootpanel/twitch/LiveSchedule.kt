@@ -49,7 +49,11 @@ class LiveSchedule(
         val now = clock.instant()
         lastLive.values.removeIf { it < now - GRACE }
         live.forEach { lastLive[it] = now }
-        saver.apply(BotType.TWITCH_POINTS, isSignedIn = { activations[it] == null }, hasWork = ::hasLiveStreamer)
+        saver.apply(
+            BotType.TWITCH_POINTS,
+            canSleep = { activations[it] == null && !hasLiveStreamer(it) },
+            mustWake = ::hasLiveStreamer,
+        )
     }
 
     private fun hasLiveStreamer(bot: Instance) = bot.streamers.any { it.lowercase() in lastLive }

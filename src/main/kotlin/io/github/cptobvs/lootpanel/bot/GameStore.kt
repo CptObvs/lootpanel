@@ -31,7 +31,7 @@ enum class GameStore(
             "&response_type=code&layout=default",
         needsBrowser = false,
     ),
-    STEAM("steam", "Steam", "https://store.steampowered.com/login/"),
+    STEAM("steam", "Steam", "https://store.steampowered.com/login/", needsBrowser = false),
     MICROSOFT("microsoft", "Microsoft", "https://login.live.com/"),
     UBISOFT("ubisoft", "Ubisoft", "https://account.ubisoft.com/en-US/account-information"),
     ITCH("itchio", "Itch.io", "https://itch.io/login", SHARED_PROFILE),

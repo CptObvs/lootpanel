@@ -3,6 +3,7 @@ package io.github.cptobvs.lootpanel.results
 import io.github.cptobvs.lootpanel.bot.BotType
 import io.github.cptobvs.lootpanel.bot.Bots
 import io.github.cptobvs.lootpanel.console.ConsoleService
+import io.github.cptobvs.lootpanel.instance.FinishedRuns
 import io.github.cptobvs.lootpanel.instance.Instance
 import io.github.cptobvs.lootpanel.instance.InstanceChanged
 import io.github.cptobvs.lootpanel.instance.InstanceLifecycle
@@ -25,6 +26,7 @@ import java.time.Duration
 class StoreLoginWatcher(
     private val console: ConsoleService,
     private val logins: StoreLogins,
+    private val finishedRuns: FinishedRuns,
     private val browserStores: BrowserStores,
     private val instances: InstanceRepository,
     private val lifecycle: InstanceLifecycle,
@@ -37,7 +39,9 @@ class StoreLoginWatcher(
 
     override fun check(instance: Instance) {
         if (instance.loginStore != null) return endForgottenLogin(instance)
-        val found = StoreLogins.find(console.recentLines(instance, RECENT_LINES), browserStores[instance])
+        val lines = console.recentLines(instance, RECENT_LINES)
+        finishedRuns.update(instance, StoreLogins.isFinished(lines).takeIf { it })
+        val found = StoreLogins.find(lines, browserStores[instance])
         val known = logins[instance].let { it.thatNeedUser() + it.storesIn(LoginState.MISSED) }
         if (!logins.update(instance, found)) return
         // Steam gives up so fast that nobody may have seen it waiting.

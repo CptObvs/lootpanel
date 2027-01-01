@@ -56,7 +56,7 @@ services:
     environment: &guard
       DATA_DIR: ${DATA_DIR}
       GUARD_SOCKET: /run/guard/guard.sock
-    command: [java, -Xmx48m, "-XX:+UseSerialGC", "-XX:TieredStopAtLevel=1", "-XX:+ExitOnOutOfMemoryError", -jar, app.jar, guard]
+    command: [java, -Xmx48m, "-XX:+UseSerialGC", "-XX:+UseCompactObjectHeaders", "-XX:TieredStopAtLevel=1", "-XX:+ExitOnOutOfMemoryError", -jar, app.jar, guard]
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - guard:/run/guard

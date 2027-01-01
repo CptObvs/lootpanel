@@ -34,6 +34,9 @@ HEALTHCHECK --interval=30s --timeout=10s --start-period=90s --start-interval=2s 
             *) [ -e /tmp/silent ] || touch /tmp/silent; [ -z "$(find /tmp/silent -mmin +5)" ] || kill 1 ;; \
         esac; exit 1
 
-# Memory settings for a small server. Restarts instead of limping along without memory.
-CMD ["java", "-Xmx256m", "-XX:+UseSerialGC", "-XX:+ExitOnOutOfMemoryError", \
+# Memory settings for a small server, measured together: a quarter less than with the defaults of Java, which reserves
+# most of the heap at once and optimizes for load that LootPanel does not have. Restarts instead of limping along
+# without memory.
+CMD ["java", "-Xms32m", "-Xmx256m", "-Xmn24m", "-XX:+UseSerialGC", "-XX:+UseCompactObjectHeaders", \
+     "-XX:TieredStopAtLevel=1", "-XX:+ExitOnOutOfMemoryError", \
      "--enable-native-access=ALL-UNNAMED", "-Dorg.sqlite.lib.path=/app/sqlite", "-jar", "app.jar"]

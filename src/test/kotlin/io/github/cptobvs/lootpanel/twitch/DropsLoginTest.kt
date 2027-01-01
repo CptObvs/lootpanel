@@ -102,7 +102,7 @@ class DropsLoginTest : IntegrationTest() {
     fun `tells once when the login has been missing for some minutes`() {
         checkAfter(0, needsLogin = false)
         checkAfter(2, needsLogin = false)
-        assertEquals(1, paid())
+        assertEquals(2, paid())
         checkAfter(2, needsLogin = true)
         assertIs<StoreNeedsUser>(news.single())
         assertEquals(0, paid())

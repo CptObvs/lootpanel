@@ -58,11 +58,15 @@ The points bot SHALL also claim drops while it watches, unless its owner turns t
 - **THEN** the panel lists it with campaign and game, and it counts on the leaderboard
 
 ### Requirement: Drops without streamers
-The drops bot SHALL look for streams with drops by itself, for the games its owner chose.
+The drops bot SHALL look for streams with drops by itself, for the games its owner chose. While there is nothing to collect for them, it SHALL stop and look again every two hours.
 
 #### Scenario: No streamers needed
 - **WHEN** a user creates a drops bot
 - **THEN** the panel does not ask for streamers
+
+#### Scenario: Nothing to collect
+- **WHEN** no chosen game has drops
+- **THEN** the bot sleeps, and the panel still says why
 
 ### Requirement: Betting styles
 Betting SHALL offer careful, balanced and bold as ready-made styles next to custom values.

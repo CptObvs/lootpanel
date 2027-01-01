@@ -251,7 +251,7 @@ class InstanceServiceImpl(
         return ClaimSettings(dailyAt = rules.gamesDailyAt.takeIf { rules.gamesIntervalHours <= HOURS_PER_DAY })
     }
 
-    /** A schedule from before the admin has raised the limit may stay. [GamesBot] applies the limit anyway. */
+    /** A schedule from before the admin has raised the limit may stay. [WakeTimes] applies the limit anyway. */
     private fun checkInterval(wanted: ClaimSettings, saved: ClaimSettings?) {
         if (wanted.intervalHours == saved?.intervalHours && wanted.dailyAt == saved?.dailyAt) return
         val shortest = settings.get().gamesIntervalHours

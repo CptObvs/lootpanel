@@ -200,6 +200,7 @@ class InstanceLifecycleImpl(
     private fun launch(instance: Instance) {
         try {
             val bot = bots[instance.type]
+            if (!bot.needsContainer(instance)) return sleepAtOnce(instance)
             fetchImage(bot, mayUpdate = instance.loginStore == null)
             docker.run(bot.prepare(instance).copy(memoryLimitBytes = memoryLimit()?.toBytes()))
             outdatedBots.refresh()
@@ -223,6 +224,13 @@ class InstanceLifecycleImpl(
         }
         logger.info("Started {} instance {}", instance.type, instance.id)
         stopIfOwnerIsBlocked(instance)
+    }
+
+    /** LootPanel does everything for this bot itself, as long as it is on. */
+    private fun sleepAtOnce(instance: Instance) {
+        docker.remove(instance.containerName)
+        transition(instance.id, STARTING) { it.markAsStopped(clock.instant(), waitsForDrops = true) }
+        logger.info("Bot {} needs no container", instance.id)
     }
 
     /** Whoever blocks a user stops the running bots, but not those that are just starting. */

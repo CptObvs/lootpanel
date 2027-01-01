@@ -46,7 +46,7 @@ In `src/main/kotlin`, by feature:
 | `console`, `results` | Console, channel points, savings goals, drops and claimed games. `IdleWatcher` finds bots that earn nothing |
 | `twitch` | Who is live (`TwitchClient`, `LiveSchedule`). `DropsWatcher` reports drops and unlinked games of the Twitch Drops bot |
 | `kick`, `steam` | Login, games and state of these bots |
-| `store`, `epic`, `gog` | Claims at Epic and GOG without a browser (`StoreClaimer`) |
+| `store`, `epic`, `gog` | Claims at Epic and GOG without a browser (`StoreClaimer`), at Steam with `SteamStore` |
 | `giveaway`, `cover` | List of all giveaways, images of games |
 | `leaderboard` | Leaderboard, experience, daily chest, “Play together” (`SharedGamesService`) |
 | `coin`, `shop`, `chat` | Coins (`CoinEarnings`), shop, chat |

@@ -24,6 +24,9 @@ import io.github.cptobvs.lootpanel.notification.Notification
 import io.github.cptobvs.lootpanel.notification.StoreLoginNeeded
 import io.github.cptobvs.lootpanel.notification.UserNotification
 import io.github.cptobvs.lootpanel.results.GameState
+import io.github.cptobvs.lootpanel.steam.SteamOffers
+import io.github.cptobvs.lootpanel.steam.SteamStore
+import io.github.cptobvs.lootpanel.steam.SteamStoreClient
 import io.github.cptobvs.lootpanel.user.User
 import io.github.cptobvs.lootpanel.user.UserRole
 import io.github.cptobvs.lootpanel.user.toCurrentUser
@@ -47,6 +50,7 @@ import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
 import java.time.ZoneOffset
+import java.util.Base64
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -108,10 +112,14 @@ class StoreClaimerTest : IntegrationTest() {
     private lateinit var service: StoreServiceImpl
     private lateinit var epic: OwnStore
     private lateinit var gog: OwnStore
+    private lateinit var steam: OwnStore
+    private var steamLibrary = ""
+    private var steamResult = "1"
 
     private fun answer(request: MockClientHttpRequest): Pair<HttpStatus, String> {
         val path = request.uri.path
         if (request.uri.host.endsWith("gog.com")) return answerOfGog(request)
+        if (request.uri.host.endsWith("steampowered.com")) return answerOfSteam(request)
         requests += "${request.method} ${path.substringAfterLast('/')} ${request.bodyAsString}"
         failures.entries.find { it.key in path }?.let { return it.value }
         val body = when {
@@ -207,6 +215,51 @@ class StoreClaimerTest : IntegrationTest() {
         }
     }
 
+    private fun answerOfSteam(request: MockClientHttpRequest): Pair<HttpStatus, String> {
+        val path = request.uri.path
+        requests += "STEAM ${request.method} $path ${request.headers.getFirst("Cookie").orEmpty()}"
+        return HttpStatus.OK to when {
+            "BeginAuth" in path -> {
+                """{"response": {"client_id": "1", "request_id": "r", "challenge_url": "https://s.team/q/1/1"}}"""
+            }
+
+            "PollAuth" in path && !isConfirmed -> {
+                """{"response": {"new_client_id": "2", "new_challenge_url": "https://s.team/q/1/2"}}"""
+            }
+
+            "PollAuth" in path -> {
+                val content = """{"sub": "765", "exp": ${clock.now.plus(Duration.ofDays(200)).epochSecond}}"""
+                val token = "a.${Base64.getUrlEncoder().withoutPadding().encodeToString(content.toByteArray())}.secret"
+                """{"response": {"refresh_token": "$token", "account_name": "alice_steam"}}"""
+            }
+
+            "finalizelogin" in path -> {
+                """{"transfer_info": [{"url": "https://store.steampowered.com/login/settoken",
+                "params": {"nonce": "n", "auth": "a"}}]}"""
+            }
+
+            "results" in path -> {
+                json.writeValueAsString(
+                    mapOf("results_html" to """<a data-ds-appid="1" data-discount="100"></a>"""),
+                )
+            }
+
+            "appdetails" in path -> {
+                """{"1": {"data": {"name": "Comet Cats", "type": "game", "price_overview": {"discount_percent": 100},
+                "package_groups": [{"subs": [{"packageid": 11, "is_free_license": true,
+                "price_in_cents_with_discount": 0}]}]}}}"""
+            }
+
+            "addfreelicense" in path -> {
+                "{}".also { steamLibrary = "11" }
+            }
+
+            else -> {
+                """{"rgOwnedPackages": [$steamLibrary], "rgOwnedApps": []}"""
+            }
+        }
+    }
+
     private fun logInToGog() {
         service.startLogin(bot.id, user.toCurrentUser(), "gog")
         service.finishLogin(
@@ -244,13 +297,16 @@ class StoreClaimerTest : IntegrationTest() {
             val (status, body) = answer(request as MockClientHttpRequest)
             MockClientHttpResponse(body.toByteArray(), status).apply {
                 headers.contentType = MediaType.APPLICATION_JSON
+                headers.add("x-eresult", steamResult)
+                if ("settoken" in request.uri.path) headers.add("Set-Cookie", "steamLoginSecure=secret-cookie; Path=/")
                 nonce?.takeIf { status.isError }?.let { headers.add("DPoP-Nonce", it) }
             }
         }
         val events = ApplicationEventPublisher { (it as? UserNotification)?.let { sent -> news += sent.notification } }
         epic = EpicStore(EpicOffers(clock, builder.clone()), EpicClient(json, clock, builder.clone()), json)
         gog = GogStore(GogClient(builder.clone()), json, clock)
-        val stores = listOf(epic, gog)
+        steam = SteamStore(SteamOffers(clock, builder.clone()), SteamStoreClient(json, builder.clone()), json, clock)
+        val stores = listOf(epic, gog, steam)
         claimer =
             StoreClaimer(stores, accounts, cipher, instances, updates, events, applicationTaskExecutor, clock)
         service = StoreServiceImpl(
@@ -486,10 +542,49 @@ class StoreClaimerTest : IntegrationTest() {
         post("$path/epic/login", createUser("root", UserRole.ADMIN)).andExpect { status { isForbidden() } }
         post("$path/epic/login", createUser("eve")).andExpect { status { isNotFound() } }
         post("$path/epic/login", null).andExpect { status { isUnauthorized() } }
-        post("$path/steam/login", user).andExpect { status { isNotFound() } }
+        post("$path/prime/login", user).andExpect { status { isNotFound() } }
         bot.stores = listOf(GameStore.STEAM)
         instances.save(bot)
         post("$path/epic/login", user).andExpect { status { isBadRequest() } }
+    }
+
+    @Test
+    fun `claims at Steam after a login with the app`() {
+        isConfirmed = false
+        val login = service.startLogin(bot.id, user.toCurrentUser(), "steam")
+        assertEquals("https://s.team/q/1/1" to null, login.url to login.redirect)
+        // Steam replaces the code while it waits.
+        val waiting = service.checkLogin(bot.id, user.toCurrentUser(), "steam")
+        assertEquals(StoreLoginState(connected = false, "https://s.team/q/1/2"), waiting)
+        isConfirmed = true
+        clock.now += Duration.ofSeconds(5)
+        assertTrue(service.checkLogin(bot.id, user.toCurrentUser(), "steam").connected)
+        claimer.check(steam, bot)
+        assertEquals(GameState.CLAIMED, accounts.findClaims(bot.id, GameStore.STEAM).single().state)
+        assertEquals(listOf<Notification>(GamesClaimed(listOf("Comet Cats"))), news)
+        assertEquals("alice_steam", account(GameStore.STEAM)?.displayName)
+        val stored = jdbc.sql("SELECT * FROM bot_accounts").query().listOfRows().toString()
+        assertFalse("secret" in stored)
+        claimer.check(steam, bot)
+        assertEquals(1, count("addfreelicense"))
+        assertTrue(
+            requests.filter {
+                "addfreelicense" in it
+            }.all { "steamLoginSecure=secret-cookie; sessionid=" in it },
+        )
+        // The login does not last for ever.
+        clock.now += Duration.ofDays(201)
+        claimer.check(steam, bot)
+        assertNull(account(GameStore.STEAM)?.session)
+        assertEquals(StoreLoginNeeded("Steam"), news.last())
+    }
+
+    @Test
+    fun `notices that a login with the Steam app was declined`() {
+        service.startLogin(bot.id, user.toCurrentUser(), "steam")
+        steamResult = "9"
+        assertFailsWith<BadGatewayException> { service.checkLogin(bot.id, user.toCurrentUser(), "steam") }
+        assertFailsWith<ConflictException> { service.checkLogin(bot.id, user.toCurrentUser(), "steam") }
     }
 
     @Test

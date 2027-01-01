@@ -20,6 +20,7 @@ class InstanceMapper(
     private val idleBots: IdleBots,
     private val missingStreamers: MissingStreamers,
     private val settings: SettingsService,
+    private val wakeTimes: WakeTimes,
 ) {
     fun toResponse(instance: Instance): InstanceResponse {
         val isRunning = instance.status == InstanceStatus.RUNNING
@@ -32,7 +33,7 @@ class InstanceMapper(
             status = instance.status,
             lastError = instance.lastError,
             crashing = isRunning && instance.id in crashingBots,
-            idleSince = idleBots[instance],
+            idleSince = idleBots[instance].takeIf { isRunning },
             hasWebUi = isRunning && bots.find(instance.type)?.webUi != null,
             twitchUsername = instance.twitchUsername,
             unknownUsername = instance.twitchUsername?.let { it in missingStreamers } == true,
@@ -51,7 +52,8 @@ class InstanceMapper(
             dropsOrder = instance.dropsOrder.takeIf { instance.type == BotType.KICK_DROPS },
             kickSettings = instance.kickSettings,
             dropsOnly = instance.dropsOnly.takeIf { instance.type == BotType.KICK_DROPS },
-            waitsForDrops = instance.status == InstanceStatus.STOPPED && instance.waitsForDrops,
+            waitsForDrops = instance.isAsleep,
+            wakesAt = if (instance.isAsleep) wakeTimes[instance] else null,
             retryAt = instance.retryAt.takeIf { instance.status == InstanceStatus.STOPPED },
             pointsSettings = instance.pointsSettings,
             claimSettings = instance.claimSettings,

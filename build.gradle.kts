@@ -9,7 +9,7 @@ plugins {
 }
 
 group = "io.github.cptobvs"
-version = "1.8.0"
+version = "1.9.0"
 
 kotlin {
     jvmToolchain(25)
@@ -71,4 +71,6 @@ tasks.bootJar {
 
 tasks.withType<Test> {
     useJUnitPlatform()
+    // Each has its own database, which needs some memory.
+    maxParallelForks = (Runtime.getRuntime().availableProcessors() / 2).coerceIn(1, 4)
 }

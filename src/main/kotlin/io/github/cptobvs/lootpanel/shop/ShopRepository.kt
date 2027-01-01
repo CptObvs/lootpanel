@@ -66,6 +66,11 @@ class ShopRepository(private val jdbc: JdbcClient) {
         jdbc.sql("SELECT content FROM shop_items WHERE reward_id = ?").param(rewardId)
             .query { row, _ -> row.getString("content") }.list()
 
+    /** Never replaces what somebody has chosen. */
+    fun link(id: String, url: String) {
+        jdbc.sql("UPDATE shop_rewards SET url = ? WHERE id = ? AND url IS NULL").params(url, id).update()
+    }
+
     fun approve(id: String): Boolean =
         jdbc.sql("UPDATE shop_rewards SET approved = true WHERE id = ?").param(id).update() > 0
 
@@ -86,8 +91,8 @@ class ShopRepository(private val jdbc: JdbcClient) {
     fun addPurchase(purchase: StoredPurchase) {
         jdbc.sql(
             """
-            INSERT INTO shop_purchases (id, user_id, seller_id, title, content, price, refunded, bought_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO shop_purchases (id, user_id, seller_id, title, content, price, url, refunded, bought_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
         ).params(
             listOf(
@@ -97,6 +102,7 @@ class ShopRepository(private val jdbc: JdbcClient) {
                 purchase.title,
                 purchase.content,
                 purchase.price,
+                purchase.url,
                 purchase.refunded,
                 purchase.boughtAt.atOffset(ZoneOffset.UTC),
             ),
@@ -169,6 +175,7 @@ class ShopRepository(private val jdbc: JdbcClient) {
         title = row.getString("title"),
         content = row.getString("content"),
         price = row.getLong("price"),
+        url = row.getString("url"),
         refunded = row.getBoolean("refunded"),
         boughtAt = row.getObject("bought_at", OffsetDateTime::class.java).toInstant(),
     )

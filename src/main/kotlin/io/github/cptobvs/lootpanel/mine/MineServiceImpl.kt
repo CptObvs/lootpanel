@@ -199,9 +199,10 @@ class MineServiceImpl(
             stars = Mine.freeStars(state),
             starsEarned = state.stars,
             starsNow = Mine.starsNow(state),
-            exitDepth = Mine.EXIT_DEPTH,
+            exitDepth = Mine.exitDepth(state),
+            crew = MineHelper.entries.sumOf { Mine.crew(state, it) },
             starsToNextCoin = Mine.starsToNextCoin(state.stars),
-            coinsAfterMove = Mine.coinsPerHour(state.copy(stars = state.stars + Mine.starsNow(state))),
+            coinsAfterMove = Mine.coinsPerHour(Mine.moveOn(state)),
             steam = MineSteam(
                 hits = state.steam,
                 most = Mine.steamHits(state),
@@ -223,6 +224,8 @@ class MineServiceImpl(
             stats = state.stats,
             factors = MineFactors(
                 stars = Mine.starFactor(state),
+                mines = Mine.mineFactor(state),
+                nextMine = Mine.mineFactor(Mine.moveOn(state)),
                 bots = Mine.botFactor(state, bots),
                 training = Mine.trainingFactor(state),
             ),

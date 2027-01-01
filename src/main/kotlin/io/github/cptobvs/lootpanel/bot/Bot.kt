@@ -21,6 +21,9 @@ interface Bot {
     /** Port that the panel talks to: the web UI or, for bots without one, their API. */
     val port: Int? get() = webUi?.containerPort
 
+    /** Whether there is something to do that LootPanel does not do itself. */
+    fun needsContainer(instance: Instance): Boolean = true
+
     /** Describe the container of the bot and the files that it needs. */
     fun prepare(instance: Instance): ContainerSpec
 }

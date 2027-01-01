@@ -25,11 +25,15 @@ Without a connection, users SHALL be able to go on digging. Hits and helpers SHA
 - **THEN** the server counts the hits of the last hour
 
 ### Requirement: Move on
-Behind the second boss, users SHALL be able to start over in a new mine for stars, which buy lasting improvements. They SHALL see before how many stars and coins an hour it brings.
+From a certain depth, users SHALL be able to move on to a new mine for stars. Every new mine SHALL make hand and helpers stronger for good, and its exit is deeper than the last one. Users SHALL see before what they get and what stays behind.
 
 #### Scenario: A new mine
 - **WHEN** a user confirms to move on
-- **THEN** gold, tools and helpers are gone, and stars and improvements stay
+- **THEN** gold and most helpers are gone, and the tool, some helpers, stars and skills stay
+
+#### Scenario: The way back
+- **WHEN** a user digs in the new mine
+- **THEN** they reach the old depth in a fraction of the time
 
 ### Requirement: Skill tree
 Stars SHALL buy skills in five branches, each of which opens the next one. Skills SHALL stay in every later mine.

@@ -96,7 +96,7 @@ class InstanceTest : IntegrationTest() {
     private fun dataFile(bot: Instance, name: String) =
         properties.instancesDir.resolve(bot.id).resolve("data").createDirectories().resolve(name)
 
-    private fun createGamesBot() = createBot("""{"miner_type": "GamesClaimer", "stores": ["gog", "gog", "steam"]}""")
+    private fun createGamesBot() = createBot("""{"miner_type": "GamesClaimer", "stores": ["gog", "gog", "prime"]}""")
 
     private fun start(bot: Instance): Instance {
         post("/instances/${bot.id}/start", user).andExpect {
@@ -205,14 +205,13 @@ class InstanceTest : IntegrationTest() {
     fun `passes the settings to the games bot`() {
         enableDiscord()
         val bot = start(createGamesBot())
-        assertEquals(listOf(GameStore.GOG, GameStore.STEAM), bot.stores)
+        assertEquals(listOf(GameStore.GOG, GameStore.PRIME), bot.stores)
 
         fun environment() = docker.specs.getValue(bot.containerName).environment
         val expected = mapOf(
             // LootPanel claims at GOG itself, although nobody has logged in there yet.
-            "STORES" to "steam",
-            "SCHEDULER_HOURS" to "0",
-            "SCHEDULER_FIXED_TIMES" to "19:30",
+            "STORES" to "prime",
+            "SCHEDULER_HOURS" to "24",
             "RUN_ON_STARTUP" to "true",
             "STEAM_CLAIM_DLC" to "false",
             "STEAM_SEARCH" to "true",
@@ -229,22 +228,13 @@ class InstanceTest : IntegrationTest() {
             jsonPath("$.restart_required") { value(true) }
         }
         post("/instances/${bot.id}/restart", user)
-        eventually { assertEquals("18:05", environment()["SCHEDULER_FIXED_TIMES"]) }
+        eventually { assertEquals("300", environment()["VNC_LOGIN_TIMEOUT"]) }
         val changed = mapOf(
-            "SCHEDULER_HOURS" to "0",
-            "RUN_ON_STARTUP" to "false",
-            "SCHEDULER_TIMEZONE" to "Europe/Berlin",
             "STEAM_CLAIM_DLC" to "true",
             "STEAM_SEARCH" to "false",
             "MS_CLAIM_DLC" to "false",
-            "VNC_LOGIN_TIMEOUT" to "300",
         )
         assertEquals(changed, environment().filterKeys { it in changed })
-
-        patch("/instances/${bot.id}", user, """{"claim_settings": {"search_on_start": true}}""")
-        post("/instances/${bot.id}/restart", user)
-        eventually { assertEquals("true", environment()["RUN_ON_STARTUP"]) }
-        assertEquals("12", environment()["SCHEDULER_HOURS"])
     }
 
     @Test
@@ -676,12 +666,12 @@ class InstanceTest : IntegrationTest() {
     fun `leaves the stores to LootPanel where it claims itself`() {
         fun connect(bot: Instance, store: GameStore) =
             accounts.save(StoreAccount(bot.id, store, "account $store", "Alice", "DE", null, Instant.now()))
-        val bot = createBot("""{"miner_type": "GamesClaimer", "stores": ["epic", "gog", "steam"]}""")
+        val bot = createBot("""{"miner_type": "GamesClaimer", "stores": ["epic", "gog", "steam", "prime"]}""")
         connect(bot, GameStore.EPIC)
 
         fun spec() = docker.specs.getValue(bot.containerName)
         start(bot)
-        assertEquals("steam", spec().environment["STORES"])
+        assertEquals("prime", spec().environment["STORES"])
         assertEquals(emptyList(), spec().command)
         get("/instances/${bot.id}", user).andExpect {
             jsonPath("$.store_logins[0].state") { value("missed") }
@@ -696,22 +686,17 @@ class InstanceTest : IntegrationTest() {
         patch("/instances/${bot.id}", user, """{"stores": ["epic"]}""").andExpect {
             jsonPath("$.restart_required") { value(true) }
         }
-        post("/instances/${bot.id}/stop", user)
-        eventually { assertEquals(InstanceStatus.STOPPED, reload(bot).status) }
-        start(bot)
-        assertEquals("sh", spec().command.first())
-        assertEquals("", spec().environment["STORES"])
     }
 
     @Test
     fun `tells which store waits for a login`() {
         val created =
-            createBot("""{"miner_type": "GamesClaimer", "stores": ["gog", "prime", "microsoft", "steam"]}""")
+            createBot("""{"miner_type": "GamesClaimer", "stores": ["gog", "prime", "microsoft", "ubisoft"]}""")
         // Otherwise the bot leaves GOG to LootPanel.
         val bot = start(instances.save(created.apply { signedInStores = listOf(GameStore.GOG) }))
-        assertEquals("gog,prime,microsoft,steam", docker.specs.getValue(bot.containerName).environment["STORES"])
+        assertEquals("gog,prime,microsoft,ubisoft", docker.specs.getValue(bot.containerName).environment["STORES"])
         val run = listOf(
-            "INFO     Starting claiming run… GOG, Prime Gaming, Microsoft, Steam",
+            "INFO     Starting claiming run… GOG, Prime Gaming, Microsoft, Ubisoft",
             "INFO     [GOG] \uD83D\uDD13 Signed in as: m***",
             "INFO     [GOG] No free games found to claim.",
             "INFO     [Prime] Open http://localhost:7080/ to finish manually (waiting 1800s).",
@@ -744,7 +729,7 @@ class InstanceTest : IntegrationTest() {
         val onlyKept = "INFO     Waiting for you in noVNC until 14:45 UTC: once you connect, …"
         val kept = captcha + keeps("Don't") + keeps("Game") + "INFO     [GOG] GOG claimer finished."
         shows("gog captcha", output = kept)
-        val others = arrayOf("prime not_needed", "microsoft not_needed", "steam not_needed")
+        val others = arrayOf("prime not_needed", "microsoft not_needed", "ubisoft not_needed")
         shows("gog captcha", *others, output = kept + onlyKept)
         val oneLeft =
             kept + onlyKept + "INFO     Nobody came for 'Don't' in noVNC, it waits for the next run." + onlyKept
@@ -764,10 +749,10 @@ class InstanceTest : IntegrationTest() {
             "ERROR    [Prime] Aborting Prime Gaming flow due to login failure.",
             "INFO     [Microsoft] Open http://localhost:7080/ to finish manually (waiting 1800s).",
             "INFO     [Microsoft] Signed in as: unknown",
-            "INFO     [Steam] No free games found in the Steam store.",
+            "INFO     [Ubisoft] No free games found in the Steam store.",
             "INFO     Claiming run complete.",
         )
-        shows("gog signed_in", "prime missed", "microsoft signed_in", "steam not_needed", output = finished)
+        shows("gog signed_in", "prime missed", "microsoft signed_in", "ubisoft not_needed", output = finished)
         shows("gog signed_in", "microsoft signed_in", output = finished + run.first())
 
         post("/instances/${bot.id}/stop", user)

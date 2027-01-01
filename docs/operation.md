@@ -79,7 +79,7 @@ LootPanel guides users through each bot. These are the points people ask about.
 
 ### Games Claimer
 
-LootPanel claims at Epic and GOG itself, every 15 minutes while the bot is on. Prime Gaming and Steam are done by the browser of the bot, once a day at 18:00 unless its owner changes that.
+LootPanel claims at Epic, GOG and Steam itself, every 15 minutes while the bot is on. Prime Gaming is done by the browser of the bot, once a day at 18:00 unless its owner changes that. Its container only exists for that time.
 
 - **While a login is open, the bot claims nothing.** After 30 minutes it goes on without that store.
 - **Tick “Remember me” in the store,** otherwise a login can end soon. Use the window of the right store, because each one has its own profile.
@@ -87,14 +87,14 @@ LootPanel claims at Epic and GOG itself, every 15 minutes while the bot is on. P
 - **Epic** may call LootPanel “Fortnite” when you confirm the login. That is right. **Never confirm a link that somebody sent you:** the games would go to their bot.
 - **GOG** shows an empty page after the login. Its address goes into the field in LootPanel. Whoever claims there agrees to advertising by email, which can be turned off in the GOG account.
 - **The stores do not provide for this.** A ban is unlikely but possible.
-- **LootPanel never buys anything.** It checks the price right before claiming at Epic, and only takes the giveaway of the start page at GOG.
+- **LootPanel never buys anything.** It checks the price right before claiming at Epic, only takes the giveaway of the start page at GOG, and at Steam only what the store adds for free.
 - **Codes** stay in the list until they are marked as redeemed. LootPanel reminds once after three days, for Legacy Games after one.
 
 ### Kick
 
 - **The Kick app keeps loading after the scan?** Then log in with a token.
 - **Some drops need a linked game account.** Users link it once at Kick.
-- **The bot waits while there are no drops** for its games. LootPanel looks every ten minutes.
+- **The bot sleeps while there are no drops** for its games. LootPanel looks every ten minutes.
 
 ### Steam cards
 
@@ -111,5 +111,5 @@ LootPanel claims at Epic and GOG itself, every 15 minutes while the bot is on. P
 Coins only exist in LootPanel. They cannot be bought or paid out. The casino shows what brings them.
 
 - **Keys that users type in** need your approval in “Admin → Shop”. Codes that a Games Claimer has collected do not.
-- **Search for the game when you type in a key.** Then the shop links its page at Steam or GOG.
+- **Search for the game when you type in a key.** Then the shop links its page at Steam or GOG. Without a choice, it links a game with exactly the same name by itself.
 - LootPanel cannot check whether a key works. If one does not, refund the purchase there.

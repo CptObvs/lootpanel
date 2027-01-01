@@ -3,7 +3,7 @@ package io.github.cptobvs.lootpanel.bot
 import io.github.cptobvs.lootpanel.config.AppProperties
 import io.github.cptobvs.lootpanel.instance.ClaimSettings
 import io.github.cptobvs.lootpanel.instance.Instance
-import io.github.cptobvs.lootpanel.settings.SettingsService
+import io.github.cptobvs.lootpanel.instance.WakeTimes
 import io.github.cptobvs.lootpanel.store.BrowserStores
 import org.springframework.stereotype.Component
 import java.time.Duration
@@ -15,7 +15,7 @@ import java.time.Duration
 @Component
 class GamesBot(
     properties: AppProperties,
-    private val panelSettings: SettingsService,
+    private val wakeTimes: WakeTimes,
     private val browserStores: BrowserStores,
 ) : BrowserBot(properties.bots) {
     override val type = BotType.GAMES
@@ -27,9 +27,9 @@ class GamesBot(
     override fun environment(instance: Instance) = buildMap {
         val wanted = instance.claimSettings ?: ClaimSettings()
         put("STORES", browserStores[instance].joinToString(",", transform = GameStore::value))
-        putAll(schedule(wanted))
-        // Each visit of a store can lead to a captcha.
-        put("RUN_ON_STARTUP", (wanted.searchOnStart || instance.mustSearchOnStart).toString())
+        put("RUN_ON_STARTUP", "true")
+        // LootPanel stops the bot after each run. Only in case it does not notice the end, the bot goes on itself.
+        put("SCHEDULER_HOURS", wakeTimes.searchHours(wanted).toString())
         put("STEAM_CLAIM_DLC", wanted.steamDlcs.toString())
         put("STEAM_SEARCH", wanted.steamSearch.toString())
         put("MS_CLAIM_DLC", wanted.microsoftDlcs.toString())
@@ -38,39 +38,18 @@ class GamesBot(
         listOf("LOGIN_REQUEST", "ERRORS", "UPDATES", "SUMMARY").forEach { put("NOTIFY_$it", "false") }
     }
 
-    /**
-     * Instead of the bot, only its browser with the login page of a store. The bot finds the login there later.
-     * Nothing at all while LootPanel claims at every store itself.
-     */
+    override fun needsContainer(instance: Instance) =
+        instance.loginStore != null || browserStores[instance].isNotEmpty()
+
+    /** Instead of the bot, only its browser with the login page of a store. The bot finds the login there later. */
     override fun command(instance: Instance): List<String> {
-        val store = instance.loginStore
-            ?: return if (browserStores[instance].isEmpty()) listOf("sh", "-c", DO_NOTHING) else emptyList()
+        val store = instance.loginStore ?: return emptyList()
         val profile = "$dataPath/browser/${store.browserProfile}"
         return listOf("sh", "-c", OPEN_BROWSER, "browser", "$profile/Default/Cookies") +
             BROWSER_OPTIONS + "--user-data-dir=$profile" + store.loginUrl
     }
 
-    private fun schedule(wanted: ClaimSettings): Map<String, String> {
-        val dailyAt = wanted.dailyAt
-        if (dailyAt == null) {
-            val hours = maxOf(panelSettings.get().gamesIntervalHours, wanted.intervalHours ?: 0)
-            return mapOf("SCHEDULER_HOURS" to hours.toString())
-        }
-        return mapOf(
-            "SCHEDULER_HOURS" to "0",
-            "SCHEDULER_FIXED_TIMES" to dailyAt.toString(),
-            "SCHEDULER_TIMEZONE" to settings.timezone.id,
-        )
-    }
-
     private companion object {
-        // shortcut: an idle container keeps starting and stopping the same for all bots, do without once its memory matters
-        val DO_NOTHING = """
-            echo "LootPanel claims at the stores of this bot itself, so its browser stays closed."
-            trap 'exit 0' TERM
-            while :; do sleep 3600 & wait; done
-        """.trimIndent()
-
         /**
          * Chrome writes new cookies only every 30 seconds and loses the rest when it is stopped, and with them the
          * login. So it does not get the signal itself (setsid) but ends once the file has changed or the time is over.

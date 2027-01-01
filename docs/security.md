@@ -33,7 +33,7 @@
 | Chat messages, and open requests for access or a password | In the database, 30 days |
 | Logins of Twitch, Kick, Steam and the stores | In the folder of the bot. The one of Steam is encrypted. |
 | Kick tokens, Discord webhooks and keys in the shop | Readable in the database and its backups |
-| Logins of Epic and GOG | Encrypted in the database. “Disconnect” deletes them. |
+| Logins of Epic, GOG and Steam for free games | Encrypted in the database. “Disconnect” deletes them. |
 | Passwords for LootPanel | Only as hashes |
 | Passwords for Twitch, Kick, Steam and the stores | Never stored by LootPanel |
 | IP addresses of visitors | Only in memory, up to 1,000 |

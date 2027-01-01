@@ -54,9 +54,11 @@ openspec archive add-something      # when it is built, takes over the specs
 **New store for the Games Claimer:** a constant in `GameStore` with the name from `STORES` of the bot, the one from its output, the login page and the browser profile. `StoreLogins` reads from the output which store waits for a login. In the web app, `stores.ts`.
 
 **Claiming without a browser:** `BrowserStores` says which stores need the container, `StoreClaimer` does the others while the bot is on.
-- `EpicClient` and `GogClient` speak like the launchers, nothing of that is documented. If one fails, look at the answer first. Only status and reasons are logged, never contents.
+- `EpicClient` and `GogClient` speak like the launchers, `SteamStoreClient` like the website. Nothing of that is documented. If one fails, look at the answer first. Only status and reasons are logged, never contents.
 - Never bypass a captcha. The user gets the link instead.
 - A new store implements `OwnStore`, if it has a login for programs. Set `needsBrowser = false` in `GameStore` and `isDirect` in `stores.ts`.
+
+**Bots that sleep:** `SleepSchedule` decides for the Games Claimer and the drops bot, `KickSchedule` and `LiveSchedule` for the others, all through `PowerSaver`. `WakeTimes` knows when one looks again. `PerRun` keeps what a bot has told while it sleeps.
 
 **Gold Rush (`mine`):** prices and values are in `Mine`. The browser calculates between two answers and while offline (`mine-game.ts`), but the server has the last word. A skill is a line in `MinePerk`, a reward one in `MineReward`, plus name and image in the web app. The worlds are only there, in `mine-look.ts`.
 
@@ -136,7 +138,8 @@ Games Claimer:
 - [ ] Epic login by confirming, then a claimed game, login still valid after some hours
 - [ ] Games for phones and 100% discounts at Epic
 - [ ] GOG: does it accept the login of Galaxy when claiming? If not, the log says “GOG answers” or “GOG refuses”
-- [ ] Only Epic and GOG chosen: the container just waits
+- [ ] Steam login with the app, then a claimed game, login still valid after some days
+- [ ] Prime: does the login survive that the container only exists while it searches?
 
 Server and devices:
 
