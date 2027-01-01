@@ -488,7 +488,8 @@ class InstanceTest : IntegrationTest() {
         val bot = start(createDropsBot())
         docker.states.clear()
         monitor.check()
-        eventually { assertNotNull(reload(bot).retryAt) }
+        // The API only tells the time once the container is gone.
+        eventually { assertEquals(InstanceStatus.STOPPED, reload(bot).status) }
         get("/instances/${bot.id}", user).andExpect { jsonPath("$.retry_at") { isNotEmpty() } }
         post("/instances/${bot.id}/stop", user).andExpect { status { isAccepted() } }
         assertNull(reload(bot).retryAt)
