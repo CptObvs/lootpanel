@@ -12,7 +12,9 @@ How single changes were built is in the `design.md` files in [`openspec/changes/
 
 | What | Why |
 |---|---|
-| A round in the casino brings 2 XP, for 10 rounds a day, whatever was bet or won | Wish of the owner. Nobody climbs the leaderboard by betting more. |
+| Bets in the casino bring XP by their height, without a daily limit and whether they win or not | Wish of the owner. `Experience.ofCasino` takes the root of all bets of a day: 100 coins bring 20 XP, 10,000 bring 200. So playing always brings something, but the leaderboard does not belong to those who only bet. |
+| `casino_stakes` keeps the coins of each day, not the XP | The formula can change later, also for the past. |
+| The level is above the games and stays in sight | The reward has to be seen where it is earned, also on phones. |
 
 ### 1.11.0
 

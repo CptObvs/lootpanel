@@ -3,6 +3,7 @@ package io.github.cptobvs.lootpanel.game
 import io.github.cptobvs.lootpanel.coin.Coins
 import io.github.cptobvs.lootpanel.common.SlidingWindow
 import io.github.cptobvs.lootpanel.common.TooManyRequestsException
+import io.github.cptobvs.lootpanel.leaderboard.LeaderboardService
 import io.github.cptobvs.lootpanel.user.UserRepository
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.scheduling.annotation.Scheduled
@@ -16,6 +17,7 @@ class CasinoServiceImpl(
     private val casino: CasinoRepository,
     private val coins: Coins,
     private val users: UserRepository,
+    private val leaderboard: LeaderboardService,
     private val events: ApplicationEventPublisher,
     private val clock: Clock,
 ) : CasinoService {
@@ -23,6 +25,7 @@ class CasinoServiceImpl(
 
     override fun overview(userId: String) = CasinoResponse(
         coins = coins.balance(userId),
+        experience = leaderboard.experience(userId),
         changes = coins.changesSince(userId, coins.today().minusDays(SHOWN_DAYS - 1)),
         wins = casino.findWins(userId, clock.instant() - SHOWN_WINS, WINS),
     )

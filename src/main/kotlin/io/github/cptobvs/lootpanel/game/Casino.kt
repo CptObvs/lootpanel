@@ -3,6 +3,7 @@ package io.github.cptobvs.lootpanel.game
 import com.fasterxml.jackson.annotation.JsonValue
 import io.github.cptobvs.lootpanel.coin.CoinChange
 import io.github.cptobvs.lootpanel.common.NamedValue
+import io.github.cptobvs.lootpanel.leaderboard.UserExperience
 import io.github.cptobvs.lootpanel.user.Flair
 import io.github.cptobvs.lootpanel.user.NameColor
 
@@ -46,6 +47,7 @@ data class BigWin(
  */
 data class CasinoResponse(
     val coins: Long,
+    val experience: UserExperience,
     val changes: List<CoinChange>,
     val wins: List<BigWin>,
 )

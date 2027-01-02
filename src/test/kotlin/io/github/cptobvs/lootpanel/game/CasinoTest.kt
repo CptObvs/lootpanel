@@ -217,13 +217,20 @@ class CasinoTest : IntegrationTest() {
     }
 
     @Test
-    fun `gives experience for the first rounds of a day`() {
-        fun rewards() = jdbc.sql("SELECT SUM(xp) FROM game_rewards WHERE user_id = ?").param(alice.id)
-            .query(Long::class.java).single()
-        spin("""[{"field": "red", "amount": 1}]""").andExpect { status { isOk() } }
-        assertEquals(2, rewards())
-        repeat(11) { spin("""[{"field": "red", "amount": 1}]""") }
-        assertEquals(20, rewards())
+    fun `gives experience for what was bet, whether it has won or not`() {
+        rich(alice)
+
+        fun expect(xp: Int, staked: Int) = get("/casino", alice).andExpect {
+            jsonPath("$.experience.staked_today") { value(staked) }
+            jsonPath("$.experience.xp") { value(xp) }
+        }
+        expect(xp = 0, staked = 0)
+        spin("""[{"field": "red", "amount": 60}, {"field": "black", "amount": 40}]""")
+        expect(xp = 20, staked = 100).andExpect { jsonPath("$.experience.level.number") { value(1) } }
+        // Without a limit, but the next coins bring less.
+        spin("""[{"field": "red", "amount": 2400}]""")
+        expect(xp = 100, staked = 2_500).andExpect { jsonPath("$.experience.level.number") { value(2) } }
+        get("/leaderboard", alice).andExpect { jsonPath("$[0].total.xp_parts.casino") { value(100) } }
     }
 
     @Test

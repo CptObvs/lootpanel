@@ -2,6 +2,7 @@ package io.github.cptobvs.lootpanel.leaderboard
 
 import io.github.cptobvs.lootpanel.results.DailyPoints
 import java.time.LocalDate
+import kotlin.math.sqrt
 
 /**
  * What the loot is worth. Only a part of each day counts, because otherwise whoever adds the most streamers wins, and
@@ -19,8 +20,9 @@ object Experience {
     private const val POINTS_FOR_ONE = 100
     private const val POINTS_XP_PER_DAY = 30L
 
-    /** For being there and the casino, and once for games that are gone. */
+    /** For being there, and once for games that are gone. */
     private const val PLAYED_XP_PER_DAY = 40
+    private const val CASINO_FACTOR = 2
 
     /** @param gameDays null for games of which only the bot knows the day */
     fun of(
@@ -45,6 +47,12 @@ object Experience {
             visiting = chests.sumOf(OpenedChest::xp) + playing,
         )
     }
+
+    /**
+     * For all bets of a day together: 20 for 100 coins, 200 for 10,000. There is no limit, but more and more coins are
+     * needed for each point. Many small bets bring as much as a big one.
+     */
+    fun ofCasino(stake: Long): Int = (CASINO_FACTOR * sqrt(stake.toDouble())).toInt()
 
     private fun countPerDay(days: List<LocalDate>, most: Int) =
         days.groupingBy { it }.eachCount().values.sumOf { minOf(it, most) }

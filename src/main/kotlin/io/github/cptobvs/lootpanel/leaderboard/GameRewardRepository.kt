@@ -8,9 +8,6 @@ data class GameReward(val day: LocalDate, val source: String, val xp: Int) {
     companion object {
         /** Followed by the time, see [LeaderboardService.visit]. */
         const val VISIT = "visit-"
-
-        /** Followed by the number of the round on that day. */
-        const val CASINO = "casino-"
     }
 }
 

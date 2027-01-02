@@ -38,6 +38,7 @@ class LeaderboardServiceImpl(
     private val gameRewards: GameRewardRepository,
     private val mines: MineRepository,
     private val coins: Coins,
+    private val casinoStakes: CasinoStakeRepository,
     private val properties: AppProperties,
     private val clock: Clock,
 ) : LeaderboardService {
@@ -46,17 +47,44 @@ class LeaderboardServiceImpl(
 
     override fun entries(userId: String): List<LeaderboardEntry> {
         val hidden = users.findHiddenIds() - userId
-        // The balances change all the time, the rest is a few minutes old.
+        // Balances and bets change all the time, the rest is a few minutes old.
         val balances = coins.balances()
-        return all().filter { it.userId !in hidden }.map { it.copy(coins = balances[it.userId] ?: 0) }
+        val stakes = casinoStakes.findAll().groupBy(CasinoStake::userId)
+        return all().filter { it.userId !in hidden }
+            .map { withCasino(it, stakes[it.userId].orEmpty()).copy(coins = balances[it.userId] ?: 0) }
+            .filter { it.total != NOTHING }
     }
+
+    override fun experience(userId: String): UserExperience {
+        val today = dayOf(clock.instant())
+        val stakes = casinoStakes.findAll().filter { it.userId == userId }
+        val entry = all().find { it.userId == userId }?.let { withCasino(it, stakes) }
+        return UserExperience(
+            xp = entry?.total?.xp ?: 0,
+            level = entry?.level ?: Experience.level(0),
+            stakedToday = stakes.find { it.day == today }?.stake ?: 0,
+        )
+    }
+
+    private fun withCasino(entry: LeaderboardEntry, stakes: List<CasinoStake>): LeaderboardEntry {
+        val firstDay = firstDay(clock.instant())
+        val total = entry.total.withCasino(stakes.sumOf { Experience.ofCasino(it.stake) })
+        val recent = stakes.filter { it.day >= firstDay }.sumOf { Experience.ofCasino(it.stake) }
+        return entry.copy(
+            total = total,
+            lastThirtyDays = entry.lastThirtyDays.withCasino(recent),
+            level = Experience.level(total.xp),
+        )
+    }
+
+    private fun firstDay(now: Instant) = dayOf(now).minusDays(PERIOD.toDays() - 1)
 
     @Transactional
     override fun show(userId: String, visible: Boolean) {
         users.findLockedById(userId)!!.onLeaderboard = visible
     }
 
-    /** Reads the files of all bots, so not for every visitor again. */
+    /** Everybody, without the casino. Reads the files of all bots, so not for every visitor again. */
     @Synchronized
     private fun all(): List<LeaderboardEntry> {
         val now = clock.instant()
@@ -65,7 +93,6 @@ class LeaderboardServiceImpl(
             val points = pointsHistory.dailyByUser()
             known = users.findAllByOrderByCreatedAt().filterNot(User::blocked)
                 .map { user -> entry(user, bots[user.id].orEmpty(), points[user.id].orEmpty(), now) }
-                .filter { it.total != NOTHING }
             knownUntil = now + KEEP
         }
         return known
@@ -75,22 +102,12 @@ class LeaderboardServiceImpl(
     override fun visit(userId: String) {
         val now = clock.instant()
         val today = dayOf(now)
-        val visits = countToday(userId, today, GameReward.VISIT)
+        val visits = gameRewards.findAll(userId).count { it.day == today && it.source.startsWith(GameReward.VISIT) }
         if (visits >= VISITS_PER_DAY) return
         // Several tabs and reloads share the same few minutes. No coins, and the leaderboard may lag behind.
         val slot = now.epochSecond / VISIT_EVERY.toSeconds()
         gameRewards.add(userId, today, GameReward.VISIT + slot, VISIT_XP)
     }
-
-    @Transactional
-    override fun playRound(userId: String) {
-        val today = dayOf(clock.instant())
-        val rounds = countToday(userId, today, GameReward.CASINO)
-        if (rounds < ROUNDS_PER_DAY) gameRewards.add(userId, today, GameReward.CASINO + rounds, ROUND_XP)
-    }
-
-    private fun countToday(userId: String, today: LocalDate, source: String) =
-        gameRewards.findAll(userId).count { it.day == today && it.source.startsWith(source) }
 
     @TransactionalEventListener
     fun onChanged(event: LootChanged) = forget()
@@ -110,7 +127,7 @@ class LeaderboardServiceImpl(
         val drops = bots.flatMap(::drops).distinctBy { it.dropId ?: it }
         val opened = chests.findAll(user.id)
         val played = gameRewards.findAll(user.id)
-        val firstDay = dayOf(now).minusDays(PERIOD.toDays() - 1)
+        val firstDay = firstDay(now)
         val total = loot(games, drops, points, opened, played)
         return LeaderboardEntry(
             userId = user.id,
@@ -171,7 +188,5 @@ class LeaderboardServiceImpl(
         val VISIT_EVERY: Duration = Duration.ofMinutes(5)
         const val VISITS_PER_DAY = 10
         const val VISIT_XP = 2
-        const val ROUNDS_PER_DAY = 10
-        const val ROUND_XP = 2
     }
 }

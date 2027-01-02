@@ -5,18 +5,26 @@ import io.github.cptobvs.lootpanel.user.NameColor
 import io.github.cptobvs.lootpanel.user.UserBadge
 
 /** Where experience comes from. [visiting] is for the daily chests and for being there. */
-data class XpParts(val games: Int, val drops: Int, val points: Int, val visiting: Int) {
-    fun sum() = games + drops + points + visiting
+data class XpParts(val games: Int, val drops: Int, val points: Int, val visiting: Int, val casino: Int = 0) {
+    fun sum() = games + drops + points + visiting + casino
 }
 
 /**
  * @property points how much the channel points of all streamers have grown
  * @property xp what all of it and the daily chests are worth, see [Experience]
  */
-data class Loot(val games: Int, val drops: Int, val points: Long, val xp: Int, val xpParts: XpParts)
+data class Loot(val games: Int, val drops: Int, val points: Long, val xp: Int, val xpParts: XpParts) {
+    fun withCasino(casino: Int): Loot {
+        val parts = xpParts.copy(casino = casino)
+        return copy(xp = parts.sum(), xpParts = parts)
+    }
+}
 
 /** @property endsAt experience that the next level starts with */
 data class Level(val number: Int, val startsAt: Int, val endsAt: Int)
+
+/** @property stakedToday coins bet in the casino today, see [Experience.ofCasino] */
+data class UserExperience(val xp: Int, val level: Level, val stakedToday: Long)
 
 /**
  * @property stores how many stores the games are from
