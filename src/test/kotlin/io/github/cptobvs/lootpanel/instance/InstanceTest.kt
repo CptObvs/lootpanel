@@ -11,7 +11,10 @@ import io.github.cptobvs.lootpanel.docker.ContainerPhase
 import io.github.cptobvs.lootpanel.docker.ContainerState
 import io.github.cptobvs.lootpanel.docker.LocalImage
 import io.github.cptobvs.lootpanel.eventually
+import io.github.cptobvs.lootpanel.results.ClaimedDropRepository
 import io.github.cptobvs.lootpanel.results.CodeReminder
+import io.github.cptobvs.lootpanel.results.DropRecorder
+import io.github.cptobvs.lootpanel.results.DropsReader
 import io.github.cptobvs.lootpanel.settings.SettingsService
 import io.github.cptobvs.lootpanel.store.StoreAccount
 import io.github.cptobvs.lootpanel.store.StoreRepository
@@ -67,6 +70,12 @@ class InstanceTest : IntegrationTest() {
     @Autowired private lateinit var lifecycle: InstanceLifecycle
 
     @Autowired private lateinit var botsCheck: BotsCheck
+
+    @Autowired private lateinit var dropsReader: DropsReader
+
+    @Autowired private lateinit var claimedDrops: ClaimedDropRepository
+
+    @Autowired private lateinit var recorder: DropRecorder
 
     private lateinit var user: User
 
@@ -338,7 +347,7 @@ class InstanceTest : IntegrationTest() {
         enableDiscord()
         val bot = start(createPointsBot())
 
-        fun entry(reward: String, time: Instant) = """{"id": "1", "claimed_at": "$time", "drop_name": "Day 1",
+        fun entry(reward: String, time: Instant) = """{"id": "1#2#$time", "claimed_at": "$time", "drop_name": "Day 1",
             "benefits": ["$reward"], "campaign": "Cup", "game": "Rust"}"""
         val old = entry("Hat", Instant.now() - Duration.ofDays(2))
         val new = entry("Skin", Instant.now())
@@ -359,6 +368,36 @@ class InstanceTest : IntegrationTest() {
         assertContains(discord.messages.single(), "New drops: Skin")
         val games = createGamesBot()
         get("/instances/${games.id}/drops", user).andExpect { status { isBadRequest() } }
+    }
+
+    @Test
+    fun `counts a drop once that two bots with the same account tell`() {
+        enableDiscord()
+        val points = start(createPointsBot())
+        val drops = createDropsBot()
+        // Earlier in the last full hour, which is the one that is paid.
+        val time = Instant.now().truncatedTo(ChronoUnit.HOURS) - Duration.ofMinutes(5)
+
+        fun entry(id: String, at: Instant) = """{"id": "$id", "claimed_at": "$at", "drop_name": "Hat"}"""
+        // Two drops may have the same name.
+        val noted = listOf("7#c#a", "7#c#b").mapIndexed { index, id -> entry(id, time.plusMillis(index.toLong())) }
+        dataFile(points, "drops.json").writeText("""{"entries": $noted}""")
+        monitor.check()
+        eventually { assertEquals(1, discord.messages.size) }
+
+        val history = listOf(entry("a", time.plusSeconds(5)), entry("c", time.plusSeconds(6)))
+        dataFile(drops, "drop_history.json").writeText("""{"entries": $history}""")
+        post("/leaderboard/chest", user)
+        get("/leaderboard", user).andExpect { jsonPath("$[0].total.drops") { value(3) } }
+        get("/instances/${drops.id}/drops", user).andExpect {
+            jsonPath("$.length()") { value(2) }
+            jsonPath("$[0].drop_id") { doesNotExist() }
+        }
+        val claimed = dropsReader.read(drops.id)
+        assertEquals(listOf("c"), claimed.filterNot { claimedDrops.isRepeat(drops.id, it) }.map { it.dropId })
+        recorder.record(reload(drops), claimed)
+        eventually { assertEquals(2, discord.messages.size) }
+        assertEquals(1, discord.messages.last().split("Hat").size - 1)
     }
 
     @Test

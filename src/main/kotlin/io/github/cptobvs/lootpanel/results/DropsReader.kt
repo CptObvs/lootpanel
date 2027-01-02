@@ -1,5 +1,6 @@
 package io.github.cptobvs.lootpanel.results
 
+import com.fasterxml.jackson.annotation.JsonIgnore
 import io.github.cptobvs.lootpanel.bot.text
 import io.github.cptobvs.lootpanel.common.BadGatewayException
 import io.github.cptobvs.lootpanel.common.parseInstant
@@ -12,7 +13,14 @@ import tools.jackson.databind.JsonNode
 import tools.jackson.databind.json.JsonMapper
 import java.time.Instant
 
-data class ClaimedDrop(val game: String, val reward: String, val campaign: String, val claimedAt: Instant)
+/** @property dropId the same for everybody who gets this drop, null for Kick */
+data class ClaimedDrop(
+    val game: String,
+    val reward: String,
+    val campaign: String,
+    val claimedAt: Instant,
+    @get:JsonIgnore val dropId: String? = null,
+)
 
 /** Reads which drops TwitchDropsMiner has claimed. */
 @Component
@@ -43,6 +51,8 @@ private fun toDrop(entry: JsonNode): ClaimedDrop? {
         reward = clean(reward),
         campaign = clean(entry.text("campaign").orEmpty()),
         claimedAt = parseInstant(entry.text("claimed_at")) ?: return null,
+        // The points miners tell "user#campaign#drop", the drops miner only the last part.
+        dropId = entry.text("id")?.substringAfterLast('#')?.ifBlank { null }?.let(::clean),
     )
 }
 

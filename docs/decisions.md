@@ -8,6 +8,12 @@ How single changes were built is in the `design.md` files in [`openspec/changes/
 
 ## Built
 
+### Next version
+
+| What | Why |
+|---|---|
+| A drop counts once per user, by its id at Twitch | Two bots with the same account both tell it, seconds apart. Name and time are not enough, because different drops share them. With two accounts, the same drop also counts once, like games. |
+
 ### 1.10.0
 
 | What | Why |

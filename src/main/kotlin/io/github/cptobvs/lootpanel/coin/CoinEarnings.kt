@@ -11,6 +11,7 @@ import io.github.cptobvs.lootpanel.mine.MineService
 import io.github.cptobvs.lootpanel.notification.DropsClaimed
 import io.github.cptobvs.lootpanel.notification.GamesClaimed
 import io.github.cptobvs.lootpanel.notification.UserNotification
+import io.github.cptobvs.lootpanel.results.ClaimedDropRepository
 import io.github.cptobvs.lootpanel.results.DropsReader
 import org.springframework.context.event.EventListener
 import org.springframework.data.repository.findByIdOrNull
@@ -28,6 +29,7 @@ class CoinEarnings(
     private val kickLogins: KickLogins,
     private val dropsLogins: DropsLogins,
     private val drops: DropsReader,
+    private val claimedDrops: ClaimedDropRepository,
     private val coins: Coins,
     private val mine: MineService,
     private val clock: Clock,
@@ -58,7 +60,7 @@ class CoinEarnings(
         val end = clock.instant().truncatedTo(ChronoUnit.HOURS)
         val hour = end - Duration.ofHours(1)..<end
         return try {
-            drops.read(bot.id).count { it.claimedAt in hour }
+            drops.read(bot.id).count { it.claimedAt in hour && !claimedDrops.isRepeat(bot.id, it) }
         } catch (_: BadGatewayException) {
             0 // One bot must not hide the others.
         }

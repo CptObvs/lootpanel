@@ -96,3 +96,10 @@ Users SHALL see next to the chat who else has the panel open, and send them one 
 #### Scenario: A greeting
 - **WHEN** a user sends a picture to somebody who is online
 - **THEN** it appears there at once, on whatever page they are
+
+### Requirement: A drop counts once
+A Twitch drop that several bots of a user tell SHALL bring experience, coins and a message only once.
+
+#### Scenario: Two bots with the same account
+- **WHEN** a points bot and a drops bot of a user both tell the same drop
+- **THEN** it counts once, and both pages list it

@@ -21,7 +21,7 @@ class DropRecorder(
         val oldest = now - NEWS_AGE
         // The database does not know every time that a bot may claim.
         val news = claimed.filter { it.claimedAt > Instant.EPOCH && it.claimedAt < now + NEWS_AGE }
-            .filter { drops.add(instance.id, it) && it.claimedAt > oldest }
+            .filter { drops.add(instance.id, it) && it.claimedAt > oldest && !drops.isRepeat(instance.id, it) }
         if (news.isNotEmpty()) {
             val notification = DropsClaimed(news.map(ClaimedDrop::reward))
             events.publishEvent(UserNotification(instance.userId, notification, instance.id))

@@ -94,10 +94,10 @@ class LeaderboardServiceImpl(
 
     private fun entry(user: User, bots: List<Instance>, points: List<DailyPoints>, now: Instant): LeaderboardEntry {
         val start = now - PERIOD
-        // Two bots with the same account find the same games.
+        // Two bots with the same account find the same games and drops.
         val games = botGames.of(bots).filter { it.state == GameState.CLAIMED }
             .distinctBy { it.store to it.title }
-        val drops = bots.flatMap(::drops)
+        val drops = bots.flatMap(::drops).distinctBy { it.dropId ?: it }
         val opened = chests.findAll(user.id)
         val played = gameRewards.findAll(user.id)
         val firstDay = dayOf(now).minusDays(PERIOD.toDays() - 1)
