@@ -9,7 +9,7 @@ plugins {
 }
 
 group = "io.github.cptobvs"
-version = "1.11.0"
+version = "1.11.1"
 
 kotlin {
     jvmToolchain(25)
