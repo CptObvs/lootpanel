@@ -8,7 +8,7 @@ How single changes were built is in the `design.md` files in [`openspec/changes/
 
 ## Built
 
-### Next version
+### 1.10.1
 
 | What | Why |
 |---|---|
