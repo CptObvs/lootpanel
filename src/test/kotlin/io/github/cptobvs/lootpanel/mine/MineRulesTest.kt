@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Test
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
+import kotlin.random.Random
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
@@ -151,7 +152,7 @@ class MineRulesTest {
         val moved = Mine.moveOn(with(MineHelper.CART, 5).copy(helpers = mapOf(MineHelper.MOLE to 50)))
         assertEquals(10 to 5, moved.count(MineHelper.MOLE) to moved.talent(MineHelper.CART))
         assertEquals(300.0, MineHelper.MOLE.talentPrice(0))
-        assertNull(MineHelper.MOLE.talentPrice(5))
+        assertEquals(100.0, MineHelper.MOLE.talentPrice(6) / MineHelper.MOLE.talentPrice(5), 1e-9)
     }
 
     @Test
@@ -161,7 +162,42 @@ class MineRulesTest {
         assertEquals(1.5 * 1.5 to 25, Mine.teamFactor(team) to Mine.nextTeam(team))
         val gap = team.copy(helpers = all - MineHelper.DRAGON)
         assertEquals(1.0 to 1, Mine.teamFactor(gap) to Mine.nextTeam(gap))
-        assertNull(Mine.nextTeam(team.copy(helpers = all.mapValues { 100 })))
+
+        fun of(count: Int) = team.copy(helpers = all.mapValues { count })
+        assertEquals(150, Mine.nextTeam(of(100)))
+        assertEquals(1.5, Mine.teamFactor(of(150)) / Mine.teamFactor(of(149)), 1e-9)
+    }
+
+    @Test
+    fun `ranks, tools and milestones never end`() {
+        fun moles(count: Int, learned: Int) =
+            fresh.copy(helpers = mapOf(MineHelper.MOLE to count), talents = mapOf(MineHelper.MOLE to learned))
+        assertEquals(8.0, Mine.perSecond(moles(1, 8), 0) / Mine.perSecond(moles(1, 5), 0), 1e-9)
+        assertEquals(5 to 3, moles(1, 8).let { it.talent(MineHelper.MOLE) to it.rank(MineHelper.MOLE) })
+        assertEquals(listOf(200, 250, 300), listOf(199, 200, 250).map(Mine::nextMilestone))
+        assertEquals(2.0 * 250 / 249, Mine.perSecond(moles(250, 0), 0) / Mine.perSecond(moles(249, 0), 0), 1e-9)
+        val last = fresh.copy(tool = MineTool.LASER, toolLevel = 2)
+        assertEquals(40_000.0, Mine.hitPower(last, 0))
+        assertEquals(MineTool.LASER to 3, Mine.nextTool(last).let { it.tool to it.level })
+    }
+
+    @Test
+    fun `chests and goals make everything stronger`() {
+        val state = Mine.openChests(fresh.copy(stats = MineStats(bosses = 60)), 50, Random(1))
+        assertEquals(10, state.closedChests())
+        assertTrue(state.relics.values.sum() in 50..250)
+        val found = fresh.copy(relics = mapOf(MineRelic.FOSSIL to 5, MineRelic.SKULL to 2, MineRelic.HOURGLASS to 3))
+        assertEquals(1.5, Mine.hitPower(found, 0), 1e-9)
+        assertEquals(12 to 56, Mine.critical(found) to Mine.steamHits(found))
+
+        val deep = fresh.copy(record = 60)
+        assertTrue(Mine.isReached(deep, MineGoal.DEPTH))
+        assertTrue(Mine.isReached(deep.copy(goals = mapOf(MineGoal.DEPTH to 1)), MineGoal.DEPTH))
+        val paid = deep.copy(goals = mapOf(MineGoal.DEPTH to 2))
+        assertFalse(Mine.isReached(paid, MineGoal.DEPTH))
+        assertFalse(Mine.isReached(deep.copy(goals = mapOf(MineGoal.DEPTH to 6)), MineGoal.DEPTH))
+        assertEquals(1.1, Mine.hitPower(paid, 0), 1e-9)
+        assertEquals(75, Mine.goalCoins(paid, MineGoal.DEPTH))
     }
 
     @Test

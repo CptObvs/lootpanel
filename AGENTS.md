@@ -62,7 +62,7 @@ openspec archive add-something      # when it is built, takes over the specs
 
 **Bots that sleep:** `SleepSchedule` decides for the Games Claimer and the drops bot, `KickSchedule` and `LiveSchedule` for the others, all through `PowerSaver`. `WakeTimes` knows when one looks again. `PerRun` keeps what a bot has told while it sleeps.
 
-**Gold Rush (`mine`):** prices and values are in `Mine`. The browser calculates between two answers and while offline (`mine-game.ts`), but the server has the last word. A talent of a helper is in `MineHelper`, its amount for the texts in `mine-look.ts`. A skill is a line in `MinePerk`, a reward one in `MineReward`, plus name and image in the web app. The worlds are only there, in `mine-look.ts`, and their pictures in `public/mine`.
+**Gold Rush (`mine`):** prices and values are in `Mine`. The browser calculates between two answers and while offline (`mine-game.ts`), but the server has the last word. A talent of a helper is in `MineHelper`, its amount for the texts in `mine-look.ts`. A relic is in `MineRelic`, a goal in `MineGoal`. A skill is a line in `MinePerk`, a reward one in `MineReward`, plus name and image in the web app. The worlds are only there, in `mine-look.ts`, and their pictures in `public/mine`.
 
 **Something gives coins:** a value in `CoinSource` and a line in `GROUPS` in `coin-panel.ts`. Take coins only with `Coins.spend` in the same transaction.
 

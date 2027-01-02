@@ -16,13 +16,14 @@ class BlackjackRepository(private val jdbc: JdbcClient) {
     /** The first one first. */
     fun findPlayers(): List<BlackjackPlayer> = jdbc.sql(
         """
-        SELECT user_id, username, flair, name_color, bet, cards, done
-        FROM blackjack_seats JOIN users ON users.id = user_id ORDER BY placed_at, user_id
+        SELECT user_id, hand, username, flair, name_color, bet, cards, done
+        FROM blackjack_hands JOIN users ON users.id = user_id ORDER BY placed_at, user_id, hand
         """,
     ).query { row, _ ->
         val cards = split(row.getString("cards"))
         BlackjackPlayer(
             userId = row.getString("user_id"),
+            hand = row.getInt("hand"),
             username = row.getString("username"),
             flair = row.getString("flair")?.let(Flair::valueOf),
             nameColor = row.getString("name_color")?.let(NameColor::valueOf),
@@ -34,13 +35,31 @@ class BlackjackRepository(private val jdbc: JdbcClient) {
     }.list()
 
     fun addSeat(userId: String, bet: Long, time: Instant) {
-        jdbc.sql("INSERT INTO blackjack_seats (user_id, bet, cards, done, placed_at) VALUES (?, ?, '', FALSE, ?)")
+        jdbc.sql(
+            "INSERT INTO blackjack_hands (user_id, hand, bet, cards, done, placed_at) VALUES (?, 0, ?, '', FALSE, ?)",
+        )
             .params(userId, bet, time.atOffset(ZoneOffset.UTC)).update()
     }
 
-    fun saveHand(userId: String, bet: Long, cards: List<String>, done: Boolean) {
-        jdbc.sql("UPDATE blackjack_seats SET bet = ?, cards = ?, done = ? WHERE user_id = ?")
-            .params(bet, cards.joinToString(" "), done, userId).update()
+    fun saveHand(hand: BlackjackPlayer) {
+        jdbc.sql("UPDATE blackjack_hands SET bet = ?, cards = ?, done = ? WHERE user_id = ? AND hand = ?")
+            .params(hand.bet, hand.cards.joinToString(" "), hand.done, hand.userId, hand.hand).update()
+    }
+
+    /** Next to the first hand of the same user. */
+    fun addSecondHand(hand: BlackjackPlayer) {
+        jdbc.sql(
+            """
+            INSERT INTO blackjack_hands (user_id, hand, bet, cards, done, placed_at)
+            SELECT user_id, 1, ?, ?, ?, placed_at FROM blackjack_hands WHERE user_id = ? AND hand = 0
+            """,
+        ).params(hand.bet, hand.cards.joinToString(" "), hand.done, hand.userId).update()
+    }
+
+    fun pot(): Long = jdbc.sql("SELECT coins FROM blackjack_pot").query(Long::class.java).single()
+
+    fun changePot(amount: Long) {
+        jdbc.sql("UPDATE blackjack_pot SET coins = coins + ?").param(amount).update()
     }
 
     fun findDealt(): DealtCards? = jdbc.sql("SELECT deck, dealer, moved_at FROM blackjack_round").query { row, _ ->
@@ -69,7 +88,7 @@ class BlackjackRepository(private val jdbc: JdbcClient) {
     /** Those who wait for the next round keep their seats. */
     fun deleteRound() {
         deleteDealt()
-        jdbc.sql("DELETE FROM blackjack_seats WHERE cards <> ''").update()
+        jdbc.sql("DELETE FROM blackjack_hands WHERE cards <> ''").update()
     }
 
     private fun split(cards: String) = cards.split(' ').filter(String::isNotEmpty)

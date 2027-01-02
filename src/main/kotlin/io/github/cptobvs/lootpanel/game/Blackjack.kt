@@ -17,7 +17,7 @@ enum class BlackjackResult(
 /**
  * The rules. Cards are a rank and a suit, such as "10H" or "AS".
  *
- * One fresh deck each round, which is enough for a full table. The dealer draws until 17.
+ * Two fresh decks each round, which are enough for a full table where everybody splits. The dealer draws until 17.
  */
 object Blackjack {
     const val GOAL = 21
@@ -26,27 +26,42 @@ object Blackjack {
     private const val ACE_EXTRA = 10
     private val RANKS = (2..10).map(Int::toString) + listOf("J", "Q", "K", ACE)
     private val DECK = "SHDC".flatMap { suit -> RANKS.map { "$it$suit" } }
+    private const val DECKS = 2
+    private const val POT_PART = 20
     private val random = SecureRandom()
 
-    fun newDeck() = DECK.shuffled(random)
+    fun newDeck() = List(DECKS) { DECK }.flatten().shuffled(random)
 
     /** Nothing is left to decide. */
     fun isOver(cards: List<String>) = total(cards) >= GOAL
 
     fun canDouble(cards: List<String>) = cards.size == 2 && !isOver(cards)
 
+    /** All cards that count ten are equal. */
+    fun canSplit(cards: List<String>) = cards.size == 2 && total(cards.take(1)) == total(cards.drop(1))
+
+    /** What a lost bet leaves in the pot. */
+    fun potPart(bet: Long) = (bet + POT_PART - 1) / POT_PART
+
     /** How many cards of the [deck] the dealer takes. */
     fun dealerDraws(dealer: List<String>, deck: List<String>): Int =
-        deck.indices.first { total(dealer + deck.take(it)) >= DEALER_STANDS }
+        (0..deck.size).first { total(dealer + deck.take(it)) >= DEALER_STANDS }
 
-    fun result(player: List<String>, dealer: List<String>): BlackjackResult {
+    /** @param isSplit then 21 with two cards is nothing special */
+    fun result(player: List<String>, dealer: List<String>, isSplit: Boolean = false): BlackjackResult {
         val own = total(player)
         val other = total(dealer)
         return when {
-            isBlackjack(player) -> if (isBlackjack(dealer)) BlackjackResult.DRAW else BlackjackResult.BLACKJACK
+            isBlackjack(
+                player,
+            ) && !isSplit -> if (isBlackjack(dealer)) BlackjackResult.DRAW else BlackjackResult.BLACKJACK
+
             own > GOAL || isBlackjack(dealer) -> BlackjackResult.LOST
+
             other > GOAL || own > other -> BlackjackResult.WON
+
             own == other -> BlackjackResult.DRAW
+
             else -> BlackjackResult.LOST
         }
     }

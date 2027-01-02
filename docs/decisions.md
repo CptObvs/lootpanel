@@ -8,6 +8,17 @@ How single changes were built is in the `design.md` files in [`openspec/changes/
 
 ## Built
 
+### 1.11
+
+| What | Why |
+|---|---|
+| Ranks, tool levels and relics in Gold Rush have no last level | The owner had bought every talent after some days. Prices grow faster than the strength, so it goes on slowly. |
+| Chests of bosses hold relics, one in ten is golden | Something to look forward to that gold cannot buy. Chests of bosses beaten earlier count as well. |
+| Goals bring coins and 5% for everything | There is always something close to being finished. |
+| Bets up to 5,000 | Wish of the owner: with more coins an hour, 500 was nothing. |
+| A pot at the blackjack table, filled with 5% of lost bets | A reason to play together. It is paid from losses, so there are no coins out of nothing. |
+| Splitting only once, 21 after it is no blackjack, two decks | Usual rules, and two hands still fit on a phone. |
+
 ### 1.10.1
 
 | What | Why |
@@ -140,7 +151,7 @@ How single changes were built is in the `design.md` files in [`openspec/changes/
 |---|---|
 | LootPanel claims at Epic itself, like its launcher | No browser, container or password. Epic does not provide for it, so users confirm the risk. |
 | The same is not possible for Twitch and Kick | Both check for a real browser. It would need disguise. |
-| Coins cannot be bought or paid out, bets up to 500 | Otherwise the casino would be gambling. |
+| Coins cannot be bought or paid out, bets up to 5,000 (500 before 1.11) | Otherwise the casino would be gambling. |
 | Coins for at most five bots, twice as many for those that wait | Nobody should run useless bots, and saving memory should pay off. |
 | New accounts start without coins | Otherwise it pays off to invite yourself. |
 | Steam bot adds free games with `addlicense`, off by default | No browser and no captcha, but it changes the library. |

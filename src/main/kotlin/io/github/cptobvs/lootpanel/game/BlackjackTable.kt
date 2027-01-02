@@ -10,14 +10,19 @@ data class BlackjackRequest(
 )
 
 /**
+ * One hand. Whoever has split has two of them.
+ *
+ * @property hand 0, and 1 for the second one
  * @property bet twice as much after doubling
  * @property cards none while the seat waits for the next round
  * @property done whether the player takes no more cards
  * @property result null until the end of the round
- * @property won what came back, with the bet
+ * @property won what came back, with the bet and the [pot]
+ * @property pot the share of the pot
  */
 data class BlackjackPlayer(
     val userId: String,
+    val hand: Int,
     val username: String,
     val flair: Flair?,
     val nameColor: NameColor?,
@@ -27,6 +32,7 @@ data class BlackjackPlayer(
     val done: Boolean,
     val result: BlackjackResult? = null,
     val won: Long = 0,
+    val pot: Long = 0,
 )
 
 data class BlackjackRound(
@@ -43,6 +49,7 @@ data class BlackjackRound(
  * @property startsInMs until the cards are dealt, null unless somebody waits for that
  * @property endsInMs until the dealer goes on without those who still think, null unless a round is played
  * @property dealer only the first card, none between two rounds
+ * @property pot what lost bets have left for a blackjack among several players
  * @property lastRound null after a restart
  */
 data class BlackjackTable(
@@ -52,6 +59,7 @@ data class BlackjackTable(
     val dealer: List<String>,
     val dealerTotal: Int,
     val players: List<BlackjackPlayer>,
+    val pot: Long,
     val lastRound: BlackjackRound?,
 )
 

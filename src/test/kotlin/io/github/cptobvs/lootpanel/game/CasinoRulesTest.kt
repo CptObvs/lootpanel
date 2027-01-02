@@ -55,9 +55,14 @@ class CasinoRulesTest {
     fun `the dealer draws until 17`() {
         assertEquals(0, Blackjack.dealerDraws(hand("10H 7H"), hand("2S 3S")))
         assertEquals(2, Blackjack.dealerDraws(hand("2H 3H"), hand("9S 10S 4C")))
-        assertEquals(52, Blackjack.newDeck().toSet().size)
+        assertEquals(52 to 104, Blackjack.newDeck().let { it.toSet().size to it.size })
         assertTrue(Blackjack.canDouble(hand("5S 6S")))
         assertFalse(Blackjack.canDouble(hand("5S 6S 2S")))
         assertTrue(Blackjack.isOver(hand("AS KS")))
+        assertTrue(Blackjack.canSplit(hand("10S KS")))
+        assertTrue(Blackjack.canSplit(hand("AS AH")))
+        assertFalse(Blackjack.canSplit(hand("9S KS")))
+        assertEquals(BlackjackResult.WON, Blackjack.result(hand("AS KS"), hand("10H 9H"), isSplit = true))
+        assertEquals(listOf(1L, 1L, 2L, 250L), listOf(1L, 20L, 21L, 5_000L).map(Blackjack::potPart))
     }
 }

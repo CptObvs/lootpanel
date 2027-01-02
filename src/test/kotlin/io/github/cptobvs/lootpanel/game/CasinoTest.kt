@@ -95,7 +95,7 @@ class CasinoTest : IntegrationTest() {
             """[{"field": "number", "amount": 1}]""",
             """[{"field": "red", "amount": 0}]""",
             """[{"field": "red", "amount": -5}]""",
-            """[{"field": "red", "amount": 501}]""",
+            """[{"field": "red", "amount": 5001}]""",
         )
         bad.forEach { spin(it).andExpect { status { is4xxClientError() } } }
         spin("""[{"field": "red", "amount": 201}]""").andExpect { status { isConflict() } }
@@ -153,11 +153,13 @@ class CasinoTest : IntegrationTest() {
 
     /** Blackjack with known cards. The next ones are a two and a three. */
     private fun seat(dealer: String, vararg hands: Pair<User, String>) {
-        jdbc.sql("DELETE FROM blackjack_seats").update()
+        jdbc.sql("DELETE FROM blackjack_hands").update()
         jdbc.sql("DELETE FROM blackjack_round").update()
         val now = Instant.now().atOffset(ZoneOffset.UTC)
         hands.forEachIndexed { place, (user, cards) ->
-            jdbc.sql("INSERT INTO blackjack_seats (user_id, bet, cards, done, placed_at) VALUES (?, 10, ?, FALSE, ?)")
+            jdbc.sql(
+                "INSERT INTO blackjack_hands (user_id, hand, bet, cards, done, placed_at) VALUES (?, 0, 10, ?, FALSE, ?)",
+            )
                 .params(user.id, cards, now.plusNanos(place * 1_000_000L)).update()
         }
         jdbc.sql("INSERT INTO blackjack_round (deck, dealer, moved_at) VALUES ('2C 3C', ?, ?)")
@@ -212,6 +214,58 @@ class CasinoTest : IntegrationTest() {
         deal(alice, 10)
         deal(bob, 10).andExpect { jsonPath("$.starts_in_ms") { value(null) } }
         assertEquals(START - 10, coins.balance(admin.id) - payouts(admin))
+    }
+
+    @Test
+    fun `splits two equal cards into two hands`() {
+        seat("KH 9H", alice to "8S 8H")
+        move(alice, "split").andExpect {
+            status { isOk() }
+            jsonPath("$.players[0].cards[1]") { value("2C") }
+            jsonPath("$.players[1].cards[1]") { value("3C") }
+            jsonPath("$.players[1].hand") { value(1) }
+        }
+        assertEquals(START - 10, coins.balance(alice.id))
+        move(alice, "split").andExpect { status { isConflict() } }
+        // The first hand comes first.
+        move(alice, "stand").andExpect {
+            jsonPath("$.players[0].done") { value(true) }
+            jsonPath("$.players[1].done") { value(false) }
+        }
+        move(alice, "stand").andExpect { jsonPath("$.last_round.players.length()") { value(2) } }
+        assertEquals(START - 10, coins.balance(alice.id))
+
+        seat("KH 9H", alice to "8S 9S")
+        move(alice, "split").andExpect { status { isConflict() } }
+    }
+
+    @Test
+    fun `a blackjack opens the pot only among several players`() {
+        fun pot() = jdbc.sql("SELECT coins FROM blackjack_pot").query(Long::class.java).single()
+        jdbc.sql("UPDATE blackjack_pot SET coins = 100").update()
+        seat("KH 9H", bob to "KS 5S")
+        move(bob, "stand").andExpect { jsonPath("$.pot") { value(101) } }
+        seat("KH 9H", alice to "AS KS")
+        goOnWithout(alice)
+        assertEquals(101, pot())
+
+        seat("KH 9H", alice to "AS KS", bob to "KS QS")
+        jdbc.sql("UPDATE blackjack_hands SET done = TRUE WHERE user_id = ?").param(alice.id).update()
+        move(bob, "stand").andExpect {
+            jsonPath("$.last_round.players[0].pot") { value(50) }
+            jsonPath("$.last_round.players[0].won") { value(75) }
+            jsonPath("$.last_round.players[1].won") { value(70) }
+            jsonPath("$.pot") { value(1) }
+        }
+    }
+
+    /** Ends the round of somebody with nothing left to decide. */
+    private fun goOnWithout(user: User) {
+        val before = coins.balance(user.id)
+        // Any change wakes up the table.
+        deal(admin, 1)
+        jdbc.sql("UPDATE blackjack_hands SET done = TRUE WHERE user_id = ?").param(user.id).update()
+        eventually { assertEquals(before + 25, coins.balance(user.id)) }
     }
 
     /** Some rounds are over at once. */

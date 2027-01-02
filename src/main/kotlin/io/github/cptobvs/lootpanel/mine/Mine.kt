@@ -9,6 +9,7 @@ import java.time.Instant
 import java.time.LocalDate
 import kotlin.math.log2
 import kotlin.math.pow
+import kotlin.random.Random
 
 /** Work without a hand. The first of the next kind costs about ten times as much. */
 enum class MineHelper(
@@ -25,14 +26,18 @@ enum class MineHelper(
     UFO("ufo", 400_000_000.0, 45_000.0),
     ;
 
-    /** Every helper can learn something of its own. It costs gold and stays in every later mine. */
-    fun talentPrice(level: Int): Double? =
-        if (level < TALENT_LEVELS) price * FIRST_TALENT * TALENT_GROWTH.pow(level) else null
+    /**
+     * Every helper can learn something of its own. It costs gold and stays in every later mine. Behind the last level
+     * of the talent there are ranks, which never end.
+     */
+    fun talentPrice(level: Int): Double = price * FIRST_TALENT * TALENT_GROWTH.pow(minOf(level, TALENT_LEVELS)) *
+        RANK_GROWTH.pow(maxOf(level - TALENT_LEVELS, 0))
 
     companion object {
         const val TALENT_LEVELS = 5
         private const val FIRST_TALENT = 20
         private const val TALENT_GROWTH = 12.0
+        private const val RANK_GROWTH = 100.0
     }
 }
 
@@ -52,6 +57,49 @@ enum class MineTool(
     ;
 
     val next get() = entries.getOrNull(ordinal + 1)
+}
+
+/** Lies in the chests of the bosses. Every further one of a kind makes it stronger, without an end. */
+enum class MineRelic(
+    @get:JsonValue override val value: String,
+) : NamedValue {
+    /** Faster helpers. */
+    AMULET("amulet"),
+
+    /** Stronger hits. */
+    FOSSIL("fossil"),
+
+    /** More gold inside of things. */
+    GEM("gem"),
+
+    /** More gold in drops. */
+    FEATHER("feather"),
+
+    /** Critical hits count more. */
+    SKULL("skull"),
+
+    /** Full steam lasts longer. */
+    HOURGLASS("hourglass"),
+}
+
+/**
+ * What users can work on for a long time. Each reached step makes everything faster and brings coins once.
+ *
+ * @property steps how much it takes for each of them
+ * @property reached how much there is
+ */
+enum class MineGoal(
+    @get:JsonValue override val value: String,
+    val steps: List<Long>,
+    val reached: (MineState) -> Long,
+) : NamedValue {
+    OPENED("opened", listOf(100, 500, 1_500, 4_000, 10_000, 25_000), { it.stats.opened.toLong() }),
+    BOSSES("bosses", listOf(10, 50, 150, 400, 1_000, 2_500), { it.stats.bosses.toLong() }),
+    HITS("hits", listOf(500, 2_500, 10_000, 40_000, 150_000, 500_000), { it.stats.hits }),
+    DROPS("drops", listOf(5, 25, 75, 200, 500, 1_200), { it.stats.drops.toLong() }),
+    MINES("mines", listOf(3, 10, 20, 35, 60, 100), { it.stats.mines.toLong() }),
+    DEPTH("depth", listOf(30, 60, 90, 120, 160, 200), { it.record.toLong() }),
+    LEARNED("learned", listOf(5, 20, 35, 50, 70, 100), { it.talents.values.sum().toLong() }),
 }
 
 /** The branches of the skill tree. */
@@ -153,6 +201,9 @@ enum class MineReward(
     SAFE("safe", 70, coins = 1_000),
     HOARD("hoard", 85, coins = 2_000),
     MINT("mint", 100, coins = 5_000),
+    TROVE("trove", 125, coins = 7_500),
+    PALACE("palace", 150, coins = 10_000),
+    LEGEND("legend", 200, coins = 20_000),
 }
 
 /** Of all mines together, mostly just to look at. */
@@ -178,7 +229,11 @@ data class MineStats(
  * @property steam how many more hits the helpers join in
  * @property steamAt when there is full steam again
  * @property found coins from drops and bosses on the day [foundOn]
- * @property talents what the helpers have learned, by level
+ * @property talents what the helpers have learned, by level. What goes beyond the talent are ranks.
+ * @property toolLevel how often the last tool was improved
+ * @property relics by level
+ * @property chests how many were opened. Each boss has left one.
+ * @property goals how many steps of each are paid
  */
 data class MineState(
     val settledAt: Instant,
@@ -200,16 +255,31 @@ data class MineState(
     val found: Long = 0,
     val foundOn: LocalDate? = null,
     val talents: Map<MineHelper, Int> = emptyMap(),
+    val toolLevel: Int = 0,
+    val relics: Map<MineRelic, Int> = emptyMap(),
+    val chests: Int = 0,
+    val goals: Map<MineGoal, Int> = emptyMap(),
 ) {
     fun count(helper: MineHelper) = helpers[helper] ?: 0
 
     fun level(perk: MinePerk) = perks[perk] ?: 0
 
-    fun talent(helper: MineHelper) = talents[helper] ?: 0
+    /** The level of the talent and the rank together. */
+    fun learned(helper: MineHelper) = talents[helper] ?: 0
+
+    fun talent(helper: MineHelper) = learned(helper).coerceAtMost(MineHelper.TALENT_LEVELS)
+
+    fun rank(helper: MineHelper) = (learned(helper) - MineHelper.TALENT_LEVELS).coerceAtLeast(0)
+
+    fun level(relic: MineRelic) = relics[relic] ?: 0
+
+    fun level(goal: MineGoal) = goals[goal] ?: 0
+
+    fun closedChests() = stats.bosses - chests
 }
 
 /**
- * The rules of the mine. Chance only decides when a drop comes. Every new mine makes everything stronger for good, but its
+ * The rules of the mine. Chance only decides when a drop comes and what is in a chest. Every new mine makes everything stronger for good, but its
  * exit is deeper. So the way back is short, and then there is something new.
  *
  * Gold is not coins: it only counts in the mine and grows without a limit. What lasts are the stars, and each of them helps to bring more coins.
@@ -264,9 +334,30 @@ object Mine {
     private const val PRICE_GROWTH = 1.15
     private val MILESTONES = listOf(10, 25, 50, 100, 150, 200)
 
+    /** Behind the last milestone and the last step of the team, there is another one each time. */
+    private const val NEXT_STEP = 50
+
     /** With so many of every kind, all helpers get faster. Keeps the cheap ones worth their gold. */
     private val TEAMS = listOf(1, 10, 25, 50, 100)
     private const val TEAM_GROWTH = 1.5
+
+    /** How much faster a rank makes its helpers. */
+    private const val RANK_POWER = 2.0
+    private const val TOOL_POWER = 2.0
+    private const val TOOL_GROWTH = 50.0
+
+    /** What a level of each relic brings. */
+    private const val RELIC_BONUS = 0.1
+    private const val SKULL_CRITICAL = 1
+    private const val HOURGLASS_HITS = 2
+
+    /** One of so many chests is golden and has more in it. */
+    private const val GOLDEN_CHEST = 10
+    private const val GOLDEN_LEVELS = 5
+
+    /** For every reached step of a goal. The coins are for the first one, the second one brings twice as much. */
+    private const val GOAL_BONUS = 0.05
+    private const val GOAL_COINS = 25L
 
     /** What a level of each talent brings. */
     private const val MOLE_LOOT = 0.1
@@ -317,7 +408,7 @@ object Mine {
         BOSS_GOLD * (1 + GOLEM_LOOT * state.talent(MineHelper.GOLEM))
     } else {
         LOOT_GOLD * (1 + MOLE_LOOT * state.talent(MineHelper.MOLE))
-    }
+    } * relicFactor(state, MineRelic.GEM)
 
     /** For all bosses up to this depth. The first one brings a star, the next one two. */
     private fun bossStars(depth: Int) = (depth / BOSS_EVERY).let { it * (it + 1) / 2 }
@@ -325,32 +416,67 @@ object Mine {
     /** @param bots how many real bots of the user are on, they cheer up the helpers */
     fun perSecond(state: MineState, helper: MineHelper, bots: Int): Double {
         val count = state.count(helper)
-        return count * helper.power * 2.0.pow(MILESTONES.count { count >= it }) * starFactor(state) *
-            mineFactor(state) * botFactor(state, bots) * trainingFactor(state) * teamFactor(state)
+        return count * helper.power * 2.0.pow(steps(MILESTONES, count)) * RANK_POWER.pow(state.rank(helper)) *
+            starFactor(state) * mineFactor(state) * goalFactor(state) * botFactor(state, bots) *
+            trainingFactor(state) * teamFactor(state) * relicFactor(state, MineRelic.AMULET)
     }
+
+    /** How many of the [known] steps and of those behind them are reached. */
+    private fun steps(known: List<Int>, count: Int) =
+        known.count { count >= it } + (count - known.last()).coerceAtLeast(0) / NEXT_STEP
+
+    private fun nextStep(known: List<Int>, count: Int) =
+        known.find { it > count } ?: ((count / NEXT_STEP + 1) * NEXT_STEP)
 
     /** How many helpers there are at least of every kind. */
     private fun smallestKind(state: MineState) = MineHelper.entries.minOf(state::count)
 
-    fun teamFactor(state: MineState) = TEAM_GROWTH.pow(TEAMS.count { smallestKind(state) >= it })
+    fun teamFactor(state: MineState) = TEAM_GROWTH.pow(steps(TEAMS, smallestKind(state)))
 
-    /** How many of every kind the next bonus takes, null after the last one. */
-    fun nextTeam(state: MineState) = TEAMS.find { it > smallestKind(state) }
+    /** How many of every kind the next bonus takes. */
+    fun nextTeam(state: MineState) = nextStep(TEAMS, smallestKind(state))
 
     fun perSecond(state: MineState, bots: Int) = MineHelper.entries.sumOf { perSecond(state, it, bots) }
 
-    fun hitPower(state: MineState, bots: Int) = state.tool.power * starFactor(state) * mineFactor(state) +
-        perSecond(state, bots) *
-        (
-            TOOL_SHARE * state.tool.ordinal + STRENGTH_SHARE * state.level(MinePerk.STRENGTH) +
-                UFO_SHARE * state.talent(MineHelper.UFO)
-        )
+    fun hitPower(state: MineState, bots: Int): Double {
+        val tool = state.tool.power * TOOL_POWER.pow(state.toolLevel) *
+            starFactor(state) * mineFactor(state) * goalFactor(state)
+        val share = TOOL_SHARE * (state.tool.ordinal + state.toolLevel) +
+            STRENGTH_SHARE * state.level(MinePerk.STRENGTH) + UFO_SHARE * state.talent(MineHelper.UFO)
+        return (tool + perSecond(state, bots) * share) * relicFactor(state, MineRelic.FOSSIL)
+    }
+
+    /** The next tool, or the same one a level higher behind the last one. */
+    fun nextTool(state: MineState): NextTool = state.tool.next?.let { NextTool(it, 0, it.price) }
+        ?: NextTool(state.tool, state.toolLevel + 1, state.tool.price * TOOL_GROWTH.pow(state.toolLevel + 1))
 
     /** For hits and helpers. */
     fun starFactor(state: MineState) = 1 + STAR_BONUS * state.stars
 
     /** As is this one: each mine makes everything stronger for good. */
     fun mineFactor(state: MineState) = MINE_GROWTH.pow(state.stats.mines - 1)
+
+    /** For hits and helpers, too. */
+    fun goalFactor(state: MineState) = 1 + GOAL_BONUS * state.goals.values.sum()
+
+    fun relicFactor(state: MineState, relic: MineRelic) = 1 + RELIC_BONUS * state.level(relic)
+
+    /** What the next step of a goal brings. */
+    fun goalCoins(state: MineState, goal: MineGoal) = GOAL_COINS * (state.level(goal) + 1)
+
+    fun isReached(state: MineState, goal: MineGoal) =
+        goal.steps.getOrNull(state.level(goal))?.let { goal.reached(state) >= it } ?: false
+
+    /** Each has levels of one relic in it. */
+    fun openChests(state: MineState, count: Int, random: Random = Random): MineState {
+        val found = List(count) {
+            MineRelic.entries.random(random) to if (random.nextInt(GOLDEN_CHEST) == 0) GOLDEN_LEVELS else 1
+        }
+        val relics = found.fold(state.relics) { relics, (relic, levels) ->
+            relics + (relic to (relics[relic] ?: 0) + levels)
+        }
+        return state.copy(relics = relics, chests = state.chests + count)
+    }
 
     fun exitDepth(state: MineState) = EXIT_DEPTH + EXIT_STEP * (state.stats.mines - 1)
 
@@ -361,13 +487,14 @@ object Mine {
     fun trainingFactor(state: MineState) = 1 + TRAINING_BONUS * state.level(MinePerk.TRAINING)
 
     /** How many times a critical hit counts. */
-    fun critical(state: MineState) = CRITICAL + FURY * state.level(MinePerk.FURY)
+    fun critical(state: MineState) = CRITICAL + FURY * state.level(MinePerk.FURY) +
+        SKULL_CRITICAL * state.level(MineRelic.SKULL)
 
     /** Every how many hits one is critical. */
     fun combo(state: MineState) =
         COMBO - COMBO_STEP * state.level(MinePerk.COMBO) - ROBOT_COMBO * state.talent(MineHelper.ROBOT)
 
-    fun nextMilestone(count: Int) = MILESTONES.find { it > count }
+    fun nextMilestone(count: Int) = nextStep(MILESTONES, count)
 
     /** How much faster [count] more of them make everything. */
     fun gain(state: MineState, helper: MineHelper, count: Int, bots: Int) =
@@ -463,7 +590,8 @@ object Mine {
     }
 
     /** How many hits full steam lasts. */
-    fun steamHits(state: MineState) = STEAM_HITS + BOILER_HITS * state.level(MinePerk.BOILER)
+    fun steamHits(state: MineState) = STEAM_HITS + BOILER_HITS * state.level(MinePerk.BOILER) +
+        HOURGLASS_HITS * state.level(MineRelic.HOURGLASS)
 
     /** What the helpers add to each of them. */
     fun steamGold(state: MineState, bots: Int) =
@@ -474,7 +602,8 @@ object Mine {
 
     fun dropGold(state: MineState, bots: Int) =
         (1 + MAGNET_BONUS * state.level(MinePerk.MAGNET) + BAT_DROP * state.talent(MineHelper.BAT)) *
-            (DROP_SECONDS * perSecond(state, bots) + DROP_HITS * hitPower(state, bots))
+            (DROP_SECONDS * perSecond(state, bots) + DROP_HITS * hitPower(state, bots)) *
+            relicFactor(state, MineRelic.FEATHER)
 
     /** All damage is gold, and there is some more inside. A boss also leaves full steam behind. */
     private fun work(state: MineState, damage: Double): MineState {

@@ -6,7 +6,7 @@ import jakarta.validation.constraints.Max
 import jakarta.validation.constraints.Min
 
 private const val MAX_HITS = 10_000L
-private const val MAX_AT_ONCE = 10L
+private const val MAX_AT_ONCE = 1_000L
 private const val MAX_COINS = 1_000L
 
 data class DigRequest(
@@ -26,6 +26,10 @@ data class PerkRequest(val perk: MinePerk)
 
 data class TalentRequest(val helper: MineHelper)
 
+data class ChestRequest(val all: Boolean)
+
+data class GoalRequest(val goal: MineGoal)
+
 /**
  * @property depth the thing to break now
  * @property progress damage to it
@@ -44,7 +48,9 @@ data class TalentRequest(val helper: MineHelper)
  * @property coinsAfterMove how many coins an hour there would be after moving on now
  * @property record how far the user came in the deepest mine
  * @property factors what makes the helpers faster
- * @property nextTeam how many of every kind make all helpers faster again, null after the last bonus
+ * @property toolLevel how often the last tool was improved
+ * @property chests how many of them are still closed
+ * @property nextTeam how many of every kind make all helpers faster again
  * @property bots how many bots of the user make the helpers faster
  * @property coins the balance
  * @property coinsPerHour what the mine adds to it, also while the user is away
@@ -63,8 +69,12 @@ data class MineResponse(
     val comboHits: Int,
     val dropInSeconds: Double,
     val tool: MineTool,
-    val nextTool: NextTool?,
+    val toolLevel: Int,
+    val nextTool: NextTool,
     val helpers: List<HelperResponse>,
+    val relics: List<RelicResponse>,
+    val chests: Int,
+    val goals: List<GoalResponse>,
     val stars: Int,
     val starsEarned: Int,
     val starsNow: Int,
@@ -79,7 +89,7 @@ data class MineResponse(
     val rewards: List<MineRewardResponse>,
     val stats: MineStats,
     val factors: MineFactors,
-    val nextTeam: Int?,
+    val nextTeam: Int,
     val bots: Int,
     val coins: Long,
     val coinsPerHour: Int,
@@ -142,13 +152,31 @@ data class MineCoinParts(val base: Int, val stars: Int, val raise: Int)
  */
 data class MineFinds(val coins: Long, val left: Long, val limit: Long)
 
-data class NextTool(val tool: MineTool, val price: Double)
+/** @property level 0 for another tool, otherwise the next level of the last one */
+data class NextTool(val tool: MineTool, val level: Int, val price: Double)
+
+data class RelicResponse(val relic: MineRelic, val level: Int)
+
+/**
+ * @property step how many [steps] are paid
+ * @property needed for the next one, null after the last
+ * @property coins what the next step brings
+ */
+data class GoalResponse(
+    val goal: MineGoal,
+    val step: Int,
+    val steps: Int,
+    val reached: Long,
+    val needed: Long?,
+    val coins: Long,
+)
 
 /**
  * @property gain how much more gold a second one more of them brings, and [gainOfTen] ten more
- * @property nextMilestone at how many they work twice as fast, null after the last one
+ * @property nextMilestone at how many they work twice as fast
  * @property talent the level of what they have learned
- * @property talentPrice in gold, null at the highest level
+ * @property rank how often they have got twice as fast since the last level
+ * @property talentPrice in gold, for the next level or rank
  */
 data class HelperResponse(
     val helper: MineHelper,
@@ -158,9 +186,10 @@ data class HelperResponse(
     val perSecond: Double,
     val gain: Double,
     val gainOfTen: Double,
-    val nextMilestone: Int?,
+    val nextMilestone: Int,
     val talent: Int,
-    val talentPrice: Double?,
+    val rank: Int,
+    val talentPrice: Double,
 )
 
 /**
@@ -178,7 +207,7 @@ data class PerkResponse(
 
 data class MineRewardResponse(val reward: MineReward, val depth: Int, val coins: Long)
 
-/** [stars] and [mines] also count for hits. */
+/** [stars], [mines] and [goals] also count for hits. */
 data class MineFactors(
     val stars: Double,
     val mines: Double,
@@ -186,6 +215,8 @@ data class MineFactors(
     val bots: Double,
     val training: Double,
     val team: Double,
+    val goals: Double,
+    val relics: Double,
 )
 
 data class AwayResponse(val gold: Double, val coins: Long)

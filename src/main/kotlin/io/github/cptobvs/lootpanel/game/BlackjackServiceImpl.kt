@@ -44,7 +44,7 @@ class BlackjackServiceImpl(
         if (bets.add(userId) > MAX_IN_WINDOW) throw TooManyRequestsException("Too many bets. Wait a moment.")
         val players = blackjack.findPlayers()
         if (players.any { it.userId == userId }) throw ConflictException("Finish your round first")
-        if (players.size >= SEATS) throw ConflictException("The table is full")
+        if (players.distinctBy { it.userId }.size >= SEATS) throw ConflictException("The table is full")
         coins.spend(userId, CoinSource.BLACKJACK, bet)
         blackjack.addSeat(userId, bet, clock.instant())
         startIfDue()
@@ -66,6 +66,21 @@ class BlackjackServiceImpl(
         }
         coins.spend(userId, CoinSource.BLACKJACK, player.bet)
         player.copy(bet = player.bet * 2, cards = player.cards + deck.first(), done = true)
+    }
+
+    @Synchronized
+    override fun split(userId: String) = change {
+        val (dealt, first) = turnOf(userId)
+        val isSplit = blackjack.findPlayers().count { it.userId == userId } > 1
+        if (isSplit || !Blackjack.canSplit(first.cards)) {
+            throw ConflictException("You can only split your first two cards, and only if they are equal")
+        }
+        coins.spend(userId, CoinSource.BLACKJACK, first.bet)
+        val hands = first.cards.zip(dealt.deck) { own, new -> listOf(own, new) }
+            .mapIndexed { hand, cards -> first.copy(hand = hand, cards = cards, done = Blackjack.isOver(cards)) }
+        blackjack.saveHand(hands.first())
+        blackjack.addSecondHand(hands.last())
+        goOn(dealt, taken = hands.size)
     }
 
     @Scheduled(fixedDelay = 1, timeUnit = TimeUnit.SECONDS)
@@ -90,15 +105,24 @@ class BlackjackServiceImpl(
     }
 
     private fun play(userId: String, move: (BlackjackPlayer, List<String>) -> BlackjackPlayer) = change {
-        val dealt = blackjack.findDealt()
-        val before = blackjack.findPlayers().find { it.userId == userId && it.cards.isNotEmpty() }
-        if (dealt == null || before == null) throw NotFoundException("Game not found")
-        if (before.done) throw ConflictException("This game is over")
+        val (dealt, before) = turnOf(userId)
         val after = move(before, dealt.deck)
-        blackjack.saveHand(userId, after.bet, after.cards, after.done)
-        val left = dealt.copy(deck = dealt.deck.drop(after.cards.size - before.cards.size), movedAt = clock.instant())
+        blackjack.saveHand(after)
+        goOn(dealt, taken = after.cards.size - before.cards.size)
+    }
+
+    /** The cards on the table and the hand that the user plays now. The second one comes after the first one. */
+    private fun turnOf(userId: String): Pair<DealtCards, BlackjackPlayer> {
+        val dealt = blackjack.findDealt()
+        val hands = blackjack.findPlayers().filter { it.userId == userId && it.cards.isNotEmpty() }
+        if (dealt == null || hands.isEmpty()) throw NotFoundException("Game not found")
+        return dealt to (hands.find { !it.done } ?: throw ConflictException("This game is over"))
+    }
+
+    private fun goOn(dealt: DealtCards, taken: Int): Ended? {
+        val left = dealt.copy(deck = dealt.deck.drop(taken), movedAt = clock.instant())
         blackjack.saveDealt(left)
-        if (isFinished(blackjack.findPlayers())) end(left) else null
+        return if (isFinished(blackjack.findPlayers())) end(left) else null
     }
 
     private fun isFinished(players: List<BlackjackPlayer>) = players.all { it.done || it.cards.isEmpty() }
@@ -127,7 +151,7 @@ class BlackjackServiceImpl(
         val hands = players.map { it to two() }
         val dealt = DealtCards(dealer = two(), deck = deck, movedAt = now)
         hands.forEach { (player, cards) ->
-            blackjack.saveHand(player.userId, player.bet, cards, Blackjack.isOver(cards))
+            blackjack.saveHand(player.copy(cards = cards, done = Blackjack.isOver(cards)))
         }
         blackjack.saveDealt(dealt)
         return if (isFinished(blackjack.findPlayers())) end(dealt) else null
@@ -142,20 +166,42 @@ class BlackjackServiceImpl(
 
     private fun end(dealt: DealtCards): Ended {
         val players = blackjack.findPlayers().filter { it.cards.isNotEmpty() }
-        val isDealerNeeded = players.any { it.total <= Blackjack.GOAL && !Blackjack.isBlackjack(it.cards) }
+        val split = players.filter { it.hand > 0 }.map(BlackjackPlayer::userId)
+        val isDealerNeeded = players.any {
+            it.total <= Blackjack.GOAL && (!Blackjack.isBlackjack(it.cards) || it.userId in split)
+        }
         val draws = if (isDealerNeeded) Blackjack.dealerDraws(dealt.dealer, dealt.deck) else 0
         val dealer = dealt.dealer + dealt.deck.take(draws)
         val now = clock.instant()
-        val results = players.map {
-            val result = Blackjack.result(it.cards, dealer)
-            it.copy(done = true, result = result, won = Blackjack.payout(result, it.bet))
-        }
-        results.sortedBy(BlackjackPlayer::userId).forEach {
-            coins.add(it.userId, CoinSource.BLACKJACK, it.won)
-            casino.addBigWin(it.userId, CasinoGame.BLACKJACK, it.won - it.bet, now)
+        val results = sharePot(
+            players.map {
+                val result = Blackjack.result(it.cards, dealer, isSplit = it.userId in split)
+                it.copy(done = true, result = result, won = Blackjack.payout(result, it.bet))
+            },
+        )
+        results.groupBy(BlackjackPlayer::userId).toSortedMap().forEach { (userId, hands) ->
+            val won = hands.sumOf(BlackjackPlayer::won)
+            coins.add(userId, CoinSource.BLACKJACK, won)
+            casino.addBigWin(userId, CasinoGame.BLACKJACK, won - hands.sumOf(BlackjackPlayer::bet), now)
         }
         blackjack.deleteRound()
         return Ended(BlackjackRound(UUID.randomUUID().toString(), dealer, Blackjack.total(dealer), results), now)
+    }
+
+    /** It only has what others have lost, so that playing together never brings coins out of nothing. */
+    private fun sharePot(results: List<BlackjackPlayer>): List<BlackjackPlayer> {
+        blackjack.changePot(results.filter { it.result == BlackjackResult.LOST }.sumOf { Blackjack.potPart(it.bet) })
+        val isTogether = results.distinctBy(BlackjackPlayer::userId).size > 1
+        if (!isTogether || results.none { it.result == BlackjackResult.BLACKJACK }) return results
+        val pot = blackjack.pot()
+        val stakes = results.sumOf(BlackjackPlayer::bet)
+        val shared = results.map {
+            val share = pot * it.bet / stakes
+            it.copy(won = it.won + share, pot = share)
+        }
+        // What cannot be divided stays for the next time.
+        blackjack.changePot(-shared.sumOf(BlackjackPlayer::pot))
+        return shared
     }
 
     private fun table(version: Long, last: Ended?): BlackjackTable {
@@ -173,6 +219,7 @@ class BlackjackServiceImpl(
             dealer = open,
             dealerTotal = Blackjack.total(open),
             players = players,
+            pot = blackjack.pot(),
             lastRound = last?.round,
         )
     }

@@ -19,7 +19,7 @@ import org.springframework.web.bind.annotation.RestController
 class LiveEventController(private val events: LiveEventService) {
     /**
      * Server-Sent Events `instance`, `instance_deleted`, `chat_message`, `chat_message_deleted`, `roulette`,
-     * `blackjack`, `online` and `shaft` after each change, `roulette_reaction` and `cheer` for what users show others.
+     * `blackjack`, `online` and `shaft` after each change, `table_reaction` and `cheer` for what users show others.
      */
     @EventStreamResponse
     @GetMapping("/events")

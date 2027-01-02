@@ -45,6 +45,20 @@ class MineController(private val mine: MineService) {
         @RequestBody request: PerkRequest,
     ) = mine.buyPerk(user.id, request.perk)
 
+    /** Each boss leaves a chest with a relic. */
+    @PostMapping("/chests")
+    fun openChests(
+        @AuthenticationPrincipal user: CurrentUser,
+        @RequestBody request: ChestRequest,
+    ) = mine.openChests(user.id, request.all)
+
+    /** Takes the reward for the next step of a goal. */
+    @PostMapping("/goals")
+    fun claimGoal(
+        @AuthenticationPrincipal user: CurrentUser,
+        @RequestBody request: GoalRequest,
+    ) = mine.claimGoal(user.id, request.goal)
+
     @PostMapping("/drop")
     fun catchDrop(
         @AuthenticationPrincipal user: CurrentUser,

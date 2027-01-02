@@ -1,7 +1,5 @@
 package io.github.cptobvs.lootpanel.game
 
-import com.fasterxml.jackson.annotation.JsonValue
-import io.github.cptobvs.lootpanel.common.NamedValue
 import io.github.cptobvs.lootpanel.user.Flair
 import io.github.cptobvs.lootpanel.user.NameColor
 import jakarta.validation.Valid
@@ -69,17 +67,3 @@ data class RouletteTable(
 )
 
 data class RouletteChanged(val table: RouletteTable)
-
-/** What users can show each other at the table. */
-enum class Reaction(
-    @get:JsonValue override val value: String,
-) : NamedValue {
-    HEART("heart"),
-    CROWN("crown"),
-    GHOST("ghost"),
-}
-
-data class ReactionRequest(val reaction: Reaction)
-
-/** Only for those who are looking right now, nobody keeps it. */
-data class RouletteReaction(val userId: String, val username: String, val reaction: Reaction)

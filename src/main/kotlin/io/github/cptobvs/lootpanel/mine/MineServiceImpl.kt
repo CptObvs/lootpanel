@@ -41,16 +41,15 @@ class MineServiceImpl(
 
     @Transactional
     override fun buyTool(userId: String) = change(userId) { state, _ ->
-        val next = state.tool.next ?: throw ConflictException("There is nothing better")
-        pay(state, next.price).copy(tool = next)
+        val next = Mine.nextTool(state)
+        pay(state, next.price).copy(tool = next.tool, toolLevel = next.level)
     }
 
     @Transactional
     override fun buyTalent(userId: String, helper: MineHelper) = change(userId) { state, _ ->
         if (state.count(helper) == 0) throw ConflictException("Hire a helper in the mine first")
-        val level = state.talent(helper)
-        val price = helper.talentPrice(level) ?: throw ConflictException("There is nothing better")
-        pay(state, price).copy(talents = state.talents + (helper to level + 1))
+        val level = state.learned(helper)
+        pay(state, helper.talentPrice(level)).copy(talents = state.talents + (helper to level + 1))
     }
 
     @Transactional
@@ -59,6 +58,19 @@ class MineServiceImpl(
         val price = Mine.perkPrice(state, perk) ?: throw ConflictException("There is nothing better")
         if (price > Mine.freeStars(state)) throw ConflictException("You do not have enough stars")
         state.copy(perks = state.perks + (perk to state.level(perk) + 1))
+    }
+
+    @Transactional
+    override fun openChests(userId: String, all: Boolean) = change(userId) { state, _ ->
+        if (state.closedChests() <= 0) throw ConflictException("There is no chest left")
+        Mine.openChests(state, if (all) state.closedChests() else 1)
+    }
+
+    @Transactional
+    override fun claimGoal(userId: String, goal: MineGoal) = change(userId) { state, _ ->
+        if (!Mine.isReached(state, goal)) throw ConflictException("This goal is not reached yet")
+        coins.add(userId, CoinSource.MINE_REWARD, Mine.goalCoins(state, goal))
+        state.copy(goals = state.goals + (goal to state.level(goal) + 1))
     }
 
     @Transactional
@@ -209,7 +221,8 @@ class MineServiceImpl(
             comboHits = (state.hits % combo).toInt(),
             dropInSeconds = Duration.between(now, state.dropAt).toMillis() / 1000.0,
             tool = state.tool,
-            nextTool = state.tool.next?.let { NextTool(it, it.price) },
+            toolLevel = state.toolLevel,
+            nextTool = Mine.nextTool(state),
             helpers = MineHelper.entries.map {
                 HelperResponse(
                     helper = it,
@@ -221,7 +234,20 @@ class MineServiceImpl(
                     gainOfTen = Mine.gain(state, it, 10, bots),
                     nextMilestone = Mine.nextMilestone(state.count(it)),
                     talent = state.talent(it),
-                    talentPrice = it.talentPrice(state.talent(it)),
+                    rank = state.rank(it),
+                    talentPrice = it.talentPrice(state.learned(it)),
+                )
+            },
+            relics = MineRelic.entries.map { RelicResponse(it, state.level(it)) },
+            chests = state.closedChests(),
+            goals = MineGoal.entries.map {
+                GoalResponse(
+                    goal = it,
+                    step = state.level(it),
+                    steps = it.steps.size,
+                    reached = it.reached(state),
+                    needed = it.steps.getOrNull(state.level(it)),
+                    coins = Mine.goalCoins(state, it),
                 )
             },
             stars = Mine.freeStars(state),
@@ -258,6 +284,8 @@ class MineServiceImpl(
                 bots = Mine.botFactor(state, bots),
                 training = Mine.trainingFactor(state),
                 team = Mine.teamFactor(state),
+                goals = Mine.goalFactor(state),
+                relics = Mine.relicFactor(state, MineRelic.AMULET),
             ),
             nextTeam = Mine.nextTeam(state),
             bots = bots,

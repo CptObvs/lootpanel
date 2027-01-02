@@ -39,12 +39,12 @@ class CasinoController(
     ) = roulette.bet(user.id, request)
 
     /** Everybody at the table sees it for a moment. */
-    @PostMapping("/roulette/reactions")
+    @PostMapping("/reactions")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    fun reactToRoulette(
+    fun react(
         @AuthenticationPrincipal user: CurrentUser,
-        @RequestBody request: ReactionRequest,
-    ) = roulette.react(user.id, request.reaction)
+        @RequestBody request: TableReactionRequest,
+    ) = casino.react(user.id, request)
 
     /** The table that all users share, as with roulette. */
     @GetMapping("/blackjack")
@@ -71,4 +71,10 @@ class CasinoController(
     fun doubleBlackjack(
         @AuthenticationPrincipal user: CurrentUser,
     ) = blackjack.double(user.id)
+
+    /** Makes two hands of two equal cards, for the same bet again. */
+    @PostMapping("/blackjack/split")
+    fun splitBlackjack(
+        @AuthenticationPrincipal user: CurrentUser,
+    ) = blackjack.split(user.id)
 }

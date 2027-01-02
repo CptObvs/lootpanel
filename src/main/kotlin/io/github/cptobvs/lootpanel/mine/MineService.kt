@@ -9,10 +9,16 @@ interface MineService {
 
     fun buyTool(userId: String): MineResponse
 
-    /** Only for a kind that works in the mine. */
+    /** The next level or rank, only for a kind that works in the mine. */
     fun buyTalent(userId: String, helper: MineHelper): MineResponse
 
     fun buyPerk(userId: String, perk: MinePerk): MineResponse
+
+    /** Takes the relics out of one chest or of all of them. */
+    fun openChests(userId: String, all: Boolean): MineResponse
+
+    /** Takes the reward for the next step, once. */
+    fun claimGoal(userId: String, goal: MineGoal): MineResponse
 
     fun catchDrop(userId: String): MineResponse
 

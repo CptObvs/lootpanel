@@ -82,7 +82,7 @@ The mine SHALL bring 4 coins an hour, and 3 more each time the stars a user has 
 - **THEN** they get the coins of 24 hours
 
 ### Requirement: Talents
-Every kind of helper SHALL have a talent with five levels that is bought with gold and stays in every new mine.
+Every kind of helper SHALL have a talent with five levels, followed by ranks. Both are bought with gold and stay in every new mine.
 
 #### Scenario: Teaching a helper
 - **WHEN** the user has a helper and enough gold
@@ -93,7 +93,7 @@ Every kind of helper SHALL have a talent with five levels that is bought with go
 - **THEN** its talent cannot be bought
 
 ### Requirement: Full team
-All helpers SHALL work 1.5 times as fast for each step of 1, 10, 25, 50 and 100 helpers of every kind.
+All helpers SHALL work 1.5 times as fast for each step of 1, 10, 25, 50 and 100 helpers of every kind, and for every 50 more.
 
 #### Scenario: One kind is missing
 - **WHEN** one kind has fewer helpers than the next step
@@ -126,3 +126,35 @@ The shop SHALL show how much faster each helper would make the team, and mark th
 #### Scenario: Several helpers
 - **WHEN** a user can choose between several kinds of helpers
 - **THEN** exactly one of them is marked
+
+### Requirement: Chests with relics
+Every boss SHALL leave a chest with a relic. Each level of a relic SHALL make something stronger for good. Golden chests bring five levels at once.
+
+#### Scenario: Several chests
+- **WHEN** a user opens all chests at once
+- **THEN** they see which relics have gained how many levels
+
+#### Scenario: No chest
+- **WHEN** there is no chest left
+- **THEN** nothing can be opened
+
+### Requirement: Goals
+Users SHALL have goals with several steps. Each step SHALL bring coins and make everything stronger for good. The closest one is always shown.
+
+#### Scenario: A goal is reached
+- **WHEN** a user takes the reward
+- **THEN** they get its coins once, and the next step starts
+
+### Requirement: Endless growth
+Ranks of helpers and levels of the last tool SHALL have no end, and each doubles the strength.
+
+#### Scenario: All talents learned
+- **WHEN** a helper has all levels of its talent
+- **THEN** the next rank can be bought for it
+
+### Requirement: Hire many at once
+Users SHALL be able to hire as many helpers as their gold is enough for with one click.
+
+#### Scenario: Max
+- **WHEN** a user chooses “Max”
+- **THEN** the shop shows how many helpers they get and what they cost

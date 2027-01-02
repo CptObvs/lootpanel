@@ -10,8 +10,5 @@ interface RouletteService {
     /** Replaces the bets of the user in this round. */
     fun bet(userId: String, request: RouletteRequest): RouletteTable
 
-    /** Shows the others at the table a picture for a moment. */
-    fun react(userId: String, reaction: Reaction)
-
     fun spinWhenDue()
 }

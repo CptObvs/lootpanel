@@ -6,7 +6,6 @@ import io.github.cptobvs.lootpanel.common.BadRequestException
 import io.github.cptobvs.lootpanel.common.ConflictException
 import io.github.cptobvs.lootpanel.common.SlidingWindow
 import io.github.cptobvs.lootpanel.common.TooManyRequestsException
-import io.github.cptobvs.lootpanel.user.UserRepository
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Service
@@ -25,11 +24,9 @@ class RouletteServiceImpl(
     private val coins: Coins,
     private val events: ApplicationEventPublisher,
     private val transaction: TransactionTemplate,
-    private val users: UserRepository,
     private val clock: Clock,
 ) : RouletteService {
     private val changes = SlidingWindow(WINDOW, MAX_IN_WINDOW, clock)
-    private val reactions = SlidingWindow(WINDOW, MAX_REACTIONS, clock)
     private var version = clock.millis()
     private var lastSpin: RouletteSpin? = null
 
@@ -61,11 +58,6 @@ class RouletteServiceImpl(
             val placed = roulette.findBets()
             if (placed.isNotEmpty() && placed.all { it.player.ready }) spin(placed) else null
         }
-    }
-
-    override fun react(userId: String, reaction: Reaction) {
-        if (reactions.add(userId) > MAX_REACTIONS) throw TooManyRequestsException("Too many reactions. Wait a moment.")
-        events.publishEvent(RouletteReaction(userId, users.findById(userId).orElseThrow().username, reaction))
     }
 
     @Scheduled(fixedDelay = 1, timeUnit = TimeUnit.SECONDS)
@@ -132,7 +124,6 @@ class RouletteServiceImpl(
         const val SHOWN_NUMBERS = 10
         val KEEP_SPINS: Duration = Duration.ofDays(7)
         const val MAX_IN_WINDOW = 40
-        const val MAX_REACTIONS = 12
         val WINDOW: Duration = Duration.ofSeconds(30)
     }
 }

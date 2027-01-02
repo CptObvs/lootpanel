@@ -10,7 +10,7 @@ import io.github.cptobvs.lootpanel.common.TooManyRequestsException
 import io.github.cptobvs.lootpanel.game.BlackjackChanged
 import io.github.cptobvs.lootpanel.game.Reaction
 import io.github.cptobvs.lootpanel.game.RouletteChanged
-import io.github.cptobvs.lootpanel.game.RouletteReaction
+import io.github.cptobvs.lootpanel.game.TableReaction
 import io.github.cptobvs.lootpanel.instance.InstanceChanged
 import io.github.cptobvs.lootpanel.instance.InstanceDeleted
 import io.github.cptobvs.lootpanel.instance.InstanceMapper
@@ -89,7 +89,7 @@ class LiveEventServiceImpl(
 
     /** Nothing is saved, so there is no transaction. */
     @EventListener
-    fun onReaction(event: RouletteReaction) = publish(EventType.ROULETTE_REACTION, event)
+    fun onReaction(event: TableReaction) = publish(EventType.TABLE_REACTION, event)
 
     @TransactionalEventListener
     fun onBlackjack(event: BlackjackChanged) = publish(EventType.BLACKJACK, event.table)
@@ -126,7 +126,7 @@ class LiveEventServiceImpl(
         CHAT_MESSAGE("chat_message"),
         CHAT_MESSAGE_DELETED("chat_message_deleted"),
         ROULETTE("roulette"),
-        ROULETTE_REACTION("roulette_reaction"),
+        TABLE_REACTION("table_reaction"),
         BLACKJACK("blackjack"),
         ONLINE("online"),
         CHEER("cheer"),

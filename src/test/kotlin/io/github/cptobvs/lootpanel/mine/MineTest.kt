@@ -84,6 +84,25 @@ class MineTest : IntegrationTest() {
     }
 
     @Test
+    fun `opens the chests of bosses and pays for goals once`() {
+        post("/mine/chests", alice, """{"all": true}""").andExpect { status { isConflict() } }
+        put { copy(stats = MineStats(bosses = 12)) }
+        post("/mine/chests", alice, """{"all": false}""").andExpect { jsonPath("$.chests") { value(11) } }
+        post("/mine/chests", alice, """{"all": true}""").andExpect { jsonPath("$.chests") { value(0) } }
+        post("/mine/chests", alice, """{"all": true}""").andExpect { status { isConflict() } }
+
+        val goal = """{"goal": "bosses"}"""
+        post("/mine/goals", alice, goal).andExpect {
+            status { isOk() }
+            jsonPath("$.goals[1].step") { value(1) }
+            jsonPath("$.goals[1].needed") { value(50) }
+            jsonPath("$.coins") { value(25) }
+        }
+        post("/mine/goals", alice, goal).andExpect { status { isConflict() } }
+        assertEquals(25, coins.balance(alice.id))
+    }
+
+    @Test
     fun `starts full steam once in a while`() {
         post("/mine/steam", alice).andExpect { status { isConflict() } }
         put { copy(helpers = mapOf(MineHelper.MOLE to 10), dugAt = Instant.now() - Duration.ofMinutes(1)) }
