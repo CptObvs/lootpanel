@@ -75,12 +75,22 @@ class LeaderboardServiceImpl(
     override fun visit(userId: String) {
         val now = clock.instant()
         val today = dayOf(now)
-        val visits = gameRewards.findAll(userId).count { it.day == today && it.source.startsWith(GameReward.VISIT) }
+        val visits = countToday(userId, today, GameReward.VISIT)
         if (visits >= VISITS_PER_DAY) return
         // Several tabs and reloads share the same few minutes. No coins, and the leaderboard may lag behind.
         val slot = now.epochSecond / VISIT_EVERY.toSeconds()
         gameRewards.add(userId, today, GameReward.VISIT + slot, VISIT_XP)
     }
+
+    @Transactional
+    override fun playRound(userId: String) {
+        val today = dayOf(clock.instant())
+        val rounds = countToday(userId, today, GameReward.CASINO)
+        if (rounds < ROUNDS_PER_DAY) gameRewards.add(userId, today, GameReward.CASINO + rounds, ROUND_XP)
+    }
+
+    private fun countToday(userId: String, today: LocalDate, source: String) =
+        gameRewards.findAll(userId).count { it.day == today && it.source.startsWith(source) }
 
     @TransactionalEventListener
     fun onChanged(event: LootChanged) = forget()
@@ -161,5 +171,7 @@ class LeaderboardServiceImpl(
         val VISIT_EVERY: Duration = Duration.ofMinutes(5)
         const val VISITS_PER_DAY = 10
         const val VISIT_XP = 2
+        const val ROUNDS_PER_DAY = 10
+        const val ROUND_XP = 2
     }
 }

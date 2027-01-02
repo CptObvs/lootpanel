@@ -8,6 +8,12 @@ How single changes were built is in the `design.md` files in [`openspec/changes/
 
 ## Built
 
+### 1.11.1
+
+| What | Why |
+|---|---|
+| A round in the casino brings 2 XP, for 10 rounds a day, whatever was bet or won | Wish of the owner. Nobody climbs the leaderboard by betting more. |
+
 ### 1.11.0
 
 | What | Why |

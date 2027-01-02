@@ -217,6 +217,16 @@ class CasinoTest : IntegrationTest() {
     }
 
     @Test
+    fun `gives experience for the first rounds of a day`() {
+        fun rewards() = jdbc.sql("SELECT SUM(xp) FROM game_rewards WHERE user_id = ?").param(alice.id)
+            .query(Long::class.java).single()
+        spin("""[{"field": "red", "amount": 1}]""").andExpect { status { isOk() } }
+        assertEquals(2, rewards())
+        repeat(11) { spin("""[{"field": "red", "amount": 1}]""") }
+        assertEquals(20, rewards())
+    }
+
+    @Test
     fun `splits two equal cards into two hands`() {
         seat("KH 9H", alice to "8S 8H")
         move(alice, "split").andExpect {

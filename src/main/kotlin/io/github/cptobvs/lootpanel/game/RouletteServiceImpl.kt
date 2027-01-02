@@ -6,6 +6,7 @@ import io.github.cptobvs.lootpanel.common.BadRequestException
 import io.github.cptobvs.lootpanel.common.ConflictException
 import io.github.cptobvs.lootpanel.common.SlidingWindow
 import io.github.cptobvs.lootpanel.common.TooManyRequestsException
+import io.github.cptobvs.lootpanel.leaderboard.LeaderboardService
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Service
@@ -22,6 +23,7 @@ class RouletteServiceImpl(
     private val roulette: RouletteRepository,
     private val casino: CasinoRepository,
     private val coins: Coins,
+    private val leaderboard: LeaderboardService,
     private val events: ApplicationEventPublisher,
     private val transaction: TransactionTemplate,
     private val clock: Clock,
@@ -97,6 +99,7 @@ class RouletteServiceImpl(
         results.sortedBy(RouletteResult::userId).forEach {
             coins.add(it.userId, CoinSource.ROULETTE, it.won)
             casino.addBigWin(it.userId, CasinoGame.ROULETTE, it.won - it.stake, now)
+            leaderboard.playRound(it.userId)
         }
         val spin = RouletteSpin(UUID.randomUUID().toString(), number, results.sortedByDescending { it.won - it.stake })
         roulette.deleteAllBets()

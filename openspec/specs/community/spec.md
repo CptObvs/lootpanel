@@ -6,7 +6,7 @@ Make collecting fun for a group of friends who share one server.
 ## Requirements
 
 ### Requirement: Levels that cannot be farmed
-Games, drops, points, the daily chest and being there SHALL give experience, the casino and Gold Rush none. All of them SHALL only count up to a daily limit.
+Games, drops, points, the daily chest, being there and rounds in the casino SHALL give experience, Gold Rush none. All of them SHALL only count up to a daily limit. For the casino, neither the bet nor the result SHALL matter.
 
 #### Scenario: Many streamers
 - **WHEN** a user earns far more points in a day than others
@@ -15,6 +15,10 @@ Games, drops, points, the daily chest and being there SHALL give experience, the
 #### Scenario: The first day of a games bot
 - **WHEN** a new bot claims the games of the last months at once
 - **THEN** three of them give experience
+
+#### Scenario: A long evening in the casino
+- **WHEN** a user plays 50 rounds in a day
+- **THEN** the first ten bring 2 XP each
 
 ### Requirement: Leaderboard
 All users SHALL see names, levels and loot of the others for 30 days and in total, but not their bots.
@@ -77,7 +81,7 @@ The community page SHALL show up to five games that bots have claimed in the las
 - **THEN** their name is gone from the list at once
 
 ### Requirement: Sources of experience
-The leaderboard SHALL show for everybody how much experience comes from games, drops, channel points and being there, and tell the user how much is missing to the next rank.
+The leaderboard SHALL show for everybody how much experience comes from games, drops, channel points, and being there or playing, and tell the user how much is missing to the next rank.
 
 #### Scenario: Not first
 - **WHEN** somebody has more experience in the chosen period

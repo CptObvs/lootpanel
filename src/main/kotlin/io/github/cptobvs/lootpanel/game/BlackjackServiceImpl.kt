@@ -6,6 +6,7 @@ import io.github.cptobvs.lootpanel.common.ConflictException
 import io.github.cptobvs.lootpanel.common.NotFoundException
 import io.github.cptobvs.lootpanel.common.SlidingWindow
 import io.github.cptobvs.lootpanel.common.TooManyRequestsException
+import io.github.cptobvs.lootpanel.leaderboard.LeaderboardService
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Service
@@ -22,6 +23,7 @@ class BlackjackServiceImpl(
     private val blackjack: BlackjackRepository,
     private val casino: CasinoRepository,
     private val coins: Coins,
+    private val leaderboard: LeaderboardService,
     private val events: ApplicationEventPublisher,
     private val transaction: TransactionTemplate,
     private val clock: Clock,
@@ -183,6 +185,7 @@ class BlackjackServiceImpl(
             val won = hands.sumOf(BlackjackPlayer::won)
             coins.add(userId, CoinSource.BLACKJACK, won)
             casino.addBigWin(userId, CasinoGame.BLACKJACK, won - hands.sumOf(BlackjackPlayer::bet), now)
+            leaderboard.playRound(userId)
         }
         blackjack.deleteRound()
         return Ended(BlackjackRound(UUID.randomUUID().toString(), dealer, Blackjack.total(dealer), results), now)
